@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup C — CRT channels · Daniel Cardona</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<!--
+  MOCKUP C — "CRT channels"
+  Concept: a phosphor monitor that boots a model, then you zap between
+  channels (◄ ► / 0-4 keys): home, work guide, a case study, a live agent
+  loop, contact. Crosshair grid + scanlines + amber glow.
+  Without JS every channel is stacked and readable.
+-->
+<style>
+  :root{
+    --bg:#0b0906; --screen:#120e08; --fg:#ffb347; --fg-soft:#f3c98a; --muted:#c08a45; --dim:#5e4422;
+    --border:#3a2a15;
+    --vt:"VT323",ui-monospace,monospace; --mono:"Space Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 var(--mono);-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  ::selection{background:var(--fg);color:var(--bg)}
+  .skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;background:var(--fg);color:var(--bg);padding:8px 12px;z-index:9}
+
+  .tv{position:relative;min-height:100svh;padding:18px}
+  .screen{position:relative;min-height:calc(100svh - 36px);border-radius:28px;background:radial-gradient(ellipse at center,#1a140b 0%,var(--screen) 60%,#070503 100%);
+    overflow:hidden;box-shadow:inset 0 0 120px #000,0 0 0 1px var(--border)}
+  /* crosshair grid (behind content) */
+  .grid{position:absolute;inset:0;pointer-events:none;
+    background-image:
+      linear-gradient(to right,transparent 49.5%,#5e442266 49.5%,#5e442266 50.5%,transparent 50.5%),
+      linear-gradient(to bottom,transparent 49.5%,#5e442266 49.5%,#5e442266 50.5%,transparent 50.5%);
+    background-size:180px 180px;
+    mask:radial-gradient(circle at center, #000 0 6px, transparent 6px) 0 0/180px 180px;
+    -webkit-mask:radial-gradient(circle at 90px 90px, #000 0 7px, transparent 7px) 0 0/180px 180px}
+  /* scanlines + glow + flicker */
+  .fx{position:absolute;inset:0;pointer-events:none;z-index:3;
+    background:repeating-linear-gradient(to bottom,#0000 0 2px,#00000059 2px 3px);mix-blend-mode:multiply}
+  .vignette{position:absolute;inset:0;pointer-events:none;z-index:3;box-shadow:inset 0 0 160px 30px #000c;border-radius:28px}
+  .roll{position:absolute;left:0;right:0;height:120px;z-index:3;pointer-events:none;background:linear-gradient(transparent,#ffb34708,transparent);animation:roll 7s linear infinite}
+  @keyframes roll{from{top:-120px}to{top:100%}}
+  .glow{text-shadow:0 0 6px #ffb34766,0 0 18px #ffb34722}
+  .flicker{animation:flicker 4s infinite}
+  @keyframes flicker{0%,100%{opacity:1}48%{opacity:1}50%{opacity:.94}52%{opacity:1}}
+
+  /* OSD */
+  .osd{position:absolute;inset:0 0 auto;z-index:4;background:linear-gradient(var(--screen) 60%,transparent);display:flex;justify-content:space-between;align-items:flex-start;padding:26px 34px;font:24px/1 var(--vt);letter-spacing:.04em}
+  .osd .ch{display:flex;gap:14px;align-items:center}
+  .osd button{all:unset;cursor:pointer;padding:6px 10px;border:1px solid transparent}
+  .osd button:hover,.osd button:focus-visible{border-color:var(--fg)}
+  .osd button:active{background:var(--fg);color:var(--bg)}
+  .osd .meta{text-align:right;color:var(--muted)}
+  .rec{color:var(--fg)} .rec i{display:inline-block;width:10px;height:10px;background:#ff5a3c;border-radius:50%;margin-right:8px;vertical-align:1px}
+  .no-js .osd{display:none}
+
+  .bottom{position:absolute;inset:auto 0 0;z-index:4;background:linear-gradient(transparent,var(--screen) 40%);display:flex;justify-content:space-between;padding:22px 34px;font:20px/1 var(--vt);color:var(--muted);gap:16px;flex-wrap:wrap}
+  .bottom kbd{font:inherit;border:1px solid var(--dim);padding:0 6px;color:var(--fg)}
+  .no-js .bottom{display:none}
+
+  /* channels */
+  .channels{position:relative;z-index:2}
+  .js .channels{position:absolute;inset:0}
+  .chan{min-height:calc(100svh - 36px);padding:110px 34px 100px;display:flex;flex-direction:column;justify-content:safe center}
+  .js .chan{position:absolute;inset:0;opacity:0;visibility:hidden}
+  .js .chan.on{opacity:1;visibility:visible}
+  .chan-label{font:22px var(--vt);color:var(--muted);letter-spacing:.06em;margin:0 0 18px}
+  .display{font:clamp(44px,7.2vw,112px)/.92 var(--vt);text-transform:uppercase;margin:0;max-width:16ch}
+  .display .soft{color:var(--fg-soft)}
+  .sub{max-width:58ch;color:var(--fg-soft);margin:24px 0 0}
+  .menu{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+  .menu a{font:26px/1 var(--vt);text-decoration:none;border:1px solid var(--fg);padding:10px 16px;text-transform:uppercase;transition:background .12s,color .12s}
+  .menu a:hover,.menu a:focus-visible{background:var(--fg);color:var(--bg);outline:none}
+  .menu a:active{transform:translateY(1px)}
+
+  /* programme guide */
+  .guide{width:100%;max-width:1100px;border-top:1px solid var(--dim)}
+  .guide a{display:grid;grid-template-columns:90px 1fr 260px;gap:24px;padding:18px 0;border-bottom:1px solid var(--dim);text-decoration:none;align-items:baseline}
+  .guide a:hover{background:#ffb34714}
+  .guide .slot{font:28px var(--vt);color:var(--muted)}
+  .guide h3{font:44px/1 var(--vt);margin:0;text-transform:uppercase}
+  .guide p{margin:6px 0 0;color:var(--fg-soft);font-size:14px}
+  .guide .kpi{font:30px var(--vt);text-align:right}
+  .guide .kpi small{display:block;font:12px var(--mono);color:var(--muted)}
+
+  /* case channel */
+  .case{display:grid;grid-template-columns:1fr 1fr;gap:48px;max-width:1150px;width:100%}
+  .lcd{border:1px solid var(--dim);padding:20px;background:#0b080488}
+  .lcd h3{font:22px var(--vt);color:var(--muted);margin:0 0 14px;font-weight:400;letter-spacing:.05em}
+  .meter{display:grid;grid-template-columns:150px 1fr 60px;gap:12px;align-items:center;font:24px var(--vt);margin:8px 0}
+  .cells{display:flex;gap:3px}
+  .cells i{flex:1;height:18px;background:var(--dim)}
+  .cells i.on{background:var(--fg);box-shadow:0 0 8px #ffb34788}
+  .cells i.base{background:#8a5f2a}
+  table{width:100%;border-collapse:collapse;font:22px var(--vt)}
+  th,td{text-align:left;padding:6px 0;border-bottom:1px dashed var(--dim)}
+  th{color:var(--muted);font-weight:400}
+  td.r,th.r{text-align:right}
+
+  /* agent loop channel */
+  .loop{display:grid;grid-template-columns:auto 1fr;gap:56px;align-items:center}
+  .ring{font:24px/1.05 var(--vt);white-space:pre;color:var(--muted)}
+  .ring .hot{color:var(--fg);background:#ffb34722}
+  .stream{font:22px/1.35 var(--vt);color:var(--fg-soft);min-height:9em;max-width:60ch}
+  .stream b{color:var(--fg);font-weight:400}
+
+  /* static transition */
+  #static{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;border-radius:28px;width:100%;height:100%}
+  .bigch{position:absolute;right:34px;top:70px;z-index:6;font:64px var(--vt);opacity:0;transition:opacity .2s}
+  .bigch.on{opacity:1}
+
+  /* boot */
+  .boot{position:absolute;inset:0;z-index:7;background:var(--screen);padding:70px 40px;font:24px/1.4 var(--vt);border-radius:28px}
+  .no-js .boot{display:none}
+  .boot.done{opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
+
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.roll{display:none}}
+  @media (max-width:860px){
+    .case,.loop{grid-template-columns:1fr}.guide a{grid-template-columns:60px 1fr}.guide .kpi{grid-column:2;text-align:left}
+    .osd{font-size:20px;padding:20px}.osd .meta{display:none}.chan{padding:84px 22px 120px}.ring{font-size:18px}
+    .js .chan{overflow:auto}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#ch0">Skip to content</a>
+<div class="tv">
+  <div class="screen flicker">
+    <div class="grid" aria-hidden="true"></div>
+
+    <nav class="osd glow" aria-label="Channels">
+      <div class="ch">
+        <button id="prev" aria-label="Previous channel">◄</button>
+        <span id="chname" aria-live="polite">CH 00 HOME</span>
+        <button id="next" aria-label="Next channel">►</button>
+      </div>
+      <div class="meta"><span class="rec"><i></i>LIVE</span><br><span id="clock">NOV 30 2026 00:00</span><br>EN / ES</div>
+    </nav>
+
+    <div class="channels glow">
+      <section class="chan on" id="ch0" data-name="HOME" aria-labelledby="h0">
+        <p class="chan-label">DC-OS v1.0 · MODEL LOADED · OPEN TO WORK</p>
+        <h1 class="display" id="h0">Hi! I'm Daniel Cardona. <span class="soft">AI engineer building agents &amp; RAG that ship with evals.</span></h1>
+        <p class="sub">LLM apps, tool-using agents and retrieval pipelines — each one measured against a baseline, with its cost and latency on the label.</p>
+        <div class="menu">
+          <a href="#ch1" data-go="1">▶ Work</a><a href="#ch2" data-go="2">▶ Case: RAG-Evals</a><a href="#">▼ CV.pdf</a><a href="#ch4" data-go="4">✉ Contact</a>
+        </div>
+      </section>
+
+      <section class="chan" id="ch1" data-name="WORK" aria-labelledby="h1">
+        <p class="chan-label">PROGRAMME GUIDE · TONIGHT ON DC-OS</p>
+        <h2 class="display" id="h1" style="font-size:clamp(40px,5vw,72px);margin-bottom:24px">Featured work</h2>
+        <div class="guide">
+          <a href="#ch2" data-go="2"><span class="slot">20:00</span><div><h3>RAG-Evals</h3><p>Support QA over 12k docs · hybrid retrieval + rerank</p></div><span class="kpi">0.91 ▲18%<small>faithfulness vs baseline</small></span></a>
+          <a href="#"><span class="slot">21:00</span><div><h3>Triage Agent</h3><p>Tool-using agent with a human approval step</p></div><span class="kpi">−42%<small>ticket handle time</small></span></a>
+          <a href="#"><span class="slot">22:00</span><div><h3>Doc-Extract</h3><p>Structured outputs · cheap-model cascade</p></div><span class="kpi">$0.004<small>per document · 6× cheaper</small></span></a>
+        </div>
+      </section>
+
+      <section class="chan" id="ch2" data-name="RAG-EVALS" aria-labelledby="h2">
+        <p class="chan-label">CASE STUDY · SUPPORT-QA-V3 · N=480</p>
+        <h2 class="display" id="h2" style="font-size:clamp(40px,5vw,72px);margin-bottom:28px">Fast and wrong → <span class="soft">measured and right.</span></h2>
+        <div class="case">
+          <div class="lcd" role="group" aria-label="Eval meters, v2 versus baseline">
+            <h3>SIGNAL · V2 (BRIGHT) VS BASELINE (DIM)</h3>
+            <div class="meter"><span>FAITHFUL</span><span class="cells" data-v="91" data-b="77"></span><span>0.91</span></div>
+            <div class="meter"><span>RECALL@5</span><span class="cells" data-v="83" data-b="72"></span><span>0.83</span></div>
+            <div class="meter"><span>RELEVANCE</span><span class="cells" data-v="87" data-b="81"></span><span>0.87</span></div>
+          </div>
+          <div class="lcd">
+            <h3>RESULTS</h3>
+            <table>
+              <thead><tr><th scope="col">METRIC</th><th scope="col" class="r">BASE</th><th scope="col" class="r">V2</th><th scope="col" class="r">Δ</th></tr></thead>
+              <tbody>
+                <tr><td>FAITHFULNESS</td><td class="r">0.77</td><td class="r">0.91</td><td class="r">+18%</td></tr>
+                <tr><td>P95 LATENCY</td><td class="r">2.4S</td><td class="r">1.8S</td><td class="r">−25%</td></tr>
+                <tr><td>COST / QUERY</td><td class="r">$.0031</td><td class="r">$.0033</td><td class="r">+6%</td></tr>
+              </tbody>
+            </table>
+            <p class="sub" style="font-size:14px;margin-top:14px">Trade-off: 384-token chunks + a cross-encoder rerank cost 6% more and bought 11 points of recall.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="chan" id="ch3" data-name="AGENT LIVE" aria-labelledby="h3">
+        <p class="chan-label">LIVE FEED · HOW I BUILD AGENTS</p>
+        <h2 class="display" id="h3" style="font-size:clamp(40px,5vw,72px);margin-bottom:28px">Plan · act · observe · <span class="soft">eval.</span></h2>
+        <div class="loop">
+<pre class="ring" id="ring" aria-hidden="true">
+        ┌──────────┐
+   ┌───▶│   PLAN   │────┐
+   │    └──────────┘    ▼
+┌──────┐          ┌──────────┐
+│ EVAL │          │   ACT    │
+└──────┘          └──────────┘
+   ▲    ┌──────────┐    │
+   └────│ OBSERVE  │◀───┘
+        └──────────┘</pre>
+          <div class="stream" id="stream" aria-live="off"><b>&gt; task:</b> answer "can I change my plan mid-cycle?"<br>PLAN → search billing docs, then check policy version.<br>ACT → retrieve.hybrid(k=20) → 20 chunks<br>OBSERVE → 3 relevant, 1 outdated (v2023)<br>EVAL → cite_check: pass · faithfulness 0.94</div>
+        </div>
+      </section>
+
+      <section class="chan" id="ch4" data-name="CONTACT" aria-labelledby="h4">
+        <p class="chan-label">END OF TRANSMISSION</p>
+        <h2 class="display" id="h4">Let's build <span class="soft">your agent.</span></h2>
+        <div class="menu">
+          <a href="mailto:hello@example.com">✉ hello@example.com</a><a href="#">GitHub</a><a href="#">LinkedIn</a><a href="#">▼ CV.pdf</a>
+        </div>
+      </section>
+    </div>
+
+    <canvas id="static" aria-hidden="true"></canvas>
+    <div class="bigch glow" id="bigch" aria-hidden="true">CH 00</div>
+
+    <div class="bottom" aria-hidden="true"><span><kbd>◄</kbd> <kbd>►</kbd> or <kbd>0</kbd>–<kbd>4</kbd> to zap</span><span id="sig">SIGNAL ▓▓▓▓▓▓▓░ 92%</span></div>
+
+    <div class="boot glow" id="boot" aria-hidden="true"></div>
+    <div class="fx" aria-hidden="true"></div>
+    <div class="roll" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  document.documentElement.classList.replace('no-js','js');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sleep = ms => new Promise(r=>setTimeout(r, reduce?0:ms));
+  const chans=[...document.querySelectorAll('.chan')]; let cur=0;
+
+  // LCD meters
+  document.querySelectorAll('.cells').forEach(c=>{ const v=+c.dataset.v, b=+c.dataset.b;
+    c.innerHTML=Array.from({length:20},(_,i)=>{const p=(i+1)*5; return `<i class="${p<=v?'on':''} ${p<=b&&p>v?'base':''}"></i>`;}).join(''); });
+
+  // clock
+  const clock=document.getElementById('clock');
+  const tickClock=()=>{const d=new Date(); clock.textContent=d.toLocaleDateString('en-US',{month:'short',day:'2-digit',year:'numeric'}).toUpperCase().replace(',','')+' '+d.toTimeString().slice(0,5);};
+  tickClock(); setInterval(tickClock,10000);
+
+  // static noise
+  const cv=document.getElementById('static'), ctx=cv.getContext('2d');
+  function noise(){ cv.width=cv.clientWidth/3; cv.height=cv.clientHeight/3; const img=ctx.createImageData(cv.width,cv.height);
+    for(let i=0;i<img.data.length;i+=4){ const v=Math.random()*255; img.data[i]=v; img.data[i+1]=v*.7; img.data[i+2]=v*.3; img.data[i+3]=255; } ctx.putImageData(img,0,0); }
+  async function zap(n){
+    n=(n+chans.length)%chans.length; if(n===cur) return;
+    const big=document.getElementById('bigch'); big.textContent='CH '+String(n).padStart(2,'0');
+    if(!reduce){ cv.style.opacity=1; for(let i=0;i<6;i++){ noise(); await sleep(40);} }
+    chans[cur].classList.remove('on'); chans[n].classList.add('on'); cur=n;
+    document.getElementById('chname').textContent='CH '+String(n).padStart(2,'0')+' '+chans[n].dataset.name;
+    cv.style.opacity=0; big.classList.add('on'); setTimeout(()=>big.classList.remove('on'),900);
+    try{ history.replaceState(null,'','#'+chans[n].id); }catch{}
+    if(n===3) runLoop();
+  }
+  document.getElementById('prev').onclick=()=>zap(cur-1);
+  document.getElementById('next').onclick=()=>zap(cur+1);
+  document.querySelectorAll('[data-go]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();zap(+a.dataset.go);}));
+  addEventListener('keydown',e=>{ if(e.key==='ArrowRight') zap(cur+1); else if(e.key==='ArrowLeft') zap(cur-1); else if(/^[0-4]$/.test(e.key)) zap(+e.key); });
+  let sx=null; addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
+  addEventListener('touchend',e=>{ if(sx===null) return; const dx=e.changedTouches[0].clientX-sx; if(Math.abs(dx)>60) zap(cur+(dx<0?1:-1)); sx=null; });
+
+  // agent loop channel: highlight the ring and stream a run
+  const ringEl=document.getElementById('ring'), ringSrc=ringEl.textContent, stream=document.getElementById('stream');
+  const run=[['PLAN','<b>&gt; task:</b> answer "can I change my plan mid-cycle?"<br>PLAN → search billing docs, then check policy version.'],
+    ['ACT','ACT → retrieve.hybrid(k=20) → 20 chunks'],['OBSERVE','OBSERVE → 3 relevant, 1 outdated (v2023) → drop it'],
+    ['PLAN','PLAN → re-query with policy_version=2026'],['ACT','ACT → retrieve.hybrid → 4 chunks · llm.generate (812 tok)'],
+    ['EVAL','EVAL → cite_check: pass · faithfulness 0.94 ✓']];
+  let looping=false;
+  async function runLoop(){ if(looping) return; looping=true; stream.innerHTML='';
+    while(cur===3){ for(const [k,line] of run){ if(cur!==3) break;
+      ringEl.innerHTML=ringSrc.replace(new RegExp('(\\s*'+k+'\\s*)'),'<span class="hot">$1</span>');
+      stream.innerHTML+=(stream.innerHTML?'<br>':'')+line; await sleep(1100);} await sleep(1500); stream.innerHTML=''; if(reduce) break; }
+    looping=false; }
+
+  // signal meter wobble
+  const sig=document.getElementById('sig');
+  if(!reduce) setInterval(()=>{ const v=86+Math.random()*13|0; const n=Math.round(v/12.5); sig.textContent='SIGNAL '+'▓'.repeat(n)+'░'.repeat(8-n)+' '+v+'%'; },1200);
+
+  // boot sequence
+  const boot=document.getElementById('boot');
+  const lines=['DC-OS BIOS v1.0  (C) 2026 DANIEL CARDONA','','MEMORY TEST ........ 128K TOKENS OK','LOADING WEIGHTS .... ','ATTENTION HEADS .... 32 OK','KV CACHE ........... WARM','EVAL HARNESS ....... 480 CASES OK','','READY.'];
+  (async()=>{
+    const start=location.hash && chans.findIndex(c=>'#'+c.id===location.hash);
+    const ss=(()=>{try{return sessionStorage}catch{return {}}})();
+    if(reduce || ss.booted){ boot.classList.add('done'); if(start>0) zap(start); return; }
+    for(const l of lines){ if(l.endsWith('.... ')){ const el=document.createElement('div'); boot.appendChild(el);
+        for(let p=0;p<=20;p++){ el.textContent=l+'▓'.repeat(p)+'░'.repeat(20-p)+' '+p*5+'%'; await sleep(35);} }
+      else { boot.insertAdjacentHTML('beforeend','<div>'+(l||'&nbsp;')+'</div>'); await sleep(160);} }
+    await sleep(400); boot.classList.add('done'); ss.booted=1; if(start>0) zap(start);
+  })();
+  boot.addEventListener('click',()=>boot.classList.add('done'));
+})();
+</script>
+</body>
+</html>

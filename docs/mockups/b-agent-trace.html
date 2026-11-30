@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup B — Agent trace · Daniel Cardona</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<!--
+  MOCKUP B — "Agent trace"
+  Concept: an observability view of an agent, turned into art direction.
+  Hero = live ASCII/dot field where the agent graph runs (drag the nodes),
+  giant expanded grotesque type, a streaming span log. Work = index list
+  with a cursor-following trace preview. Case study = trace waterfall + evals.
+  Palette: near-black + bone + acid lime.
+-->
+<style>
+  :root{
+    --bg:#0d0e0c; --surface:#151613; --fg:#efeee6; --muted:#9a9b92; --dim:#7d7e76;
+    --accent:#c8f051; --border:#2a2b27;
+    --display:"Archivo",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 var(--mono);-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  ::selection{background:var(--accent);color:var(--bg)}
+  .skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;background:var(--accent);color:var(--bg);padding:8px 12px;z-index:9}
+  .wrap{padding:0 32px}
+
+  header{position:fixed;inset:0 0 auto;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:18px 32px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;mix-blend-mode:difference}
+  header nav{display:flex;gap:26px}
+  header a{position:relative}
+  header a::after{content:"";position:absolute;left:0;right:100%;bottom:-3px;height:1px;background:currentColor;transition:right .25s}
+  header a:hover::after{right:0}
+  .right{justify-self:end;display:flex;gap:18px;align-items:center}
+  .live{display:inline-flex;gap:8px;align-items:center}
+  .live i{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 0 var(--accent);animation:ping 2s infinite}
+  @keyframes ping{0%{box-shadow:0 0 0 0 #c8f05199}100%{box-shadow:0 0 0 10px #c8f05100}}
+
+  /* HERO */
+  .hero{position:relative;height:100svh;min-height:640px;overflow:hidden;border-bottom:1px solid var(--border)}
+  #field{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+  #field:active{cursor:grabbing}
+  .hero-copy{position:absolute;left:32px;bottom:40px;pointer-events:none;max-width:min(900px,70vw)}
+  .kicker{color:var(--accent);font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 18px}
+  .big{font:900 clamp(56px,10.5vw,176px)/.84 var(--display);font-stretch:125%;letter-spacing:-.035em;margin:0;text-transform:uppercase}
+  .big span{display:block}
+  .big span:nth-child(2){color:transparent;-webkit-text-stroke:1.5px var(--fg)}
+  .hero h1{font:500 clamp(16px,1.6vw,20px)/1.45 var(--mono);margin:26px 0 0;max-width:46ch}
+  .hero h1 b{color:var(--accent);font-weight:500}
+  .ctas{display:flex;gap:10px;margin-top:22px;pointer-events:auto;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:10px;padding:12px 18px;border:1px solid var(--fg);font-size:12px;letter-spacing:.08em;text-transform:uppercase;transition:background .2s,color .2s,transform .15s}
+  .btn:hover{background:var(--fg);color:var(--bg)}
+  .btn:active{transform:scale(.97)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+  .btn.primary:hover{background:var(--fg);border-color:var(--fg)}
+  .log{position:absolute;right:32px;bottom:40px;width:340px;font-size:11.5px;color:var(--muted);border-left:1px solid var(--border);padding-left:14px;height:168px;overflow:hidden;
+    mask-image:linear-gradient(to bottom,transparent,#000 40%)}
+  .log div{white-space:nowrap;display:grid;grid-template-columns:80px 1fr 54px 22px;gap:8px}
+  .log .ok{color:var(--accent)}
+  .hint{position:absolute;right:32px;top:84px;font-size:11px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;text-align:right}
+  .no-js #field{display:none}
+  .no-js .hero{background-image:radial-gradient(#ffffff22 1px,transparent 1px);background-size:18px 18px}
+
+  /* sections */
+  section.block{padding-top:120px;padding-bottom:120px;border-bottom:1px solid var(--border)}
+  .sec-head{display:flex;justify-content:space-between;align-items:end;margin-bottom:48px;gap:24px}
+  .sec-head h2{font:800 clamp(40px,6vw,96px)/.9 var(--display);font-stretch:118%;letter-spacing:-.03em;margin:0;text-transform:uppercase}
+  .sec-head p{color:var(--muted);max-width:36ch;margin:0}
+  .label{color:var(--accent);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+
+  /* index list */
+  .index{list-style:none;margin:0;padding:0;border-top:1px solid var(--border)}
+  .index a{display:grid;grid-template-columns:60px 1.3fr 1.4fr 1fr 60px 30px;gap:20px;align-items:baseline;padding:26px 0;border-bottom:1px solid var(--border);transition:padding .3s,background .3s,color .3s}
+  .index .n{color:var(--dim)}
+  .index .t{font:800 clamp(22px,2.6vw,38px)/1 var(--display);font-stretch:112%;text-transform:uppercase;letter-spacing:-.02em}
+  .index .d{color:var(--muted)}
+  .index .m{color:var(--accent)}
+  .index .arrow{transition:transform .3s}
+  .index a:hover{padding-left:16px;padding-right:16px;background:var(--accent);color:var(--bg)}
+  .index a:hover .d,.index a:hover .n,.index a:hover .m{color:var(--bg)}
+  .index a:hover .arrow{transform:translateX(6px)}
+  .peek{position:fixed;z-index:4;pointer-events:none;width:300px;background:var(--surface);border:1px solid var(--border);padding:14px;opacity:0;transform:translate(24px,-50%) scale(.96);transition:opacity .2s,transform .2s}
+  .peek.on{opacity:1;transform:translate(24px,-50%) scale(1)}
+  .peek .hd{font-size:11px;color:var(--muted);margin-bottom:10px;display:flex;justify-content:space-between}
+  .span{height:12px;margin:5px 0;background:var(--dim);position:relative}
+  .span.a{background:var(--accent)}
+
+  /* case */
+  .case{display:grid;grid-template-columns:1.25fr 1fr;gap:48px}
+  .panel{border:1px solid var(--border);background:var(--surface);padding:22px}
+  .panel h3{margin:0 0 18px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500;display:flex;justify-content:space-between}
+  .wf{display:grid;grid-template-columns:150px 1fr 60px;gap:6px 14px;align-items:center;font-size:12.5px}
+  .wf .name{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wf .name.l2{padding-left:14px} .wf .name.l3{padding-left:28px}
+  .wf .track{position:relative;height:14px}
+  .wf .seg{position:absolute;top:0;bottom:0;left:var(--s);width:var(--w);background:var(--fg);transform-origin:left;transform:scaleX(var(--k,1));transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+  .wf .seg.llm{background:var(--accent)} .wf .seg.tool{background:#8a8b82}
+  .wf .ms{color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+  .legend{display:flex;gap:16px;margin-top:16px;font-size:11px;color:var(--muted)}
+  .legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:10px 0;border-bottom:1px solid var(--border);text-align:left}
+  th{color:var(--muted);font-weight:500;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  td.up{color:var(--accent)}
+  .cell-bar{display:block;height:3px;background:var(--border);margin-top:6px}
+  .cell-bar i{display:block;height:100%;background:var(--accent)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:48px;border-top:1px solid var(--border)}
+  .stat{padding:28px 0;border-right:1px solid var(--border);padding-left:24px}
+  .stat:first-child{padding-left:0}.stat:last-child{border-right:0}
+  .stat b{display:block;font:800 clamp(36px,4.6vw,72px)/1 var(--display);font-stretch:118%;letter-spacing:-.03em}
+  .stat span{color:var(--muted);font-size:12px}
+
+  footer{padding:120px 32px 40px}
+  footer .big{font-size:clamp(48px,9vw,150px)}
+  footer .row{display:flex;justify-content:space-between;margin-top:60px;color:var(--muted);font-size:12px;flex-wrap:wrap;gap:12px}
+  footer a:hover{color:var(--accent)}
+
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  @media (max-width:900px){
+    header nav{display:none} header{grid-template-columns:1fr auto}
+    .log,.hint{display:none} .hero-copy{max-width:none;right:32px}
+    .index a{grid-template-columns:40px 1fr 30px}.index .d,.index .m,.index .y{display:none}
+    .sec-head{flex-direction:column;align-items:flex-start}.wrap,footer{padding-left:20px;padding-right:20px}.hero-copy{left:20px;right:20px}
+    .case{grid-template-columns:1fr}.stats{grid-template-columns:1fr}.stat{border-right:0;padding-left:0;border-bottom:1px solid var(--border)}
+    .wf{grid-template-columns:110px 1fr 50px}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#work">Skip to content</a>
+<header>
+  <a href="#"><b>Daniel Cardona</b></a>
+  <nav aria-label="Primary"><a href="#work">Work</a><a href="#trace">Trace</a><a href="#">About</a><a href="#contact">Contact</a></nav>
+  <div class="right"><span class="live"><i></i>open to work</span><a href="#">EN — ES</a></div>
+</header>
+
+<section class="hero" aria-labelledby="hero-h">
+  <canvas id="field" aria-hidden="true"></canvas>
+  <p class="hint">Drag the nodes ↔<br>the agent keeps running</p>
+  <div class="hero-copy">
+    <p class="kicker">AI Engineer — LLM apps, agents &amp; RAG</p>
+    <p class="big" aria-hidden="true"><span>Agents,</span><span>Tools,</span><span>Evals.</span></p>
+    <h1 id="hero-h">I'm Daniel Cardona. I build LLM systems <b>you can measure</b> — agents and RAG shipped with evals, cost budgets and latency targets.</h1>
+    <div class="ctas">
+      <a class="btn primary" href="#">Download CV ↓</a>
+      <a class="btn" href="#work">See the work →</a>
+      <a class="btn" href="#">GitHub</a>
+    </div>
+  </div>
+  <div class="log" id="log" aria-hidden="true"></div>
+</section>
+
+<main>
+<section class="block wrap" id="work" aria-labelledby="work-h">
+  <div class="sec-head"><div><span class="label">01 / Selected work</span><h2 id="work-h">Work with<br>proof attached</h2></div>
+    <p>Three systems, each with a baseline, an eval harness and the numbers that moved.</p></div>
+  <ul class="index">
+    <li><a href="#trace" data-peek="rag"><span class="n">001</span><span class="t">RAG-Evals</span><span class="d">Support QA over 12k docs, hybrid retrieval + rerank</span><span class="m">faithfulness 0.91 ▲18%</span><span class="y">2026</span><span class="arrow">→</span></a></li>
+    <li><a href="#" data-peek="agent"><span class="n">002</span><span class="t">Triage Agent</span><span class="d">Tool-using agent with human approval step</span><span class="m">handle time −42%</span><span class="y">2026</span><span class="arrow">→</span></a></li>
+    <li><a href="#" data-peek="extract"><span class="n">003</span><span class="t">Doc-Extract</span><span class="d">Structured outputs, cheap-model cascade</span><span class="m">$0.004 / doc · 6× cheaper</span><span class="y">2025</span><span class="arrow">→</span></a></li>
+  </ul>
+  <div class="peek" id="peek" aria-hidden="true"><div class="hd"><span id="peek-t">trace</span><span id="peek-ms">1.8s</span></div><div id="peek-spans"></div></div>
+</section>
+
+<section class="block wrap" id="trace" aria-labelledby="trace-h">
+  <div class="sec-head"><div><span class="label">02 / Case study · RAG-Evals</span><h2 id="trace-h">One request,<br>fully traced</h2></div>
+    <p>Naive RAG answered fast and wrong. Smaller chunks plus a reranker bought +18% faithfulness for +6% cost.</p></div>
+  <div class="case">
+    <div class="panel">
+      <h3><span>Trace · query #2291</span><span>1,812 ms</span></h3>
+      <div class="wf" id="wf">
+        <span class="name">agent.run</span><span class="track"><span class="seg" style="--s:0%;--w:100%"></span></span><span class="ms">1812</span>
+        <span class="name l2">planner.decide</span><span class="track"><span class="seg llm" style="--s:0%;--w:12%"></span></span><span class="ms">212</span>
+        <span class="name l2">retrieve.hybrid</span><span class="track"><span class="seg tool" style="--s:12%;--w:9%"></span></span><span class="ms">164</span>
+        <span class="name l3">bm25.search</span><span class="track"><span class="seg tool" style="--s:12%;--w:4%"></span></span><span class="ms">71</span>
+        <span class="name l3">pgvector.knn</span><span class="track"><span class="seg tool" style="--s:12%;--w:7%"></span></span><span class="ms">128</span>
+        <span class="name l2">rerank.cross_enc</span><span class="track"><span class="seg tool" style="--s:21%;--w:11%"></span></span><span class="ms">198</span>
+        <span class="name l2">llm.generate</span><span class="track"><span class="seg llm" style="--s:32%;--w:58%"></span></span><span class="ms">1051</span>
+        <span class="name l2">guard.cite_check</span><span class="track"><span class="seg tool" style="--s:90%;--w:10%"></span></span><span class="ms">187</span>
+      </div>
+      <div class="legend"><span><i style="background:var(--accent)"></i>LLM call</span><span><i style="background:#8a8b82"></i>tool / retrieval</span></div>
+    </div>
+    <div class="panel">
+      <h3><span>Evals · support-qa-v3</span><span>n=480</span></h3>
+      <table>
+        <thead><tr><th scope="col">metric</th><th scope="col" style="text-align:right">baseline</th><th scope="col" style="text-align:right">v2</th><th scope="col" style="text-align:right">Δ</th></tr></thead>
+        <tbody>
+          <tr><td>faithfulness<span class="cell-bar"><i style="width:91%"></i></span></td><td class="num">0.77</td><td class="num">0.91</td><td class="num up">+18%</td></tr>
+          <tr><td>recall@5<span class="cell-bar"><i style="width:83%"></i></span></td><td class="num">0.72</td><td class="num">0.83</td><td class="num up">+11pt</td></tr>
+          <tr><td>answer relevance<span class="cell-bar"><i style="width:87%"></i></span></td><td class="num">0.81</td><td class="num">0.87</td><td class="num up">+7%</td></tr>
+          <tr><td>p95 latency</td><td class="num">2.4s</td><td class="num">1.8s</td><td class="num up">−25%</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>1.8s</b><span>p95 end-to-end latency</span></div>
+    <div class="stat"><b>$0.0033</b><span>cost per answered query</span></div>
+    <div class="stat"><b>480</b><span>human-labelled eval cases</span></div>
+  </div>
+</section>
+</main>
+
+<footer id="contact">
+  <span class="label">03 / Contact</span>
+  <p class="big"><span>Let's ship</span><span style="color:var(--accent)">your agent.</span></p>
+  <div class="row"><a href="mailto:hello@example.com">hello@example.com</a><span><a href="#">GitHub</a> · <a href="#">LinkedIn</a> · <a href="#">CV</a></span><span>Open to remote roles · 2026</span></div>
+</footer>
+
+<script>
+(() => {
+  document.documentElement.classList.replace('no-js','js');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const C = getComputedStyle(document.documentElement);
+  const ACC = C.getPropertyValue('--accent').trim(), FG='#efeee6', DIM='#3a3b36';
+
+  /* ---------- hero field: dot grid + agent graph + token pulses ---------- */
+  const cv = document.getElementById('field'), ctx = cv.getContext('2d');
+  let W,H,dpr; const G=18, CH=' .:-=+*#';
+  const nodes = [
+    {id:'user',   x:.56,y:.20},{id:'planner',x:.70,y:.30},{id:'retriever',x:.86,y:.20},
+    {id:'tools',  x:.88,y:.44},{id:'memory', x:.62,y:.50},{id:'llm',x:.78,y:.60},
+    {id:'evals',  x:.92,y:.70},{id:'answer', x:.64,y:.74},
+  ];
+  const N = Object.fromEntries(nodes.map(n=>[n.id,n]));
+  const edges = [['user','planner'],['planner','retriever'],['planner','tools'],['planner','memory'],['retriever','llm'],['tools','llm'],['memory','llm'],['llm','evals'],['llm','answer'],['evals','planner']];
+  const pulses = [];
+  let mouse={x:-999,y:-999}, drag=null;
+  function size(){ dpr=Math.min(devicePixelRatio,2); W=cv.clientWidth; H=cv.clientHeight; cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); }
+  size(); addEventListener('resize',size);
+  if (innerWidth<900) nodes.forEach(n=>{ n.x = .1 + (n.x-.55)*1.9; n.y = n.y*.62; });
+  const P = n => [n.x*W, n.y*H];
+  function spawn(){ const e=edges[Math.random()*edges.length|0]; pulses.push({e,t:0,v:.006+Math.random()*.01}); }
+  function draw(time){
+    ctx.clearRect(0,0,W,H);
+    ctx.font = '11px "IBM Plex Mono", monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    // dot / ascii field: density rises near nodes, pulses and the cursor
+    const heat=[...nodes.map(n=>[...P(n),120]), ...pulses.map(p=>{const a=P(N[p.e[0]]),b=P(N[p.e[1]]);return [a[0]+(b[0]-a[0])*p.t,a[1]+(b[1]-a[1])*p.t,70];}), [mouse.x,mouse.y,140]];
+    for(let y=G/2;y<H;y+=G) for(let x=G/2;x<W;x+=G){
+      let h=0; for(const [hx,hy,r] of heat){ const d=Math.hypot(x-hx,y-hy); if(d<r) h=Math.max(h,1-d/r); }
+      const wave = reduce?0:(Math.sin(x*.012+time*.0009)+Math.cos(y*.015-time*.0007))*.06;
+      h=Math.max(0,Math.min(.999,h+wave+.06));
+      const ch = CH[Math.floor(h*CH.length)];
+      if(ch===' '){ ctx.fillStyle=DIM; ctx.fillRect(x,y,1,1); continue; }
+      ctx.fillStyle = h>.7? ACC : `rgba(239,238,230,${.18+h*.6})`; ctx.fillText(ch,x,y);
+    }
+    // edges
+    ctx.strokeStyle='rgba(239,238,230,.22)'; ctx.lineWidth=1; ctx.setLineDash([3,4]);
+    for(const [a,b] of edges){ const p=P(N[a]),q=P(N[b]); ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke(); }
+    ctx.setLineDash([]);
+    // pulses (tokens)
+    for(const p of pulses){ const a=P(N[p.e[0]]),b=P(N[p.e[1]]); const x=a[0]+(b[0]-a[0])*p.t, y=a[1]+(b[1]-a[1])*p.t;
+      ctx.fillStyle=ACC; ctx.fillRect(x-3,y-3,6,6); }
+    // nodes
+    for(const n of nodes){ const [x,y]=P(n); const label='['+n.id+']'; const w=ctx.measureText(label).width+14;
+      ctx.fillStyle='#0d0e0c'; ctx.fillRect(x-w/2,y-11,w,22);
+      ctx.strokeStyle = n===drag||n.hot>.3 ? ACC : 'rgba(239,238,230,.5)'; ctx.strokeRect(x-w/2+.5,y-10.5,w-1,21);
+      ctx.fillStyle = n.hot>.3 ? ACC : FG; ctx.fillText(label,x,y); n.hot=Math.max(0,(n.hot||0)-.02); }
+  }
+  function tick(time){
+    if(!reduce && Math.random()<.08 && pulses.length<14) spawn();
+    for(let i=pulses.length-1;i>=0;i--){ const p=pulses[i]; p.t+=p.v; if(p.t>=1){ N[p.e[1]].hot=1; pulses.splice(i,1); logSpan(p.e[1]); } }
+    draw(time); if(!reduce) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+  const pos = e => { const r=cv.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top}; };
+  cv.addEventListener('pointermove',e=>{ mouse=pos(e); if(drag){ drag.x=mouse.x/W; drag.y=mouse.y/H; if(reduce) draw(0);} });
+  cv.addEventListener('pointerleave',()=>{ mouse={x:-999,y:-999}; });
+  cv.addEventListener('pointerdown',e=>{ const m=pos(e); drag=nodes.find(n=>{const [x,y]=P(n);return Math.abs(x-m.x)<50&&Math.abs(y-m.y)<14;})||null; if(drag) cv.setPointerCapture(e.pointerId); });
+  addEventListener('pointerup',()=>drag=null);
+
+  /* ---------- span log ---------- */
+  const log=document.getElementById('log');
+  const ops={planner:'planner.decide',retriever:'retrieve.hybrid',tools:'tool.call',memory:'memory.read',llm:'llm.generate',evals:'eval.judge',answer:'answer.stream'};
+  let last=0;
+  function logSpan(id){ if(!ops[id]) return; const now=performance.now(); if(now-last<220) return; last=now;
+    const d=new Date(), ts=d.toTimeString().slice(0,8)+'.'+String(d.getMilliseconds()).padStart(3,'0');
+    const row=document.createElement('div'); const ms=Math.round(40+Math.random()*(id==='llm'?1100:220));
+    row.innerHTML=`<span>${ts}</span><span>${ops[id]}</span><span>${ms}ms</span><span class="ok">ok</span>`;
+    log.appendChild(row); while(log.children.length>11) log.firstChild.remove(); }
+
+  /* ---------- index peek ---------- */
+  const peek=document.getElementById('peek'), spans=document.getElementById('peek-spans');
+  const shapes={rag:[[0,100,0],[0,12,1],[12,20,0],[32,58,1],[90,10,0]],agent:[[0,100,0],[0,10,1],[10,14,0],[24,12,1],[36,18,0],[54,30,1],[84,16,0]],extract:[[0,100,0],[0,30,1],[30,8,0],[38,40,1],[78,22,0]]};
+  const label={rag:['rag-evals · trace','1.8s'],agent:['triage-agent · trace','4.2s'],extract:['doc-extract · trace','0.9s']};
+  document.querySelectorAll('[data-peek]').forEach(a=>{
+    a.addEventListener('pointerenter',()=>{ const k=a.dataset.peek; spans.innerHTML=shapes[k].map(([s,w,l])=>`<div class="span ${l?'a':''}" style="margin-left:${s}%;width:${w}%"></div>`).join('');
+      document.getElementById('peek-t').textContent=label[k][0]; document.getElementById('peek-ms').textContent=label[k][1]; peek.classList.add('on'); });
+    a.addEventListener('pointerleave',()=>peek.classList.remove('on'));
+    a.addEventListener('pointermove',e=>{ peek.style.left=e.clientX+'px'; peek.style.top=e.clientY+'px'; });
+  });
+
+  /* ---------- waterfall draws once when it enters ---------- */
+  const segs=[...document.querySelectorAll('#wf .seg')];
+  if(!reduce){ segs.forEach(s=>s.style.setProperty('--k',0));
+    new IntersectionObserver((en,o)=>{ if(en[0].isIntersecting){ segs.forEach((s,i)=>setTimeout(()=>s.style.setProperty('--k',1),i*120)); o.disconnect(); } },{threshold:.4}).observe(document.getElementById('wf')); }
+})();
+</script>
+</body>
+</html>

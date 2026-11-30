@@ -1,0 +1,78 @@
+# Dirección visual — decisión (Tarea 1)
+
+**Elegido:** Mockup E, "Trace + detalles de A" (`e-trace-session.html`), con acento **lima**.
+Fecha: 2026-11-30.
+
+## Concepto
+La base es B (agent trace) y se le suman tres detalles de A (agent session).
+
+**De B:**
+- Hero a pantalla completa: un campo ASCII en canvas con el grafo vivo del agente (user, planner, retriever, tools, memory, llm, evals, answer). Los nodos se pueden arrastrar y los pulsos son tokens.
+- El manifiesto gigante "AGENTS, TOOLS, EVALS." abajo a la izquierda, con el kicker y un H1 con tu nombre y tu propuesta de valor.
+- Un log de spans en streaming a la derecha.
+- Header con `mix-blend-mode: difference`.
+- Proyectos como lista tipo índice: la fila se invierte a lima al pasar el cursor y aparece un preview de su trace.
+- Caso de estudio con el trace waterfall de una request, cifras grandes y un cierre gigante ("LET'S SHIP YOUR AGENT.").
+
+**De A:**
+1. Cada sección abre con un prompt (`> …`) tipeado y su tool call (`Glob`, `Bash`) con spinner. Se reproduce al entrar en pantalla y enciende el nodo correspondiente del grafo.
+2. La corrida de evals en un panel de terminal (barras y tabla contra el baseline) y el diff de `rag/config.py` que cuenta el trade-off.
+3. Un dock de prompt fijo con slash commands que funcionan (`/help`, `/work`, `/trace`, `/contact`, `/cv`, `/graph`) y una barra de estado con tokens, costo y contexto. ⌘K enfoca el input.
+
+**Descartados:**
+- A: le faltaba impacto visual.
+- C (CRT): la legibilidad y lo retro pesaban más que la IA.
+- D (mezcla 50/50): demasiado cargado hacia A.
+
+## Tokens
+
+| Token | Oscuro (default) | Claro |
+|---|---|---|
+| `--bg` | `#0d0e0c` | `#f3f3ee` |
+| `--surface` | `#151613` | `#e9e9e2` |
+| `--surface-2` (pistas de barras, cabecera del diff) | `#1d1e1a` | `#dfdfd7` |
+| `--term` (paneles de terminal) | `#0a0b09` | `#fafaf7` |
+| `--fg` | `#efeee6` | `#141512` |
+| `--muted` | `#9a9b92` | `#56574f` |
+| `--dim` | `#83847c` | `#64655d` |
+| `--border` | `#2a2b27` | `#d6d6cf` |
+| `--grey` (spans de herramientas, solo decorativo) | `#6e6f68` | `#a3a49b` |
+| `--accent` (texto, bordes, canvas) | `#c8f051` | `#4b6b00` |
+| `--accent-fill` (botón primario, hover de fila) | `#c8f051` | `#c8f051` |
+| `--on-accent` | `#12140a` | `#12140a` |
+| `--bad` (deltas negativos, líneas borradas del diff) | `#f2777a` | `#b3261e` |
+
+Hay un solo acento: en el tema oscuro, "ok" y "up" usan el lima. En el tema claro, el lima como texto no pasa AA, así que el texto y los bordes van en oliva `#4b6b00` y el lima queda solo como relleno, con tinta oscura encima.
+
+### Contraste (WCAG 2.x, verificado con script)
+- **Oscuro:**
+  - sobre bg: fg 16.6 · muted 6.9 · dim 5.1 · accent 14.8 · bad 7.1
+  - sobre surface: dim 4.8 (el peor caso de texto)
+  - tinta sobre lima: 14.2
+- **Claro:**
+  - sobre bg: fg 16.5 · muted 6.6 · dim 5.3 · accent 5.6 · bad 5.9
+  - sobre surface: dim 4.8 · accent 5.1
+
+## Tipografía
+- **Display:** Archivo variable (`wdth 112–125`, `wght 800–900`), en mayúsculas. Solo para el manifiesto, los H2, los títulos del índice, las cifras grandes y el cierre.
+- **Mono, en minúsculas (UI, prompts, etiquetas `// 01 …`, botones `/ cv ↓`, tablas, código):** JetBrains Mono 400/500/700.
+- **Sans (ledes, descripciones, prosa del caso de estudio):** Inter 400/500, `max-width: 70ch`.
+
+## Movimiento e interactividad (progresiva)
+- Todo el contenido vive en el HTML. El JS añade la puesta en escena de los prompts, el canvas, el preview del índice, el dibujo del waterfall y el dock.
+- **Sin JS:** se ve todo el contenido, el hero muestra una retícula de puntos estática y el dock se oculta.
+- **`prefers-reduced-motion`:** nada se tipea ni se anima, todo aparece al instante y el canvas dibuja un solo frame.
+- El canvas solo anima mientras el hero está visible.
+- Por debajo de 960 px el grafo se dibuja atenuado, sin etiquetas y sin arrastre.
+
+## Desviaciones del spec/plan
+1. **Tercera fuente (display):** Archivo se suma a la mono y la sans. En la tarea 5 hay que autoalojarla (subset latino, solo los ejes usados).
+2. **JS:**
+   - El hero es una isla de canvas (vanilla, sin dependencias).
+   - El dock de prompt sustituye a la paleta ⌘K de la tarea 6. Mismo objetivo: navegación por teclado, sin JS sigue funcionando el nav normal.
+   - La meta sigue siendo Lighthouse ≥ 95; si el canvas la compromete, se carga con `client:idle`.
+3. **Cursor parpadeante:** aparece en los prompts de cada sección mientras se tipean, no solo en el hero.
+4. **Nombres de archivo:** el plan esperaba `a-phosphor-green.html` y `b-amber.html`. Los mockups reales son `a-agent-session`, `b-agent-trace`, `c-crt`, `d-session-trace` y `e-trace-session` (el elegido).
+
+## Contenido de ejemplo
+El nombre es real. Los proyectos, las métricas y el correo (`hello@example.com`) son placeholders y se reemplazan en la fase de contenido.
