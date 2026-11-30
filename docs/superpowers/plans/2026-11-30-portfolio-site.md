@@ -58,7 +58,7 @@
 - A fixed prompt dock with slash commands and a token/cost/context status bar.
 - Fonts: Archivo (display), JetBrains Mono (lowercase UI), Inter (prose).
 
-### Task 2: Scaffold and tooling
+### Task 2: Scaffold and tooling — DONE
 
 **Files:**
 - Create: `package.json`, `astro.config.mjs`, `tsconfig.json` (extends `astro/tsconfigs/strict`), `biome.json`, `vitest.config.ts`, `playwright.config.ts`, `src/pages/index.astro` (temporary), `tests/e2e/smoke.spec.ts`, `.gitignore`, `.nvmrc` (`24`)
@@ -66,12 +66,18 @@
 **Interfaces:**
 - Produces these scripts: `dev`, `build`, `preview`, `check` (`astro check`), `lint` (`biome check .`), `test` (`vitest run`), `e2e` (`playwright test`, webServer = `pnpm build && pnpm preview` on port 4321).
 
-- [ ] **Step 1:** Run `pnpm create astro@latest . --template minimal --typescript strict --no-install --no-git`, then `pnpm add @astrojs/mdx @astrojs/sitemap tailwindcss @tailwindcss/vite` and `pnpm add -D @biomejs/biome vitest @playwright/test`.
-- [ ] **Step 2: Write the failing smoke test** in `tests/e2e/smoke.spec.ts`: `test('home responds', ...)` goes to `/` and expects status `< 400`.
-- [ ] **Step 3:** Run `pnpm exec playwright install chromium && pnpm e2e`. Expected: FAIL, because the scripts or config don't exist yet.
-- [ ] **Step 4:** Wire up the config. Register Tailwind through `vite.plugins`. Set `site` to `https://PLACEHOLDER.vercel.app` (the user replaces it in Task 8).
-- [ ] **Step 5:** Run `pnpm lint && pnpm check && pnpm e2e`. Expected: all pass.
-- [ ] **Step 6: Commit** `chore: scaffold astro project with tooling`
+- [x] **Step 1:** Run `pnpm create astro@latest . --template minimal --typescript strict --no-install --no-git`, then `pnpm add @astrojs/mdx @astrojs/sitemap tailwindcss @tailwindcss/vite` and `pnpm add -D @biomejs/biome vitest @playwright/test`.
+- [x] **Step 2: Write the failing smoke test** in `tests/e2e/smoke.spec.ts`: `test('home responds', ...)` goes to `/` and expects status `< 400`.
+- [x] **Step 3:** Run `pnpm exec playwright install chromium && pnpm e2e`. Expected: FAIL, because the scripts or config don't exist yet.
+- [x] **Step 4:** Wire up the config. Register Tailwind through `vite.plugins`. Set `site` to `https://PLACEHOLDER.vercel.app` (the user replaces it in Task 8).
+- [x] **Step 5:** Run `pnpm lint && pnpm check && pnpm e2e`. Expected: all pass.
+- [x] **Step 6: Commit** `chore: scaffold astro project with tooling`
+
+**Implementation notes:**
+- The scaffold was generated in `/tmp` and copied in, because the repo directory was not empty.
+- `@astrojs/check` and `typescript` are devDependencies (needed by `pnpm check`). TypeScript is pinned to `^6`, because `@astrojs/check` 0.9.x does not support TS 7 yet.
+- Astro 7 `preview` detaches into the background in non-TTY runs. The Playwright webServer passes `--ignore-lock` so it stays in the foreground.
+- Biome ignores `docs`, `.superpowers` and `.claude`. Formatting uses 2 spaces and single quotes.
 
 ### Task 3: i18n core
 
