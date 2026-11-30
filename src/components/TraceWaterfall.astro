@@ -1,0 +1,36 @@
+---
+import { type Locale, t } from '../i18n';
+import type { TraceWaterfallProps } from './types';
+
+type Props = TraceWaterfallProps & { locale?: Locale };
+const { title, totalMs, spans, locale = 'en' } = Astro.props;
+---
+
+<div class="panel" role="group" aria-label={title}>
+  <h3><span>{title}</span><span>{totalMs.toLocaleString('en')} ms</span></h3>
+  <div class="wf" role="table" aria-label={title}>
+    {
+      spans.map((s) => (
+        <div role="row" style="display:contents">
+          <span role="cell" class:list={['nm', s.depth > 1 && `l${s.depth}`]}>
+            {s.name}
+          </span>
+          <span class="tr" aria-hidden="true">
+            <span
+              class:list={['seg', s.kind !== 'run' && s.kind]}
+              style={`--s:${s.startPct}%;--w:${s.widthPct}%`}
+            />
+          </span>
+          <span role="cell" class="ms">
+            {s.ms}
+          </span>
+        </div>
+      ))
+    }
+  </div>
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:var(--accent-fill)"></i>{t(locale, 'case.llm')}</span>
+    <span><i style="background:var(--grey)"></i>{t(locale, 'case.tool')}</span>
+  </div>
+  <slot />
+</div>

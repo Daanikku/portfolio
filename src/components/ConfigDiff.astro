@@ -1,0 +1,14 @@
+---
+import type { ConfigDiffProps } from './types';
+
+type Props = ConfigDiffProps;
+const { file, lines } = Astro.props;
+const added = lines.filter((l) => l.op === '+').length;
+const removed = lines.filter((l) => l.op === '-').length;
+const cls = { ' ': 'ctx', '-': 'del', '+': 'add' } as const;
+---
+
+<div class="diff" role="group" aria-label={`${file} diff`}>
+  <p>{file} · +{added} −{removed}</p>
+  {lines.map((l) => <div class={cls[l.op]}>{`${l.op} ${l.text}`}</div>)}
+</div>

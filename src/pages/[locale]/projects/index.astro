@@ -1,0 +1,42 @@
+---
+import ProjectIndex from '../../../components/ProjectIndex.astro';
+import SessionStep from '../../../components/SessionStep.astro';
+import { type Locale, locales, t } from '../../../i18n';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getProjects } from '../../../lib/content';
+
+export function getStaticPaths() {
+  return locales.map((locale) => ({ params: { locale } }));
+}
+
+const locale = Astro.params.locale as Locale;
+const projects = await getProjects(locale);
+---
+
+<BaseLayout
+  title={`${t(locale, 'projects.title')} — Daniel Cardona`}
+  description={t(locale, 'projects.lede')}
+  locale={locale}
+>
+  <section class="block wrap page-top" data-session>
+    <SessionStep
+      prompt={t(locale, 'projects.prompt')}
+      tool={{
+        name: 'Glob',
+        args: 'projects/*.mdx',
+        result: `${projects.length} ${t(locale, 'projects.items')}`,
+      }}
+      node="retriever"
+    />
+    <div data-step>
+      <div class="sec-head">
+        <div>
+          <span class="label">{t(locale, 'projects.label')}</span>
+          <h1>{t(locale, 'projects.title')}</h1>
+        </div>
+        <p>{t(locale, 'projects.lede')}</p>
+      </div>
+      <ProjectIndex locale={locale} projects={projects} />
+    </div>
+  </section>
+</BaseLayout>

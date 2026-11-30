@@ -1,0 +1,23 @@
+---
+import { type Locale, locales, t } from '../i18n';
+
+type Props = { locale: Locale; alternates: Partial<Record<Locale, string>> };
+const { locale, alternates } = Astro.props;
+---
+
+<span class="lang" role="group" aria-label={t(locale, 'lang.switch')}>
+  {
+    locales.map((l, i) => (
+      <>
+        {i > 0 && ' / '}
+        {l === locale ? (
+          <span aria-current="true">{l}</span>
+        ) : (
+          <a href={alternates[l] ?? `/${l}/`} hreflang={l} lang={l}>
+            {l}
+          </a>
+        )}
+      </>
+    ))
+  }
+</span>

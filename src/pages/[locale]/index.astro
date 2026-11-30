@@ -1,0 +1,85 @@
+---
+import ConfigDiff from '../../components/ConfigDiff.astro';
+import EvalRun from '../../components/EvalRun.astro';
+import Hero from '../../components/Hero.astro';
+import ProjectIndex from '../../components/ProjectIndex.astro';
+import SessionStep from '../../components/SessionStep.astro';
+import StatRow from '../../components/StatRow.astro';
+import TraceWaterfall from '../../components/TraceWaterfall.astro';
+import { showcase } from '../../data/showcase';
+import { type Locale, locales, localizePath, t } from '../../i18n';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getProjects } from '../../lib/content';
+
+export function getStaticPaths() {
+  return locales.map((locale) => ({ params: { locale } }));
+}
+
+const locale = Astro.params.locale as Locale;
+const all = await getProjects(locale);
+const featured = all.filter((p) => p.entry.data.featured);
+const work = (featured.length ? featured : all).slice(0, 3);
+const teaser = work.find((p) => showcase[p.key]);
+const show = teaser && showcase[teaser.key];
+---
+
+<BaseLayout title={t(locale, 'meta.title')} description={t(locale, 'meta.description')} locale={locale}>
+  <Hero locale={locale} />
+
+  <section class="block wrap" id="work" aria-labelledby="work-h" data-session>
+    <SessionStep
+      prompt={t(locale, 'home.work.prompt')}
+      tool={{
+        name: 'Glob',
+        args: 'projects/*.mdx, featured=true',
+        result: `${work.length} ${t(locale, 'projects.items')} · ${t(locale, 'home.work.out')}`,
+      }}
+      node="retriever"
+    />
+    <div data-step>
+      <div class="sec-head">
+        <div>
+          <span class="label">{t(locale, 'home.work.label')}</span>
+          <h2 id="work-h">{t(locale, 'home.work.title')}</h2>
+        </div>
+        <p>{t(locale, 'home.work.lede')}</p>
+      </div>
+      <ProjectIndex locale={locale} projects={work} />
+    </div>
+  </section>
+
+  {
+    teaser && show && (
+      <section class="block wrap" id="trace" aria-labelledby="trace-h" data-session>
+        <SessionStep
+          prompt={`${t(locale, 'home.trace.prompt')} — ${teaser.key}`}
+          tool={{ name: 'Bash', args: show.tool, result: show.toolResult }}
+          node="evals"
+        />
+        <div data-step>
+          <div class="sec-head">
+            <div>
+              <span class="label">
+                {t(locale, 'home.trace.label')} · {teaser.key}
+              </span>
+              <h2 id="trace-h">{t(locale, 'home.trace.title')}</h2>
+            </div>
+            <p>
+              {show.lede[locale]}{' '}
+              <a class="label" href={localizePath(`/projects/${teaser.key}`, locale)}>
+                → {t(locale, 'home.trace.more')}
+              </a>
+            </p>
+          </div>
+          <div class="case">
+            <EvalRun {...show.evalRun} />
+            <TraceWaterfall {...show.trace} locale={locale}>
+              <ConfigDiff {...show.diff} />
+            </TraceWaterfall>
+          </div>
+          <StatRow stats={show.stats[locale]} />
+        </div>
+      </section>
+    )
+  }
+</BaseLayout>

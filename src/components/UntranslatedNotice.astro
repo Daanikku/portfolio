@@ -1,0 +1,8 @@
+---
+import { type Locale, t } from '../i18n';
+
+type Props = { locale: Locale };
+const { locale } = Astro.props;
+---
+
+<p class="notice" role="note">{t(locale, 'notice.untranslated')}</p>

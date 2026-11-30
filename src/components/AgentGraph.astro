@@ -1,0 +1,18 @@
+---
+import { type Locale, t } from '../i18n';
+
+type Props = { locale: Locale };
+const { locale } = Astro.props;
+---
+
+<canvas id="field" aria-hidden="true"></canvas>
+<p class="hint js-only" aria-hidden="true">{t(locale, 'hero.hint')}</p>
+<div class="log js-only" id="log" aria-hidden="true"></div>
+
+<script>
+  import { startAgentGraph } from '../scripts/agent-graph';
+
+  const canvas = document.getElementById('field');
+  const log = document.getElementById('log');
+  if (canvas instanceof HTMLCanvasElement && log) startAgentGraph(canvas, log);
+</script>

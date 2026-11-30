@@ -1,5 +1,5 @@
 ---
-title: Triage Agent
+title: Triage Agent with Human-in-the-loop Approvals and Observability
 summary: Tool-using agent that routes support tickets, with a human approval step before any action.
 date: 2026-05-01
 order: 2
@@ -16,3 +16,11 @@ trace:
 ## TL;DR
 
 Sample entry that only exists in English.
+
+## Architecture
+
+A deliberately wide code block, to check that it scrolls inside itself on narrow screens:
+
+```python
+agent = Agent(model="claude-sonnet-5-5", tools=[search_tickets, route_ticket, request_human_approval], max_turns=8, on_tool_error="retry")
+```

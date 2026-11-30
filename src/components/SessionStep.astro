@@ -1,0 +1,28 @@
+---
+import type { AgentNodeId, ToolCall } from './types';
+
+type Props = { prompt: string; tool?: ToolCall; node?: AgentNodeId };
+const { prompt, tool, node } = Astro.props;
+---
+
+<div class="user" data-step data-node={tool ? undefined : node}>
+  <span data-type data-text={prompt}>{prompt}</span>
+</div>
+{
+  tool && (
+    <div class="tool" data-step data-node={node}>
+      <div class="tool-head">
+        <span class="dot" data-spin aria-hidden="true">
+          ●
+        </span>
+        <b>{tool.name}</b>
+        <span>({tool.args})</span>
+      </div>
+      <div class="tool-out">{tool.result}</div>
+    </div>
+  )
+}
+
+<script>
+  import '../scripts/session';
+</script>

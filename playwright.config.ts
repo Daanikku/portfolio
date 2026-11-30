@@ -19,5 +19,7 @@ export default defineConfig({
     port: PORT,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // Render the sample (draft) entries so the page tests have content.
+    env: { PUBLIC_INCLUDE_DRAFTS: 'true' },
   },
 });

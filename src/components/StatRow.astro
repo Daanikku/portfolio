@@ -1,0 +1,17 @@
+---
+import type { Stat } from './types';
+
+type Props = { stats: Stat[] };
+const { stats } = Astro.props;
+---
+
+<div class="stats">
+  {
+    stats.map((s) => (
+      <div class="stat">
+        <b>{s.value}</b>
+        <span>{s.label}</span>
+      </div>
+    ))
+  }
+</div>

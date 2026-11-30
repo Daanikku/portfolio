@@ -18,6 +18,15 @@ trace:
 ---
 {/* SAMPLE: replace */}
 
+import ConfigDiff from '../../../components/ConfigDiff.astro';
+import EvalRun from '../../../components/EvalRun.astro';
+import StatRow from '../../../components/StatRow.astro';
+import TraceWaterfall from '../../../components/TraceWaterfall.astro';
+import { showcase } from '../../../data/showcase';
+
+export const show = showcase['rag-evals'];
+
+
 ## TL;DR
 
 La faithfulness pasó de 0.77 a 0.91 en un set de 300 preguntas, a $0.002 por respuesta y 1.4 s p50.
@@ -30,22 +39,29 @@ Los agentes de soporte buscaban a mano en 12k documentos. El primer prototipo de
 
 Recuperación híbrida (BM25 + pgvector), una etapa de rerank y un modelo pequeño que debe citar los ids de los fragmentos.
 
+<TraceWaterfall {...show.trace} locale="es" />
+
+
 ## Evals
 
 300 tickets reales con respuestas de referencia. Baseline: solo recuperación vectorial, sin rerank. Métricas: faithfulness, relevancia de la respuesta y precisión de citas.
 
-| métrica | baseline | v2 |
-|---|---|---|
-| faithfulness | 0.77 | 0.91 |
-| precisión de citas | 0.64 | 0.88 |
+
+<EvalRun {...show.evalRun} />
 
 ## Costo y latencia
 
 $0.002 por respuesta, 1.4 s p50 y 2.9 s p95. El rerank suma 180 ms.
 
+<StatRow stats={show.stats.es} />
+
+
 ## Trade-offs
 
 El rerank cuesta latencia, pero eliminó casi todos los fragmentos fuera de tema. Lo mantuve.
+
+<ConfigDiff {...show.diff} />
+
 
 ## Qué cambiaría
 

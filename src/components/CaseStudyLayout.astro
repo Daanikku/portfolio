@@ -1,0 +1,41 @@
+---
+import { type Locale, localizePath, t } from '../i18n';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import type { LocalizedEntry } from '../lib/content';
+import SessionStep from './SessionStep.astro';
+import UntranslatedNotice from './UntranslatedNotice.astro';
+
+type Props = { locale: Locale; item: LocalizedEntry<'projects'> };
+const { locale, item } = Astro.props;
+const { data } = item.entry;
+const links = (['repo', 'demo', 'post'] as const).filter((k) => data.links[k]);
+---
+
+<BaseLayout title={`${data.title} — Daniel Cardona`} description={data.summary} locale={locale}>
+  <article class="wrap page-top" lang={item.locale}>
+    <header class="case-head" data-session>
+      <SessionStep
+        prompt={`open projects/${item.key}`}
+        tool={{ name: 'Read', args: `projects/${item.locale}/${item.key}.mdx`, result: data.summary }}
+        node="retriever"
+      />
+      <div data-step>
+        <p class="label">
+          {t(locale, 'case.label')} · <a href={localizePath('/projects', locale)}>{t(locale, 'case.back')}</a>
+        </p>
+        <h1>{data.title}</h1>
+        <p class="lede">{data.summary}</p>
+        <p class="meta">
+          <span>{data.date.getUTCFullYear()}</span>
+          {data.metric && <span class="m">{data.metric.label} {data.metric.value}</span>}
+          <span>{t(locale, 'case.stack')}: {data.stack.join(' · ')}</span>
+          {links.map((k) => <a href={data.links[k]}>/{t(locale, `case.${k}`)} ↗</a>)}
+        </p>
+        {item.isFallback && <UntranslatedNotice locale={locale} />}
+      </div>
+    </header>
+    <div class="prose">
+      <slot />
+    </div>
+  </article>
+</BaseLayout>

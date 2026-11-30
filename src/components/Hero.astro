@@ -1,0 +1,30 @@
+---
+import { type Locale, localizePath, t } from '../i18n';
+import { cvPath, site } from '../site';
+import AgentGraph from './AgentGraph.astro';
+
+type Props = { locale: Locale };
+const { locale } = Astro.props;
+---
+
+<section class="hero" aria-labelledby="hero-h" data-hero>
+  <AgentGraph locale={locale} />
+  <div class="hero-copy">
+    <p class="kicker">{t(locale, 'hero.kicker')}</p>
+    <p class="big" aria-hidden="true">
+      <span>{t(locale, 'hero.big1')}</span><span>{t(locale, 'hero.big2')}</span><span
+        >{t(locale, 'hero.big3')}</span
+      >
+    </p>
+    <h1 id="hero-h">
+      {t(locale, 'hero.h1a')} <b>{t(locale, 'hero.h1b')}</b>
+      {t(locale, 'hero.h1c')}
+    </h1>
+    <div class="ctas">
+      <a class="btn primary" href={cvPath(locale)} download><i>/</i>cv ↓</a>
+      <a class="btn" href={localizePath('/projects', locale)}><i>/</i>{t(locale, 'cta.work')}</a>
+      <a class="btn" href={site.github} rel="me"><i>/</i>github</a>
+      <a class="btn" href={site.linkedin} rel="me"><i>/</i>linkedin</a>
+    </div>
+  </div>
+</section>

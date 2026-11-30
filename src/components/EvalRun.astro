@@ -1,0 +1,42 @@
+---
+import type { EvalRunProps } from './types';
+
+type Props = EvalRunProps;
+const { suite, n, baseline, bars, rows } = Astro.props;
+const pad = Math.max(...bars.map((b) => b.label.length)) + 1;
+---
+
+<div class="panel term" role="group" aria-label={`Eval run ${suite}`}>
+  <h3><span>$ evals · {suite}</span><span>n={n}</span></h3>
+  <div class="run-row muted">{baseline}</div>
+  {
+    bars.map((b) => (
+      <div class="run-row">
+        <span>{b.label.padEnd(pad)}</span>
+        <span class="track" aria-hidden="true">
+          <i style={`--w:${Math.round(b.value * 100)}%`} />
+        </span>
+        <span class="ok">{b.value.toFixed(2)}</span>
+      </div>
+    ))
+  }
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">metric</th><th scope="col" class="num">baseline</th><th scope="col" class="num">v2</th><th scope="col" class="num">Δ</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        rows.map((r) => (
+          <tr>
+            <td>{r.metric}</td>
+            <td class="num">{r.baseline}</td>
+            <td class="num">{r.v2}</td>
+            <td class:list={['num', r.good ? 'up' : 'down']}>{r.delta}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,29 @@
+---
+import { render } from 'astro:content';
+import CaseHeading from '../../../components/CaseHeading.astro';
+import CaseStudyLayout from '../../../components/CaseStudyLayout.astro';
+import { locales } from '../../../i18n';
+import { getProjects } from '../../../lib/content';
+
+// Every key gets a page in both locales; a missing translation renders the other locale's
+// entry (isFallback) with a notice, so the language switch never leads to a 404.
+export async function getStaticPaths() {
+  const paths = await Promise.all(
+    locales.map(async (locale) =>
+      (await getProjects(locale)).map((item) => ({
+        params: { locale, slug: item.key },
+        props: { item },
+      })),
+    ),
+  );
+  return paths.flat();
+}
+
+const { item } = Astro.props;
+const { locale } = Astro.params;
+const { Content } = await render(item.entry);
+---
+
+<CaseStudyLayout locale={locale} item={item}>
+  <Content components={{ h2: CaseHeading }} />
+</CaseStudyLayout>

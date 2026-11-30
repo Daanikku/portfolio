@@ -1,0 +1,35 @@
+---
+import { type Locale, localizePath, t } from '../i18n';
+import { site } from '../site';
+import LangSwitch from './LangSwitch.astro';
+import ThemeToggle from './ThemeToggle.astro';
+
+type Props = { locale: Locale; alternates: Partial<Record<Locale, string>> };
+const { locale, alternates } = Astro.props;
+
+const path = Astro.url.pathname.replace(/\/?$/, '/');
+const links = [
+  { href: localizePath('/projects', locale), label: t(locale, 'nav.projects') },
+  { href: localizePath('/writing', locale), label: t(locale, 'nav.writing') },
+  { href: localizePath('/about', locale), label: t(locale, 'nav.about') },
+  { href: '#contact', label: t(locale, 'nav.contact') },
+];
+---
+
+<header class="bar">
+  <a href={localizePath('/', locale)}><b>{site.name.toLowerCase()}</b></a>
+  <nav aria-label="Primary">
+    {
+      links.map((l) => (
+        <a href={l.href} aria-current={path.startsWith(l.href) ? 'page' : undefined}>
+          /{l.label.toLowerCase()}
+        </a>
+      ))
+    }
+  </nav>
+  <div class="right">
+    <span class="live"><i></i>{t(locale, 'header.open')}</span>
+    <ThemeToggle locale={locale} />
+    <LangSwitch locale={locale} alternates={alternates} />
+  </div>
+</header>

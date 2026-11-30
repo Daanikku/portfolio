@@ -1,0 +1,51 @@
+---
+import { render } from 'astro:content';
+import SessionStep from '../../../components/SessionStep.astro';
+import UntranslatedNotice from '../../../components/UntranslatedNotice.astro';
+import { locales, localizePath, t } from '../../../i18n';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getWriting } from '../../../lib/content';
+
+export async function getStaticPaths() {
+  const paths = await Promise.all(
+    locales.map(async (locale) =>
+      (await getWriting(locale)).map((item) => ({
+        params: { locale, slug: item.key },
+        props: { item },
+      })),
+    ),
+  );
+  return paths.flat();
+}
+
+const { item } = Astro.props;
+const { locale } = Astro.params;
+const { data } = item.entry;
+const { Content } = await render(item.entry);
+---
+
+<BaseLayout title={`${data.title} — Daniel Cardona`} description={data.summary} locale={locale}>
+  <article class="wrap page-top" lang={item.locale}>
+    <header class="case-head" data-session>
+      <SessionStep
+        prompt={`cat writing/${item.key}.mdx`}
+        tool={{ name: 'Read', args: `writing/${item.locale}/${item.key}.mdx`, result: data.summary }}
+        node="memory"
+      />
+      <div data-step>
+        <p class="label">
+          {t(locale, 'post.label')} · <a href={localizePath('/writing', locale)}>/{t(locale, 'nav.writing').toLowerCase()}</a>
+        </p>
+        <h1>{data.title}</h1>
+        <p class="meta">
+          <time datetime={data.date.toISOString()}>{data.date.toISOString().slice(0, 10)}</time>
+          {data.tags.map((tag) => <span>#{tag}</span>)}
+        </p>
+        {item.isFallback && <UntranslatedNotice locale={locale} />}
+      </div>
+    </header>
+    <div class="prose" style="margin-top:48px">
+      <Content />
+    </div>
+  </article>
+</BaseLayout>

@@ -1,0 +1,76 @@
+---
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import { type Locale, locales, switchLocalePath, t } from '../i18n';
+import '../styles/global.css';
+
+type Props = {
+  title: string;
+  description: string;
+  locale: Locale;
+  ogImage?: string;
+  /** Path of this page in each locale. Defaults to the same path under each locale prefix. */
+  alternates?: Partial<Record<Locale, string>>;
+};
+
+const { title, description, locale, ogImage, alternates: given } = Astro.props;
+const alternates: Partial<Record<Locale, string>> =
+  given ?? Object.fromEntries(locales.map((l) => [l, switchLocalePath(Astro.url.pathname, l)]));
+const abs = (path: string) => new URL(path, Astro.site ?? Astro.url).href;
+const xDefault = alternates.en ?? alternates[locale];
+---
+
+<!doctype html>
+<html lang={locale} data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    {
+      locales.map(
+        (l) => alternates[l] && <link rel="alternate" hreflang={l} href={abs(alternates[l])} />,
+      )
+    }
+    {xDefault && <link rel="alternate" hreflang="x-default" href={abs(xDefault)} />}
+    {ogImage && <meta property="og:image" content={abs(ogImage)} />}
+    <link
+      rel="preload"
+      href="/fonts/archivo-latin-wdth.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/jetbrains-mono-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <meta name="theme-color" content="#0d0e0c" />
+    <script is:inline>
+      // No-flash theme + JS flag; runs before first paint.
+      (() => {
+        const root = document.documentElement;
+        let theme = 'dark';
+        try {
+          theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+        } catch {}
+        root.dataset.theme = theme;
+        root.classList.add('js');
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">{t(locale, 'skip')}</a>
+    <Header locale={locale} alternates={alternates} />
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <Footer locale={locale} />
+  </body>
+</html>

@@ -1,0 +1,33 @@
+---
+import { t } from '../i18n';
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title={`404 — ${t('en', '404.title')}`}
+  description={t('en', '404.body')}
+  locale="en"
+  alternates={{ en: '/en/', es: '/es/' }}
+>
+  <section class="wrap page-top nf">
+    <div class="user"><span>cd <span data-path>./that-path</span></span></div>
+    <script is:inline>
+      for (const el of document.querySelectorAll('[data-path]')) el.textContent = location.pathname;
+    </script>
+    <div class="tool">
+      <div class="tool-head"><span class="dot" style="color:var(--bad)">●</span><b>404</b></div>
+      <div class="tool-out">{t('en', '404.body')}</div>
+      <div class="tool-out" lang="es">{t('es', '404.body')}</div>
+    </div>
+    <h1 class="big" style="margin-top:48px">
+      <span>404.</span>
+    </h1>
+    <p class="label" style="margin-top:24px">
+      {t('en', '404.title')} · <span lang="es">{t('es', '404.title')}</span>
+    </p>
+    <div class="ctas">
+      <a class="btn primary" href="/en/" hreflang="en"><i>/</i>{t('en', '404.home').toLowerCase()} · en</a>
+      <a class="btn" href="/es/" hreflang="es" lang="es"><i>/</i>{t('es', '404.home').toLowerCase()} · es</a>
+    </div>
+  </section>
+</BaseLayout>
