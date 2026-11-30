@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { isLocale, localizePath, switchLocalePath, t, type UIKey } from '../../src/i18n';
+import { ui } from '../../src/i18n/ui';
+
+describe('t', () => {
+  it('returns the Spanish string', () => {
+    expect(t('es', 'nav.projects')).toBe('Proyectos');
+  });
+
+  it('returns the English string', () => {
+    expect(t('en', 'nav.projects')).toBe('Projects');
+  });
+
+  it('falls back to English when a key is missing in es', () => {
+    const key = 'nav.projects' satisfies UIKey;
+    const es = ui.es as Record<string, string | undefined>;
+    const saved = es[key];
+    delete es[key];
+    try {
+      expect(t('es', key)).toBe('Projects');
+    } finally {
+      es[key] = saved;
+    }
+  });
+});
+
+describe('localizePath', () => {
+  it('prefixes the locale and adds a trailing slash', () => {
+    expect(localizePath('/projects', 'es')).toBe('/es/projects/');
+  });
+
+  it('maps the root to the locale home', () => {
+    expect(localizePath('/', 'es')).toBe('/es/');
+  });
+});
+
+describe('switchLocalePath', () => {
+  it('swaps the locale of a nested path', () => {
+    expect(switchLocalePath('/en/projects/rag-evals/', 'es')).toBe('/es/projects/rag-evals/');
+  });
+
+  it('swaps the locale of a home path', () => {
+    expect(switchLocalePath('/en/', 'es')).toBe('/es/');
+  });
+});
+
+describe('isLocale', () => {
+  it('rejects unknown locales', () => {
+    expect(isLocale('fr')).toBe(false);
+  });
+});

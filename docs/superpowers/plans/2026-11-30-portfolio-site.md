@@ -79,7 +79,7 @@
 - Astro 7 `preview` detaches into the background in non-TTY runs. The Playwright webServer passes `--ignore-lock` so it stays in the foreground.
 - Biome ignores `docs`, `.superpowers` and `.claude`. Formatting uses 2 spaces and single quotes.
 
-### Task 3: i18n core
+### Task 3: i18n core — DONE
 
 **Files:**
 - Create: `src/i18n/index.ts`, `src/i18n/ui.ts`, `tests/unit/i18n.test.ts`
@@ -93,7 +93,7 @@
   - `localizePath(path: string, locale: Locale): string`
   - `switchLocalePath(pathname: string, target: Locale): string`
 
-- [ ] **Step 1: Write failing tests** in `tests/unit/i18n.test.ts`:
+- [x] **Step 1: Write failing tests** in `tests/unit/i18n.test.ts`:
   - `t('es','nav.projects') === 'Proyectos'`
   - `t('en','nav.projects') === 'Projects'`
   - a key missing from `es` falls back to the `en` string (use a test-only key or cast)
@@ -101,10 +101,10 @@
   - `switchLocalePath('/en/projects/rag-evals/','es') === '/es/projects/rag-evals/'`
   - `switchLocalePath('/en/','es') === '/es/'`
   - `isLocale('fr') === false`
-- [ ] **Step 2:** Run `pnpm test`. Expected: FAIL (module not found).
-- [ ] **Step 3:** Implement. `ui.ts` holds the `en` and `es` dictionaries (`nav.*`, `cta.*`, `case.*` section headings, `notice.untranslated`, `404.*`). `es` is typed `Partial<typeof en>`.
-- [ ] **Step 4:** Run `pnpm test`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: i18n routing and ui dictionaries`
+- [x] **Step 2:** Run `pnpm test`. Expected: FAIL (module not found).
+- [x] **Step 3:** Implement. `ui.ts` holds the `en` and `es` dictionaries (`nav.*`, `cta.*`, `case.*` section headings, `notice.untranslated`, `404.*`). `es` is typed `Partial<typeof en>`.
+- [x] **Step 4:** Run `pnpm test`. Expected: PASS.
+- [x] **Step 5: Commit** `feat: i18n routing and ui dictionaries`
 
 ### Task 4: Content collections
 

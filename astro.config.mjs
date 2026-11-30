@@ -9,6 +9,11 @@ export default defineConfig({
   // Replaced with the real *.vercel.app URL in Task 8.
   site: 'https://PLACEHOLDER.vercel.app',
   integrations: [mdx(), sitemap()],
+  i18n: {
+    locales: ['en', 'es'],
+    defaultLocale: 'en',
+    routing: { prefixDefaultLocale: true, redirectToDefaultLocale: true },
+  },
   vite: {
     plugins: [tailwindcss()],
   },
