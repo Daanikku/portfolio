@@ -1033,3 +1033,141 @@ footer.site .row2 a:hover {
     padding: 8px 6px;
   }
 }
+
+/* ---------- prompt dock (Task 6) ---------- */
+/* The dock ships `hidden` and only the script reveals it; .has-dock reserves room for it
+   so the last line of the footer is never covered. */
+.has-dock body {
+  padding-bottom: var(--dock-h, 132px);
+}
+.dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9;
+  padding: 24px var(--pad) 12px;
+  background: linear-gradient(transparent, var(--bg) 40%);
+}
+.dock[hidden] {
+  display: none;
+}
+.dock .input {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 11px 16px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.dock .input:focus-within {
+  border-color: var(--accent);
+}
+.dock .input label {
+  color: var(--accent);
+  font-weight: 700;
+}
+.dock .input input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  color: var(--fg);
+  font: inherit;
+  outline: none;
+}
+.dock .input input::placeholder {
+  color: var(--dim);
+}
+.dock .kbd {
+  border: 1px solid var(--border);
+  padding: 1px 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.dock [role="listbox"] {
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  bottom: calc(100% + 6px);
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  max-height: min(320px, 50vh);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.dock [role="listbox"][hidden] {
+  display: none;
+}
+.dock [role="option"] {
+  display: flex;
+  gap: 16px;
+  padding: 6px 16px;
+  cursor: pointer;
+  color: var(--muted);
+}
+.dock [role="option"] b {
+  color: var(--fg);
+  font-weight: 500;
+  min-width: 9ch;
+}
+.dock [role="option"] span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dock [role="option"][aria-selected="true"],
+.dock [role="option"]:hover {
+  background: var(--surface-2);
+}
+.dock [role="option"][aria-selected="true"] b {
+  color: var(--accent);
+}
+.dock .reply {
+  max-width: 1100px;
+  margin: 6px auto 0;
+  padding-left: 28px;
+  color: var(--muted);
+  font-size: 13px;
+  min-height: 1.2em;
+}
+.dock .status {
+  max-width: 1100px;
+  margin: 2px auto 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--dim);
+  padding: 0 4px;
+  flex-wrap: wrap;
+}
+.dock .status b {
+  color: var(--muted);
+  font-weight: 500;
+}
+.dock .ctx {
+  display: inline-block;
+  width: 70px;
+  height: 6px;
+  background: var(--surface-2);
+  vertical-align: middle;
+  overflow: hidden;
+}
+.dock .ctx i {
+  display: block;
+  height: 100%;
+  background: var(--accent-fill);
+  width: 4%;
+  transition: width 0.4s;
+}
+@media (max-width: 960px) {
+  .dock .status .hide-sm {
+    display: none;
+  }
+}

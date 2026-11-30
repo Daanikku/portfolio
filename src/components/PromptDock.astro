@@ -1,0 +1,86 @@
+---
+// Fixed prompt dock (replaces the ⌘K palette). Hidden until src/scripts/prompt-dock.ts runs,
+// so without JS the header nav is the only navigation and nothing is covered.
+import { type Locale, localizePath, t, type UIKey } from '../i18n';
+import type { LocalizedEntry } from '../lib/content';
+import { cvPath, site } from '../site';
+
+type Props = {
+  locale: Locale;
+  projects: LocalizedEntry<'projects'>[];
+  alternates: Partial<Record<Locale, string>>;
+};
+const { locale, projects, alternates } = Astro.props;
+
+const other: Locale = locale === 'en' ? 'es' : 'en';
+type Cmd = { cmd: string; desc: string; href?: string; action?: string };
+const nav = (cmd: string, key: UIKey, path: string): Cmd => ({
+  cmd,
+  desc: t(locale, key),
+  href: localizePath(path, locale),
+});
+const commands: Cmd[] = [
+  { cmd: '/help', desc: t(locale, 'dock.cmd.help'), action: 'help' },
+  nav('/home', 'dock.cmd.home', '/'),
+  nav('/work', 'dock.cmd.work', '/projects'),
+  ...projects.map((p) => ({
+    cmd: `/${p.key}`,
+    desc: p.entry.data.title,
+    href: localizePath(`/projects/${p.key}`, locale),
+  })),
+  nav('/writing', 'dock.cmd.writing', '/writing'),
+  nav('/about', 'dock.cmd.about', '/about'),
+  { cmd: '/cv', desc: t(locale, 'dock.cmd.cv'), href: cvPath(locale) },
+  {
+    cmd: '/lang',
+    desc: t(locale, 'dock.cmd.lang'),
+    href: alternates[other] ?? localizePath('/', other),
+  },
+  { cmd: '/theme', desc: t(locale, 'dock.cmd.theme'), action: 'theme' },
+  { cmd: '/email', desc: t(locale, 'dock.cmd.email'), action: 'email' },
+  { cmd: '/graph', desc: t(locale, 'dock.cmd.graph'), action: 'graph' },
+];
+const config = {
+  commands,
+  email: site.email,
+  home: localizePath('/', locale),
+  text: {
+    phase2: t(locale, 'dock.phase2'),
+    copied: t(locale, 'dock.copied'),
+    going: t(locale, 'dock.going'),
+    help: t(locale, 'dock.help'),
+  },
+};
+---
+
+<div class="dock" data-dock data-config={JSON.stringify(config)} aria-label={t(locale, 'dock.label')} role="region" hidden>
+  <form class="input" data-dock-form>
+    <label for="dock-q" aria-hidden="true">&gt;</label>
+    <input
+      id="dock-q"
+      type="text"
+      role="combobox"
+      aria-label={t(locale, 'dock.input')}
+      aria-autocomplete="list"
+      aria-controls="dock-list"
+      aria-expanded="false"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      enterkeyhint="go"
+      placeholder={t(locale, 'dock.placeholder')}
+    />
+    <span class="kbd" aria-hidden="true">↵</span>
+    <ul id="dock-list" role="listbox" aria-label={t(locale, 'dock.commands')} hidden></ul>
+  </form>
+  <div class="reply" data-dock-reply aria-live="polite"></div>
+  <div class="status" aria-hidden="true">
+    <span>● <b>{site.handle}</b> · ctx <span class="ctx"><i data-dock-ctx></i></span> <span data-dock-ctxp>4%</span></span>
+    <span class="hide-sm"><b data-dock-tok>0</b> tok · <b data-dock-cost>$0.000</b> · <b data-dock-kbd>ctrl k</b> {t(locale, 'dock.focus')}</span>
+    <span>→ {t(locale, 'header.open')}</span>
+  </div>
+</div>
+
+<script>
+  import '../scripts/prompt-dock';
+</script>

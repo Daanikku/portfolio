@@ -1,7 +1,9 @@
 ---
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
+import PromptDock from '../components/PromptDock.astro';
 import { type Locale, locales, switchLocalePath, t } from '../i18n';
+import { getProjects } from '../lib/content';
 import '../styles/global.css';
 
 type Props = {
@@ -17,6 +19,7 @@ const { title, description, locale, ogImage, alternates: given } = Astro.props;
 const alternates: Partial<Record<Locale, string>> =
   given ?? Object.fromEntries(locales.map((l) => [l, switchLocalePath(Astro.url.pathname, l)]));
 const abs = (path: string) => new URL(path, Astro.site ?? Astro.url).href;
+const projects = await getProjects(locale);
 const xDefault = alternates.en ?? alternates[locale];
 ---
 
@@ -72,5 +75,6 @@ const xDefault = alternates.en ?? alternates[locale];
       <slot />
     </main>
     <Footer locale={locale} />
+    <PromptDock locale={locale} projects={projects} alternates={alternates} />
   </body>
 </html>
