@@ -4,7 +4,7 @@
 
 **Goal:** Build and deploy the bilingual (EN/ES), terminal-style Astro portfolio for an AI engineer focused on LLMs, agents and RAG. It needs a case-study structure that forces evidence (evals, cost, trade-offs).
 
-**Architecture:** Static Astro site. Content lives in MDX content collections with Zod schemas: one file per locale, linked by filename (`translationKey`). Native Astro i18n routing serves `/en/` and `/es/`, with `/` redirecting to `/en/`. The only client JS is a no-flash theme script and a vanilla-TS command palette. The site deploys to Vercel Hobby (`*.vercel.app`).
+**Architecture:** Static Astro site. Content lives in MDX content collections with Zod schemas: one file per locale, linked by filename (`translationKey`). Native Astro i18n routing serves `/en/` and `/es/`, with `/` redirecting to `/en/`. Client JS is vanilla TS only, with no framework. It covers the no-flash theme script, the hero agent-graph canvas, the prompt/tool-call staging, the index trace-peek and the prompt dock. All of it is progressive enhancement (see `docs/mockups/DECISION.md`). The site deploys to Vercel Hobby (`*.vercel.app`).
 
 **Tech Stack:** Node 24, pnpm, Astro (latest stable via `create astro`), TypeScript strict, `@astrojs/mdx`, `@astrojs/sitemap`, Tailwind CSS v4 (`@tailwindcss/vite`), Biome, Vitest, Playwright, `astro-og-canvas`, Lighthouse CI, `@vercel/analytics`.
 
@@ -14,10 +14,14 @@
 
 ## Global Constraints
 - Locales are exactly `en` (default) and `es`. Every route is prefixed (`/en/...`, `/es/...`).
-- WCAG AA contrast in both themes. Honor `prefers-reduced-motion` (no cursor blink, no transitions).
-- Dark theme is the default. The background is near-black, not `#000`. There is exactly one accent color.
-- Monospace font for headings and UI. Sans font for long-form body text.
-- Zero client JS is required to read any page. JS only enhances (theme toggle, ⌘K palette).
+- WCAG AA contrast in both themes. Honor `prefers-reduced-motion`: no typing, no cursor blink, no transitions, and the canvas draws one static frame.
+- Dark theme is the default. The background is near-black, not `#000`. There is exactly one accent color. Token values come from `docs/mockups/DECISION.md`.
+- Fonts:
+  - Archivo variable (expanded, 800–900, uppercase) for display only: hero manifesto, H2s, index titles, big stats, closing line.
+  - JetBrains Mono, lowercase, for UI, prompts and tables.
+  - Inter for long-form text.
+  - All three are self-hosted, latin subset, used axes only.
+- Zero client JS is required to read any page. JS only enhances: hero canvas, prompt/tool-call staging, index trace-peek, prompt dock, theme toggle. Without JS all content is visible, the hero shows a static dot grid, and the dock is hidden.
 - Lighthouse ≥ 95 in performance, accessibility, best practices and SEO, on home and one case study.
 - Analytics must not use cookies. No consent banner.
 - Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
@@ -25,24 +29,34 @@
 ## Review Focus
 1. **A project that exists in only one locale.** Visiting the missing locale's URL shows the available-language version with a "not yet translated" notice. It does not 404, and the language switcher never links to a 404. Test in Task 4 and Task 5.
 2. **Draft/sample content.** Entries with `draft: true` never appear in production lists, pages or `sitemap-*.xml`. Test in Task 4 and Task 7.
-3. **JS disabled.** Every page renders and every nav link works. The palette button is hidden when JS is off. Test in Task 6.
+3. **JS disabled.** Every page renders and every nav link works. The prompt dock is hidden when JS is off, and every section's prompt and content are visible. Test in Tasks 5 and 6.
 4. **Mobile 375px with long titles and wide code blocks.** The page body has no horizontal overflow; code blocks scroll inside themselves. Test in Task 5.
 5. **Unknown locale or path (`/fr/`, `/en/nope`).** Serves the styled 404 with links to both home pages. Test in Task 5.
 
 ---
 
-### Task 1: Visual direction mockups (user gate)
+### Task 1: Visual direction mockups (user gate) — DONE (`371e8de`)
 
 **Files:**
-- Create: `docs/mockups/a-phosphor-green.html`, `docs/mockups/b-amber.html`
+- Created: `docs/mockups/{a-agent-session,b-agent-trace,c-crt,d-session-trace,e-trace-session,index}.html`, `docs/mockups/DECISION.md`
 
 **Interfaces:**
-- Produces: the chosen token values, recorded in `docs/mockups/DECISION.md`: `--bg`, `--fg`, `--muted`, `--accent`, `--border`, light-theme equivalents, the mono font, and the sans font.
+- Produces: `docs/mockups/DECISION.md`, the source of truth for every visual decision in Tasks 5–7. It holds the dark and light token tables (`--bg`, `--surface`, `--surface-2`, `--term`, `--fg`, `--muted`, `--dim`, `--border`, `--grey`, `--accent`, `--accent-fill`, `--on-accent`, `--bad`), the three fonts, the motion rules, and the spec deviations.
+- Reference implementation: `docs/mockups/e-trace-session.html`. Port its markup, CSS and vanilla JS into Astro components; don't redesign.
 
-- [ ] **Step 1:** Build two static HTML mockups. Each shows the home hero (`$ whoami` prompt, title "AI Engineer — LLM apps, agents & RAG", one-line value prop, CTA row) and one case-study section with an eval results table. A: green accent (`#4ade80`-ish) + JetBrains Mono / Inter. B: amber accent (`#fbbf24`-ish) + Geist Mono / Geist. Both use a near-black background (`#0b0d0e`-ish).
-- [ ] **Step 2:** Check accent-on-bg and fg-on-bg contrast for both themes (≥ 4.5:1) with a contrast tool, and adjust until they pass.
-- [ ] **Step 3:** Show both mockups to the user in the browser pane. **Stop until the user picks one.** Record the choice in `DECISION.md`.
-- [ ] **Step 4: Commit** `docs: visual direction mockups and decision`
+- [x] **Step 1:** Built five mockups after the user widened the brief (dynamic, very visual, agentic-terminal, unique): A agent session, B agent trace, C CRT channels, D (A+B mix), E (B base + A details).
+- [x] **Step 2:** Contrast checked by script; every text token passes AA in both themes (worst case 4.8:1).
+- [x] **Step 3:** User picked **E with the lime accent**. Recorded in `DECISION.md`.
+- [x] **Step 4: Commit** `docs: visual direction mockups and decision`
+
+**What E is (summary of `DECISION.md`):**
+- Neutral near-black (`#0d0e0c`), bone text and a lime accent (`#c8f051`). In the light theme the accent text is olive (`#4b6b00`); lime is only a fill.
+- The hero is a full-screen canvas: an ASCII field with a live, draggable agent graph, a giant "AGENTS, TOOLS, EVALS." manifesto, and a streaming span log.
+- Every section opens with a typed `> prompt` and a tool call (`Glob`, `Bash`) that lights the matching graph node.
+- Projects are an index list with a trace-peek on hover.
+- The case study has a terminal eval run, a trace waterfall, a config diff for the trade-off, and big stats.
+- A fixed prompt dock with slash commands and a token/cost/context status bar.
+- Fonts: Archivo (display), JetBrains Mono (lowercase UI), Inter (prose).
 
 ### Task 2: Scaffold and tooling
 
@@ -95,7 +109,7 @@
 **Interfaces:**
 - Consumes: `Locale` from Task 3.
 - Produces:
-  - Collection `projects` with schema fields: `title: string`, `summary: string` (≤160 chars), `date: date`, `featured: boolean` (default false), `order: number` (default 99), `metric: {label: string, value: string}` (required when `featured`, enforced via `.refine`), `stack: string[]`, `links: {repo?: url, demo?: url, post?: url}`, `draft: boolean` (default false). Entry id is `<locale>/<translationKey>`.
+  - Collection `projects` with schema fields: `title: string`, `summary: string` (≤160 chars), `date: date`, `featured: boolean` (default false), `order: number` (default 99), `metric: {label: string, value: string}` (required when `featured`, enforced via `.refine`), `stack: string[]`, `links: {repo?: url, demo?: url, post?: url}`, `draft: boolean` (default false), `trace?: {label: string, ms: string, spans: [startPct: number, widthPct: number, llm: boolean][]}` (optional; feeds the index trace-peek, and rows without it show no peek). Entry id is `<locale>/<translationKey>`.
   - Collection `writing` with schema fields: `title`, `summary`, `date`, `tags: string[]`, `draft`.
   - From `src/lib/content.ts`:
     - `getProjects(locale: Locale, opts?: { featured?: boolean; includeDrafts?: boolean }): Promise<LocalizedEntry<'projects'>[]>`. Sorted by `order`, then by `date` descending. Drafts are excluded unless `includeDrafts` or `import.meta.env.DEV`. Fallback: a key missing in `locale` returns the other locale's entry with `isFallback: true`.
@@ -117,9 +131,14 @@
 
 **Files:**
 - Create:
-  - `src/styles/global.css` (Tailwind import, `@theme` tokens from `DECISION.md`, `[data-theme=light]` overrides, reduced-motion rules)
+  - `src/styles/global.css` (Tailwind import, `@theme` tokens from `DECISION.md`, `[data-theme=light]` overrides, `@font-face` for the three self-hosted fonts, reduced-motion rules)
+  - `public/fonts/` (Archivo variable, JetBrains Mono, Inter: woff2, latin subset)
   - `src/layouts/BaseLayout.astro`
-  - `src/components/{Header,Footer,LangSwitch,ThemeToggle,Prompt,ProjectCard,CaseStudyLayout,UntranslatedNotice}.astro`
+  - `src/components/{Header,Footer,LangSwitch,ThemeToggle,UntranslatedNotice,CaseStudyLayout}.astro`
+  - `src/components/Hero.astro` (manifesto, kicker, h1, CTAs) + `src/components/AgentGraph.astro` (canvas island and span log; logic in `src/scripts/agent-graph.ts`)
+  - `src/components/SessionStep.astro` (a `> prompt` line plus an optional tool call; staging in `src/scripts/session.ts`)
+  - `src/components/ProjectIndex.astro` (index list with hover trace-peek)
+  - `src/components/{EvalRun,TraceWaterfall,ConfigDiff,StatRow}.astro` (case-study blocks, usable from MDX)
   - `src/pages/[locale]/{index,about}.astro`, `src/pages/[locale]/projects/{index,[slug]}.astro`, `src/pages/[locale]/writing/{index,[slug]}.astro`, `src/pages/404.astro`
   - `public/cv/{cv-en,cv-es}.pdf` (placeholder PDFs; the user replaces them)
   - `tests/e2e/pages.spec.ts`
@@ -129,10 +148,23 @@
 - Consumes: `t`, `switchLocalePath`, `localizePath` (Task 3); `getProjects` and `getWriting` (Task 4).
 - Produces: `BaseLayout` props `{ title: string; description: string; locale: Locale; ogImage?: string; alternates?: Partial<Record<Locale,string>> }`. It renders `<html lang>`, the title and meta tags, `<link rel="alternate" hreflang>` for both locales plus `x-default`, a skip link, and an inline no-flash theme script that reads `localStorage.theme` and falls back to dark.
 - `getStaticPaths` in `[slug]` emits every key for **both** locales, using the fallback from Task 4.
+- Produces these component props:
+  - `SessionStep`: `{ prompt: string; tool?: { name: string; args: string; result: string }; node?: AgentNodeId }`. When `node` is set, revealing the step lights that node in `AgentGraph` through a `CustomEvent('agent:fire', { detail: node })` on `document`.
+  - `AgentNodeId = 'user'|'planner'|'retriever'|'tools'|'memory'|'llm'|'evals'|'answer'`.
+  - `EvalRun`: `{ suite: string; n: number; baseline: string; bars: {label,value}[]; rows: {metric,baseline,v2,delta,good:boolean}[] }`.
+  - `TraceWaterfall`: `{ title: string; totalMs: number; spans: {name, depth:1|2|3, startPct, widthPct, ms, kind:'run'|'llm'|'tool'}[] }`.
+  - `ConfigDiff`: `{ file: string; lines: {op:' '|'-'|'+', text}[] }`.
+- Behaviour, ported from `e-trace-session.html`:
+  - The canvas animates only while the hero is visible (IntersectionObserver).
+  - Below 960px the graph is dimmed, with no labels and no dragging.
+  - Under reduced motion, steps render complete at once and the canvas draws one frame.
+  - Without JS, the canvas is hidden behind a CSS dot-grid fallback.
 
 - [ ] **Step 1: Write failing e2e tests** in `tests/e2e/pages.spec.ts`. Run them against the preview with `PUBLIC_INCLUDE_DRAFTS=true`, so the samples render; set it on the Playwright webServer env and have `getProjects` read it.
   - `/` redirects to `/en/`.
-  - `/en/` and `/es/` each have an `h1`, ≥1 project card, and a CV link with `href` `/cv/cv-en.pdf` or `/cv/cv-es.pdf` respectively.
+  - `/en/` and `/es/` each have an `h1`, ≥1 project row in the index list, and a CV link with `href` `/cv/cv-en.pdf` or `/cv/cv-es.pdf` respectively.
+  - With `javaScriptEnabled: false` on `/en/`: the `h1`, every section's prompt line, and the project rows are visible, and `canvas` is not visible.
+  - With `reducedMotion: 'reduce'` on `/en/`: right after load, every `[data-step]` is visible and its prompt text is complete (no typing).
   - `/es/projects/agent-sample/` returns 200 and shows the `notice.untranslated` text.
   - The `LangSwitch` link on `/en/projects/agent-sample/` points to `/es/projects/agent-sample/`.
   - `/en/projects/rag-evals/` contains headings for "Evals" and "Trade-offs".
@@ -140,35 +172,44 @@
   - At a 375×812 viewport on the case study page, `document.documentElement.scrollWidth <= 375`.
   - The theme toggle switches `data-theme` and the choice survives a reload.
 - [ ] **Step 2:** Run `pnpm e2e`. Expected: FAIL.
-- [ ] **Step 3:** Implement the layout, components and pages. Styling follows `DECISION.md`:
-  - `$` / `>` prompts mark sections.
-  - The cursor blinks in the hero only, and is disabled under reduced motion.
+- [ ] **Step 3:** Implement the layout, components and pages. Port them from `docs/mockups/e-trace-session.html`, and take the styling from `DECISION.md`:
+  - Every home section and every case-study section opens with a `SessionStep`.
+  - The caret blinks only while a prompt is typing. It is off under reduced motion.
+  - The home case-study teaser and the full case-study page use `EvalRun`, `TraceWaterfall` and `ConfigDiff`. The sample `rag-evals.mdx` uses them too.
   - `pre` gets `overflow-x: auto`.
-  - Prose uses the sans font with `max-width: 70ch`.
+  - Prose uses Inter with `max-width: 70ch`.
+  - Display type uses Archivo only where `DECISION.md` lists it.
+  - Fonts are preloaded (`<link rel="preload" as="font">`) for Archivo and JetBrains Mono.
 - [ ] **Step 4:** Run `pnpm e2e && pnpm check && pnpm lint`. Expected: PASS.
 - [ ] **Step 5:** Visually check `/en/`, a case study and `/es/about/` in the browser pane: dark, light, and 375px wide.
 - [ ] **Step 6: Commit** `feat: terminal design system, layouts and pages`
 
-### Task 6: Command palette (⌘K)
+### Task 6: Prompt dock (replaces the ⌘K palette)
+
+Per `DECISION.md`, the command palette is a fixed prompt dock at the bottom of every page, like the one in `e-trace-session.html`. It has a slash-command input, a suggestion list and a status bar (tokens, cost, context).
 
 **Files:**
-- Create: `src/components/CommandPalette.astro` (markup plus `<script>` in vanilla TS), `tests/e2e/palette.spec.ts`
-- Modify: `src/layouts/BaseLayout.astro` (include the palette), `src/components/Header.astro` (a trigger button with `hidden` that the script reveals)
+- Create: `src/components/PromptDock.astro` (markup, `hidden` until the script runs), `src/scripts/prompt-dock.ts` (vanilla TS), `tests/e2e/dock.spec.ts`
+- Modify: `src/layouts/BaseLayout.astro` (include the dock, and add bottom padding to `main` so the dock never covers content)
 
 **Interfaces:**
-- Consumes: `localizePath`, `t`, and the project list (passed as a JSON data attribute built at render time).
-- Produces: commands for Home, Projects, each project, Writing, About, Download CV, Switch language, Toggle theme, Copy email.
+- Consumes: `localizePath`, `t`, and the project list (passed as a JSON data attribute built at render time); `agent:fire` events (Task 5).
+- Produces these commands: `/help`, `/home`, `/work`, `/<project-slug>`, `/writing`, `/about`, `/cv`, `/lang`, `/theme`, `/email` (copies the address), `/graph` (scrolls to top and fires every node).
+  - Free text that matches no command gets the localized "Ask my portfolio ships in phase 2" reply.
+  - The status bar counts tokens from the span log and revealed steps. It is decorative and `aria-hidden`.
 
 - [ ] **Step 1: Write failing tests:**
-  - `Control+K` (and `Meta+K`) opens a `role="dialog"` with focus in the input.
-  - typing "about" + Enter navigates to `/en/about/`.
-  - `Escape` closes the dialog and returns focus to the trigger.
-  - ArrowDown moves `aria-activedescendant`.
-  - with `javaScriptEnabled: false`, the trigger button is not visible and the header nav links still work.
-- [ ] **Step 2:** Run `pnpm e2e tests/e2e/palette.spec.ts`. Expected: FAIL.
-- [ ] **Step 3:** Implement it on a native `<dialog>`, with substring filtering and focus trap by `<dialog>` modal semantics. No framework.
+  - `Control+K` (and `Meta+K`) focuses the dock input.
+  - Typing `/` opens a `role="listbox"` of commands. ArrowDown moves `aria-activedescendant`, and Enter on the active option runs it.
+  - Typing `/about` + Enter navigates to `/en/about/`. On `/es/` it goes to `/es/about/`.
+  - Free text + Enter writes the phase-2 reply into the `aria-live="polite"` region.
+  - `Escape` closes the listbox, then blurs the input.
+  - With `javaScriptEnabled: false`, the dock is not visible and the header nav links still work.
+  - At 375×812, the dock does not cover the last line of the footer once scrolled to the bottom.
+- [ ] **Step 2:** Run `pnpm e2e tests/e2e/dock.spec.ts`. Expected: FAIL.
+- [ ] **Step 3:** Implement it as a `<form>` plus a combobox pattern (`role="combobox"`, `aria-controls`, `aria-expanded`). Filter by prefix and substring. No framework.
 - [ ] **Step 4:** Run `pnpm e2e`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: keyboard command palette`
+- [ ] **Step 5: Commit** `feat: prompt dock with slash commands`
 
 ### Task 7: SEO, OG images, analytics
 
@@ -214,9 +255,10 @@
   - IA pages and 404 → T5
   - case-study template → T4 sample + T5 layout
   - terminal visual + a11y → T1, T5
-  - ⌘K → T6
+  - prompt dock (replaces ⌘K) → T6
+  - visual direction → E in `docs/mockups/DECISION.md` (T1, done); ported in T5
   - OG/SEO/JSON-LD/analytics → T7
   - CI/Lighthouse/Vercel → T8
   - mockup validation → T1
   - Phase 2 AI and content work → out of scope (noted).
-- Type names are checked across tasks: `Locale`, `t`, `localizePath`, `switchLocalePath`, `getProjects`, `LocalizedEntry`, `selectLocalized`, `projectSchema`.
+- Type names are checked across tasks: `Locale`, `t`, `localizePath`, `switchLocalePath`, `getProjects`, `LocalizedEntry`, `selectLocalized`, `projectSchema`, `AgentNodeId`, `SessionStep`, `EvalRun`, `TraceWaterfall`, `ConfigDiff`, the `agent:fire` event.
