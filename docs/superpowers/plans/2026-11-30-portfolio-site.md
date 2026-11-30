@@ -106,10 +106,10 @@
 - [x] **Step 4:** Run `pnpm test`. Expected: PASS.
 - [x] **Step 5: Commit** `feat: i18n routing and ui dictionaries`
 
-### Task 4: Content collections
+### Task 4: Content collections — DONE
 
 **Files:**
-- Create: `src/content.config.ts`, `src/lib/content.ts`, `tests/unit/content.test.ts`
+- Create: `src/content.config.ts`, `src/lib/{schemas,localize,content}.ts`, `tests/unit/content.test.ts`
 - Create sample entries: `src/content/projects/{en,es}/rag-evals.mdx` (`draft: true`), `src/content/projects/en/agent-sample.mdx` (EN only, `draft: true`), `src/content/writing/en/hello.mdx` (`draft: true`)
 
 **Interfaces:**
@@ -123,15 +123,22 @@
     - `type LocalizedEntry<C> = { entry: CollectionEntry<C>; key: string; locale: Locale; isFallback: boolean }`
   - The pure helpers are exported for unit tests: `selectLocalized(entries, locale, includeDrafts)` and `projectSchema`.
 
-- [ ] **Step 1: Write failing tests** against the pure helpers:
+- [x] **Step 1: Write failing tests** against the pure helpers:
   - the EN-only key under `es` returns `isFallback: true, locale: 'en'`
   - a draft entry is excluded when `includeDrafts=false`
   - `projectSchema.safeParse({...featured: true, no metric})` fails
   - the sort order puts `order:1` before `order:2`
-- [ ] **Step 2:** Run `pnpm test`. Expected: FAIL.
-- [ ] **Step 3:** Implement the schemas, helpers and sample MDX. The sample case study uses every section heading from the spec template, in this order: TL;DR, Problem, Architecture, Evals, Cost & latency, Trade-offs, What I'd change, Links. Add `<!-- SAMPLE: replace -->` at the top of each sample file.
-- [ ] **Step 4:** Run `pnpm test && pnpm check`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: typed content collections with locale fallback`
+- [x] **Step 2:** Run `pnpm test`. Expected: FAIL.
+- [x] **Step 3:** Implement the schemas, helpers and sample MDX. The sample case study uses every section heading from the spec template, in this order: TL;DR, Problem, Architecture, Evals, Cost & latency, Trade-offs, What I'd change, Links. Add `<!-- SAMPLE: replace -->` at the top of each sample file.
+- [x] **Step 4:** Run `pnpm test && pnpm check`. Expected: PASS.
+- [x] **Step 5: Commit** `feat: typed content collections with locale fallback`
+
+**Implementation notes:**
+- The pure parts live outside `astro:content` so Vitest can import them: `projectSchema` and `writingSchema` in `src/lib/schemas.ts`, `selectLocalized` in `src/lib/localize.ts`. `src/lib/content.ts` re-exports both.
+- Drafts are dropped before the fallback, so a draft `es` translation falls back to the published `en` entry.
+- Draft visibility: `opts.includeDrafts`, else `import.meta.env.DEV`, else `PUBLIC_INCLUDE_DRAFTS === 'true'` (ready for Task 5).
+- MDX does not support HTML comments, so the sample marker is `{/* SAMPLE: replace */}`.
+- `rag-evals` is featured (metric + trace); `agent-sample` is EN only and not featured.
 
 ### Task 5: Design tokens, layout and pages
 

@@ -1,0 +1,56 @@
+---
+title: RAG-Evals
+summary: Support QA over 12k docs, with hybrid retrieval, a rerank stage and an eval harness against a baseline.
+date: 2026-03-01
+featured: true
+order: 1
+metric:
+  label: faithfulness
+  value: 0.91 ▲18%
+stack: [python, pgvector, bm25, cohere-rerank, claude-haiku-5-5]
+links:
+  repo: https://github.com/example/rag-evals
+draft: true
+trace:
+  label: rag.answer
+  ms: 1.42s
+  spans: [[0, 100, false], [2, 18, false], [21, 12, false], [34, 64, true]]
+---
+{/* SAMPLE: replace */}
+
+## TL;DR
+
+Faithfulness went from 0.77 to 0.91 on a 300-question eval set, at $0.002 per answer and 1.4 s p50.
+
+## Problem
+
+Support agents searched 12k help-center docs by hand. The first RAG prototype answered quickly but invented policy details.
+
+## Architecture
+
+Hybrid retrieval (BM25 + pgvector), a rerank stage, then a small model that must cite chunk ids.
+
+## Evals
+
+300 real tickets with reference answers. Baseline: vector-only retrieval with no rerank. Metrics: faithfulness, answer relevance and citation precision.
+
+| metric | baseline | v2 |
+|---|---|---|
+| faithfulness | 0.77 | 0.91 |
+| citation precision | 0.64 | 0.88 |
+
+## Cost & latency
+
+$0.002 per answer, 1.4 s p50 and 2.9 s p95. The rerank stage adds 180 ms.
+
+## Trade-offs
+
+The rerank stage costs latency but removed most of the off-topic chunks. I kept it.
+
+## What I'd change
+
+Build the eval set from production traffic sooner, and add a refusal metric.
+
+## Links
+
+- Repo: https://github.com/example/rag-evals
