@@ -25,9 +25,9 @@ Hallazgos de la investigación:
 | Contenido | MDX + Content Collections con schemas Zod | Proyectos y posts como archivos tipados |
 | i18n | i18n routing nativo de Astro: `/en/` (default, mercado IA) y `/es/` | Sin librerías extra |
 | Estilos | Tailwind CSS v4 + tokens CSS propios | Sistema consistente |
-| Tipografía | Mono (JetBrains Mono / Geist Mono) para títulos y UI; sans (Geist/Inter) para texto largo | Look terminal sin sacrificar lectura |
+| Tipografía | Display Archivo expandida (titulares), JetBrains Mono en minúsculas (UI) e Inter (texto largo), todas autoalojadas | Look terminal sin sacrificar lectura (ver `docs/mockups/DECISION.md`) |
 | Código | Shiki (integrado en Astro) | Resaltado de sintaxis |
-| Interactividad | Islas mínimas: command palette ⌘K y toggle de tema/idioma | Guiño terminal útil |
+| Interactividad | Islas vanilla TS de mejora progresiva: canvas del grafo de agente en el hero, puesta en escena de prompts y tool calls, dock de prompt con slash commands (reemplaza ⌘K) y toggle de tema/idioma | Muestra la ingeniería agéntica sin depender del JS para leer |
 | OG images | Generadas en build (satori / astro-og-canvas) | Buena vista previa al compartir en LinkedIn/X |
 | Hosting | **Vercel Hobby → `<nombre>.vercel.app`** | Gratis, deploy por push y previews por PR; soporta funciones serverless para la IA de fase 2. Alternativa: Cloudflare Pages (`*.pages.dev`). Recomendación futura: dominio propio (~10 USD/año) |
 | Analytics | Vercel Web Analytics (sin cookies) | Privacidad, sin banner |
@@ -44,10 +44,10 @@ Hallazgos de la investigación:
 
 ## Dirección visual (terminal)
 - Modo oscuro por defecto y modo claro disponible.
-- Un solo color de acento (verde o ámbar fósforo) y fondo casi negro, no negro puro.
-- Rejilla monoespaciada, prompts `$`/`>` como marcadores de sección, cursor parpadeante solo en el hero.
+- Un solo color de acento, **lima** `#c8f051` (oliva `#4b6b00` como texto en el tema claro), sobre negro neutro `#0d0e0c`, no negro puro.
+- Cada sección abre con un prompt `>` y su tool call; el cursor parpadea solo mientras se tipea un prompt. El hero es un grafo de agente vivo con el manifiesto "AGENTS, TOOLS, EVALS."
 - Contraste WCAG AA y `prefers-reduced-motion` respetado.
-- Se validará con 2–3 mockups antes de construir.
+- **Decidido (2026-11-30):** mockup E, `docs/mockups/e-trace-session.html`. Los tokens, las fuentes, las reglas de movimiento y las desviaciones están en `docs/mockups/DECISION.md`, que manda sobre esta sección.
 
 ## Metodología (fases)
 1. **Posicionamiento:** titular, bio de 2 líneas, auditoría de repos existentes; elegir 2–3 proyectos candidatos.
