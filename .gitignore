@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.astro/
+.vercel/
+.env*
+.superpowers/
+.claude/settings.local.json
+test-results/
+playwright-report/
+.lighthouseci/
