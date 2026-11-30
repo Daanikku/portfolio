@@ -1,0 +1,30 @@
+---
+import { type Locale, t } from '../i18n';
+import { site } from '../site';
+
+type Props = { locale: Locale };
+const { locale } = Astro.props;
+const abs = (path: string) => new URL(path, Astro.site ?? Astro.url).href;
+
+// Profile URLs that are still the bare placeholder host (no path) are left out.
+const sameAs = [site.github, site.linkedin].filter((u) => new URL(u).pathname.length > 1);
+const data = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: site.name,
+  url: abs(`/${locale}/`),
+  jobTitle: 'AI Engineer',
+  description: t(locale, 'meta.description'),
+  knowsAbout: [
+    'Large language models',
+    'AI agents',
+    'Retrieval-augmented generation',
+    'LLM evaluation',
+  ],
+  ...(sameAs.length ? { sameAs } : {}),
+};
+// `<` escaped so the JSON can never close the script element.
+const json = JSON.stringify(data).replace(/</g, '\\u003c');
+---
+
+<script type="application/ld+json" set:html={json} />

@@ -1,9 +1,12 @@
 ---
+import Analytics from '@vercel/analytics/astro';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import PromptDock from '../components/PromptDock.astro';
 import { type Locale, locales, switchLocalePath, t } from '../i18n';
 import { getProjects } from '../lib/content';
+import { ogImagePath } from '../lib/seo';
+import { site } from '../site';
 import '../styles/global.css';
 
 type Props = {
@@ -13,14 +16,23 @@ type Props = {
   ogImage?: string;
   /** Path of this page in each locale. Defaults to the same path under each locale prefix. */
   alternates?: Partial<Record<Locale, string>>;
+  /** Canonical path; defaults to this page. Untranslated fallbacks point at the original. */
+  canonical?: string;
+  /** Keep the page out of search results (404). Drops the canonical link. */
+  noindex?: boolean;
 };
 
-const { title, description, locale, ogImage, alternates: given } = Astro.props;
+const { title, description, locale, alternates: given } = Astro.props;
 const alternates: Partial<Record<Locale, string>> =
   given ?? Object.fromEntries(locales.map((l) => [l, switchLocalePath(Astro.url.pathname, l)]));
 const abs = (path: string) => new URL(path, Astro.site ?? Astro.url).href;
 const projects = await getProjects(locale);
 const xDefault = alternates.en ?? alternates[locale];
+const canonical = abs(Astro.props.canonical ?? Astro.url.pathname);
+const ogImage = abs(Astro.props.ogImage ?? ogImagePath(Astro.url.pathname));
+const ogLocale: Record<Locale, string> = { en: 'en_US', es: 'es_ES' };
+// The Vercel script only exists on Vercel deployments; elsewhere it would 404 in the console.
+const analytics = import.meta.env.PROD && !!process.env.VERCEL;
 ---
 
 <!doctype html>
@@ -39,7 +51,28 @@ const xDefault = alternates.en ?? alternates[locale];
       )
     }
     {xDefault && <link rel="alternate" hreflang="x-default" href={abs(xDefault)} />}
-    {ogImage && <meta property="og:image" content={abs(ogImage)} />}
+    {Astro.props.noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content={ogLocale[locale]} />
+    {
+      locales
+        .filter((l) => l !== locale)
+        .map((l) => <meta property="og:locale:alternate" content={ogLocale[l]} />)
+    }
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={title} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <slot name="head" />
     <link
       rel="preload"
       href="/fonts/archivo-latin-wdth.woff2"
@@ -76,5 +109,6 @@ const xDefault = alternates.en ?? alternates[locale];
     </main>
     <Footer locale={locale} />
     <PromptDock locale={locale} projects={projects} alternates={alternates} />
+    {analytics && <Analytics />}
   </body>
 </html>

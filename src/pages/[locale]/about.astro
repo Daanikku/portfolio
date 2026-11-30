@@ -1,4 +1,5 @@
 ---
+import PersonJsonLd from '../../components/PersonJsonLd.astro';
 import SessionStep from '../../components/SessionStep.astro';
 import { type Locale, locales, t } from '../../i18n';
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -45,6 +46,7 @@ const stack = [
 ---
 
 <BaseLayout title={`${t(locale, 'about.title')} — ${site.name}`} description={copy.lede} locale={locale}>
+  <PersonJsonLd slot="head" locale={locale} />
   <section class="block wrap page-top" data-session>
     <SessionStep
       prompt={t(locale, 'about.prompt')}

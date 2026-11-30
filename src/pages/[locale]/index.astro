@@ -2,6 +2,7 @@
 import ConfigDiff from '../../components/ConfigDiff.astro';
 import EvalRun from '../../components/EvalRun.astro';
 import Hero from '../../components/Hero.astro';
+import PersonJsonLd from '../../components/PersonJsonLd.astro';
 import ProjectIndex from '../../components/ProjectIndex.astro';
 import SessionStep from '../../components/SessionStep.astro';
 import StatRow from '../../components/StatRow.astro';
@@ -24,6 +25,7 @@ const show = teaser && showcase[teaser.key];
 ---
 
 <BaseLayout title={t(locale, 'meta.title')} description={t(locale, 'meta.description')} locale={locale}>
+  <PersonJsonLd slot="head" locale={locale} />
   <Hero locale={locale} />
 
   <section class="block wrap" id="work" aria-labelledby="work-h" data-session>

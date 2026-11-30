@@ -125,3 +125,29 @@ test('the theme toggle switches data-theme and survives a reload', async ({ page
   await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'light');
 });
+
+test.describe('seo in the drafts build', () => {
+  test('sitemap still excludes draft entries', async ({ request }) => {
+    const xml = await (await request.get('/sitemap-0.xml')).text();
+    expect(xml).toContain('/en/</loc>');
+    expect(xml).not.toContain('rag-evals');
+    expect(xml).not.toContain('agent-sample');
+  });
+
+  test('an untranslated page points its canonical at the original', async ({ page }) => {
+    await page.goto('/es/projects/agent-sample/');
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute(
+      'href',
+      /^https?:\/\/[^/]+\/en\/projects\/agent-sample\/$/,
+    );
+  });
+
+  test('a case study has its own og:image', async ({ page, request }) => {
+    await page.goto('/en/projects/rag-evals/');
+    const og = await page.locator('meta[property="og:image"]').getAttribute('content');
+    const path = new URL(og ?? '').pathname;
+    expect(path).toBe('/og/en/projects/rag-evals.png');
+    const res = await request.get(path);
+    expect(res.headers()['content-type']).toContain('image/png');
+  });
+});

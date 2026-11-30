@@ -24,7 +24,12 @@ const { data } = item.entry;
 const { Content } = await render(item.entry);
 ---
 
-<BaseLayout title={`${data.title} — Daniel Cardona`} description={data.summary} locale={locale}>
+<BaseLayout
+  title={`${data.title} — Daniel Cardona`}
+  description={data.summary}
+  locale={locale}
+  canonical={`/${item.locale}/writing/${item.key}/`}
+>
   <article class="wrap page-top" lang={item.locale}>
     <header class="case-head" data-session>
       <SessionStep

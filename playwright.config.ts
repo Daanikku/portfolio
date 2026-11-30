@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4321;
+// Production build (no drafts) for the SEO tests, built into its own outDir.
+const SEO_PORT = 4322;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -12,14 +14,30 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: 'on-first-retry',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    // --ignore-lock keeps Astro 7 preview in the foreground (non-TTY runs otherwise detach).
-    command: `pnpm build && pnpm preview --port ${PORT} --ignore-lock`,
-    port: PORT,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-    // Render the sample (draft) entries so the page tests have content.
-    env: { PUBLIC_INCLUDE_DRAFTS: 'true' },
-  },
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /seo\.spec\.ts/ },
+    {
+      name: 'seo',
+      use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${SEO_PORT}` },
+      testMatch: /seo\.spec\.ts/,
+    },
+  ],
+  webServer: [
+    {
+      // --ignore-lock keeps Astro 7 preview in the foreground (non-TTY runs otherwise detach).
+      command: `pnpm build && pnpm preview --port ${PORT} --ignore-lock`,
+      port: PORT,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      // Render the sample (draft) entries so the page tests have content.
+      env: { PUBLIC_INCLUDE_DRAFTS: 'true' },
+    },
+    {
+      command: `pnpm build --outDir dist-seo && pnpm preview --outDir dist-seo --port ${SEO_PORT} --ignore-lock`,
+      port: SEO_PORT,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: { PUBLIC_INCLUDE_DRAFTS: 'false' },
+    },
+  ],
 });

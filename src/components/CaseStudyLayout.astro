@@ -11,7 +11,12 @@ const { data } = item.entry;
 const links = (['repo', 'demo', 'post'] as const).filter((k) => data.links[k]);
 ---
 
-<BaseLayout title={`${data.title} — Daniel Cardona`} description={data.summary} locale={locale}>
+<BaseLayout
+  title={`${data.title} — Daniel Cardona`}
+  description={data.summary}
+  locale={locale}
+  canonical={`/${item.locale}/projects/${item.key}/`}
+>
   <article class="wrap page-top" lang={item.locale}>
     <header class="case-head" data-session>
       <SessionStep
