@@ -1,13 +1,12 @@
 // Prompt dock: a combobox of slash commands, a polite reply line and a decorative
 // token / cost / context status bar. Ported from docs/mockups/e-trace-session.html.
 // The dock ships `hidden`; this script reveals it, so without JS it never shows.
-import type { AgentNodeId } from '../components/types';
 
 type Cmd = {
   cmd: string;
   desc: string;
   href?: string;
-  action?: 'help' | 'theme' | 'email' | 'graph';
+  action?: 'help' | 'email' | 'graph';
 };
 type Config = {
   commands: Cmd[];
@@ -15,20 +14,6 @@ type Config = {
   home: string;
   text: { phase2: string; copied: string; going: string; help: string };
 };
-
-const NODES: AgentNodeId[] = [
-  'user',
-  'planner',
-  'retriever',
-  'tools',
-  'memory',
-  'llm',
-  'evals',
-  'answer',
-];
-
-const fire = (node: AgentNodeId) =>
-  document.dispatchEvent(new CustomEvent('agent:fire', { detail: node }));
 
 /** Prefix matches first, then substring matches on the command or its description. */
 export function filterCommands(commands: Cmd[], query: string): Cmd[] {
@@ -131,7 +116,6 @@ function init(dock: HTMLElement) {
   const run = async (c: Cmd) => {
     input.value = '';
     close();
-    fire('planner');
     bump(40);
     if (c.href) {
       say(`${config.text.going} ${c.href}`);
@@ -142,10 +126,6 @@ function init(dock: HTMLElement) {
       case 'help':
         say(`${config.text.help} ${config.commands.map((x) => x.cmd).join('  ')}`);
         break;
-      case 'theme':
-        document.querySelector<HTMLButtonElement>('[data-theme-toggle]')?.click();
-        say(`→ ${root.dataset.theme}`);
-        break;
       case 'email':
         try {
           await navigator.clipboard.writeText(config.email);
@@ -155,14 +135,12 @@ function init(dock: HTMLElement) {
         }
         break;
       case 'graph':
-        if (!document.getElementById('field')) {
+        if (!document.querySelector('[data-constellation]')) {
           window.location.assign(config.home);
           return;
         }
         window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
-        NODES.forEach((n, i) => {
-          setTimeout(() => fire(n), reduce ? 0 : i * 150);
-        });
+        document.dispatchEvent(new CustomEvent('orchestrator:run', { detail: 'intro' }));
         say(`→ ${c.desc}`);
         break;
     }
@@ -196,7 +174,6 @@ function init(dock: HTMLElement) {
     }
     input.value = '';
     close();
-    fire('planner');
     bump(40);
     say(config.text.phase2);
   });

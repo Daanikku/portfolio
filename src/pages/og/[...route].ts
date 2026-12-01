@@ -45,11 +45,11 @@ for (const locale of locales) {
   }
 }
 
-// Tokens from docs/mockups/DECISION.md (dark theme).
-const bg: [number, number, number] = [13, 14, 12]; // --bg #0d0e0c
-const fg: [number, number, number] = [239, 238, 230]; // --fg #efeee6
-const muted: [number, number, number] = [154, 155, 146]; // --muted #9a9b92
-const accent: [number, number, number] = [200, 240, 81]; // --accent #c8f051
+// Tokens from docs/mockups/DECISION.md ("Inicio v2").
+const bg: [number, number, number] = [7, 8, 11]; // --bg #07080b
+const fg: [number, number, number] = [233, 237, 242]; // --fg #e9edf2
+const muted: [number, number, number] = [154, 163, 176]; // --muted #9aa3b0
+const accent: [number, number, number] = [255, 181, 71]; // --accent #ffb547
 
 export const { getStaticPaths, GET } = await OGImageRoute({
   pages,

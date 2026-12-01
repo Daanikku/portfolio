@@ -36,7 +36,7 @@ const analytics = import.meta.env.PROD && !!process.env.VERCEL;
 ---
 
 <!doctype html>
-<html lang={locale} data-theme="dark">
+<html lang={locale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -80,18 +80,17 @@ const analytics = import.meta.env.PROD && !!process.env.VERCEL;
       type="font/woff2"
       crossorigin
     />
-    <meta name="theme-color" content="#0d0e0c" />
+    <link
+      rel="preload"
+      href="/fonts/instrument-sans-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <meta name="theme-color" content="#07080b" />
     <script is:inline>
-      // No-flash theme + JS flag; runs before first paint.
-      (() => {
-        const root = document.documentElement;
-        let theme = 'dark';
-        try {
-          theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
-        } catch {}
-        root.dataset.theme = theme;
-        root.classList.add('js');
-      })();
+      // JS flag; runs before first paint.
+      document.documentElement.classList.add('js');
     </script>
   </head>
   <body>

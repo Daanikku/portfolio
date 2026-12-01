@@ -1,0 +1,175 @@
+---
+// The home hero's orchestrated constellation (docs/mockups/DECISION.md, "Inicio v2").
+// Works without JS: the nav is a list of links to the real pages. The script turns it into a
+// three.js scene (src/scripts/constellation), loaded after first paint.
+import { about, stack } from '../data/about';
+import { RESULTS, SECTIONS, TASKS, TOKENS } from '../data/constellation';
+import { type Locale, localizePath, t } from '../i18n';
+import { getProjects, getWriting } from '../lib/content';
+import { site } from '../site';
+import type { TaskKey } from './types';
+
+type Props = { locale: Locale };
+const { locale } = Astro.props;
+
+const all = await getProjects(locale);
+const featured = all.filter((p) => p.entry.data.featured);
+const projects = (featured.length ? featured : all).slice(0, 3);
+const notes = (await getWriting(locale)).slice(0, 3);
+const copy = about[locale];
+const tasks = Object.keys(TASKS) as TaskKey[];
+
+const config = {
+  sections: SECTIONS.map((s) => s.id),
+  tokens: TOKENS,
+  results: Object.fromEntries(
+    SECTIONS.map((s) => [
+      s.id,
+      { out: RESULTS[s.id].out[locale], tok: RESULTS[s.id].tok, ms: RESULTS[s.id].ms },
+    ]),
+  ),
+  tasks: Object.fromEntries(tasks.map((k) => [k, t(locale, `hero.task.${k}`)])),
+  text: {
+    plan: t(locale, 'hero.log.plan'),
+    agents: t(locale, 'hero.log.agents'),
+    done: t(locale, 'hero.state.done'),
+  },
+};
+---
+
+<div class="cn" data-constellation data-config={JSON.stringify(config)}>
+  <canvas id="gl" class="js-only" aria-hidden="true"></canvas>
+  <div class="readout js-only" aria-hidden="true" data-readout></div>
+
+  <aside class="orch" id="orch" data-state="idle" aria-label={t(locale, 'hero.orch')}>
+    <header>
+      <b>{t(locale, 'hero.orch')}</b><span class="st" data-st>{t(locale, 'hero.state.idle')}</span>
+    </header>
+    <p class="sys"><i>system:</i> {t(locale, 'hero.system')}</p>
+    <ol class="js-only" id="orch-log" aria-live="polite"></ol>
+    <div class="tasks js-only" role="group" aria-label={t(locale, 'hero.route')}>
+      <p>› {t(locale, 'hero.route')}</p>
+      {
+        tasks.map((k) => (
+          <button type="button" data-task={k} aria-pressed={k === 'intro' ? 'true' : 'false'}>
+            {t(locale, `hero.task.${k}`)}
+          </button>
+        ))
+      }
+    </div>
+  </aside>
+
+  <div class="core js-only" aria-hidden="true" data-core>{site.name}<small>{t(locale, 'hero.core')}</small></div>
+  <p class="hint js-only" aria-hidden="true">{t(locale, 'hero.hint')}</p>
+
+  <nav id="systems" aria-label={t(locale, 'hero.sections')}>
+    <ol>
+      {
+        SECTIONS.map((s, i) => (
+          <li>
+            <a class="lbl" href={s.href(locale)} data-c={s.id} aria-controls={`p-${s.id}`}>
+              {t(locale, `hero.sec.${s.id}`)} <small>0{i + 1}</small>
+            </a>
+          </li>
+        ))
+      }
+    </ol>
+  </nav>
+
+  <div class="cpanels js-only">
+    {
+      SECTIONS.map((s) => (
+        <section
+          class="cpanel"
+          id={`p-${s.id}`}
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby={`h-${s.id}`}
+          hidden
+        >
+          <button class="back" type="button" data-back>
+            {t(locale, 'hero.back')}
+          </button>
+          <p class="sys">// {s.id}.cluster</p>
+          <h2 id={`h-${s.id}`}>{t(locale, `hero.sec.${s.id}`)}</h2>
+          {s.id === 'about' && copy.bio.map((p) => <p>{p}</p>)}
+          {s.id === 'experience' && (
+            <ul class="rows">
+              {copy.experience.map(([k, v]) => (
+                <li>
+                  <span>{k}</span>
+                  <span>{v}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {s.id === 'projects' &&
+            projects.map(({ key, entry }) => (
+              <a class="proj" href={localizePath(`/projects/${key}`, locale)}>
+                <b>{entry.data.title}</b>
+                <span>{entry.data.summary}</span>
+                {entry.data.metric && (
+                  <code>
+                    {entry.data.metric.label} {entry.data.metric.value}
+                  </code>
+                )}
+              </a>
+            ))}
+          {s.id === 'stack' && (
+            <ul class="rows">
+              {stack.map(([k, v]) => (
+                <li>
+                  <span>{k}</span>
+                  <span>{v}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {s.id === 'writing' && (
+            <ul class="rows">
+              {notes.map(({ key, entry }) => (
+                <li>
+                  <a href={localizePath(`/writing/${key}`, locale)}>{entry.data.title}</a>
+                  <span>{entry.data.date.toISOString().slice(0, 10)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {s.id === 'contact' && (
+            <>
+              <p>{t(locale, 'hero.contact')}</p>
+              <ul class="rows">
+                <li>
+                  <span>email</span>
+                  <span>{site.email}</span>
+                </li>
+                <li>
+                  <span>github</span>
+                  <a href={site.github} rel="me">
+                    github
+                  </a>
+                </li>
+                <li>
+                  <span>linkedin</span>
+                  <a href={site.linkedin} rel="me">
+                    linkedin
+                  </a>
+                </li>
+              </ul>
+            </>
+          )}
+          <a class="go" href={s.id === 'contact' ? `mailto:${site.email}` : s.href(locale)}>
+            {t(locale, `hero.go.${s.id}`)}
+          </a>
+        </section>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  import { bootConstellation } from '../scripts/constellation/index';
+
+  const root = document.querySelector<HTMLElement>('[data-constellation]');
+  if (root) bootConstellation(root);
+</script>

@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H — Orchestrated constellation · Daniel Cardona</title>
+<meta name="description" content="Mockup H: the portfolio as an agent run inside a constellation of code symbols. Daniel is the orchestrator; each section is an agent.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.replace('no-js','js')</script>
+<style>
+:root{
+  --bg:#07080b; --fg:#e9edf2; --muted:#8d96a3; --dim:#5d6573; --line:#1b1f27;
+  --amber:#ffb547; --sig:#ff4f1f; --panel:#0c0e12ee;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  --sans:"Instrument Sans",system-ui,sans-serif;
+  --pad:clamp(20px,3vw,40px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans)}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--amber);color:#000;padding:8px 12px;z-index:50}
+.skip:focus{left:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---------- chrome ---------- */
+.top{position:fixed;inset:0 0 auto 0;display:flex;align-items:center;justify-content:space-between;padding:18px var(--pad);z-index:20;font:12px/1 var(--mono);letter-spacing:.04em;pointer-events:none}
+.top>*{pointer-events:auto}
+.mark{display:flex;gap:10px;align-items:center;text-decoration:none;text-transform:uppercase}
+.mark i{font-style:normal;color:var(--amber)}
+.top nav{display:flex;gap:6px}
+.top nav a{text-decoration:none;color:var(--muted);padding:10px 10px;transition:color .2s}
+.top nav a:hover{color:var(--fg)}
+.top nav a.cv{color:var(--bg);background:var(--fg);padding:10px 14px;transition:transform .15s,background .2s}
+.top nav a.cv:hover{background:var(--amber);transform:translateY(-1px)}
+.top nav a.cv:active{transform:translateY(1px)}
+
+.readout{position:fixed;top:58px;right:var(--pad);z-index:20;font:11px/1.7 var(--mono);color:var(--dim);text-align:right;pointer-events:none;white-space:pre}
+.readout b{font-weight:400;color:var(--amber)}
+
+/* ---------- hero copy ---------- */
+.hero{position:fixed;left:var(--pad);bottom:var(--pad);z-index:10;max-width:min(620px,calc(100vw - 2*var(--pad)));pointer-events:none}
+.hero>*{pointer-events:auto}
+.hero,.hint{transition:opacity .4s}
+.is-open .hero,.is-open .hint{opacity:0;pointer-events:none}
+.is-open .readout{opacity:0}
+@media (max-width:1023px){html.js .hint{display:none}}
+.kicker{font:12px/1 var(--mono);color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin:0 0 18px;display:flex;gap:12px;align-items:center}
+.kicker::before{content:"";width:28px;height:1px;background:var(--amber)}
+h1{font:600 clamp(34px,4.2vw,62px)/.98 var(--sans);font-stretch:78%;letter-spacing:-.01em;margin:0;text-transform:uppercase}
+h1 em{font-style:normal;color:var(--muted)}
+.fact{margin:20px 0 0;font:13px/1.5 var(--mono);color:var(--muted)}
+.fact b{color:var(--fg);font-weight:500}
+.hint{position:fixed;right:var(--pad);bottom:var(--pad);z-index:10;font:11px/1.6 var(--mono);color:var(--dim);text-align:right;text-transform:uppercase;letter-spacing:.08em}
+.js .hint{display:block}
+
+/* ---------- constellation labels (the nav itself) ---------- */
+#systems ol{list-style:none;margin:0;padding:0}
+.js #systems{position:fixed;inset:0;z-index:5;pointer-events:none}
+.js #systems li{position:absolute;left:0;top:0;will-change:transform}
+.lbl{pointer-events:auto;display:inline-flex;align-items:baseline;gap:8px;text-decoration:none;
+  font:500 15px/1 var(--sans);font-stretch:85%;letter-spacing:.14em;text-transform:uppercase;color:var(--fg);
+  padding:10px 12px;transform:translate(-50%,-50%) scale(var(--s,1));transform-origin:center;white-space:nowrap;
+  opacity:var(--o,1);transition:color .2s}
+.lbl small{font:10px/1 var(--mono);letter-spacing:.04em;color:var(--dim)}
+.lbl::before{content:"";width:7px;height:7px;border:1px solid currentColor;transform:rotate(45deg) translateY(-1px)}
+.lbl:hover,.lbl.hot,.lbl:focus-visible{color:var(--amber)}
+.lbl.hot small{color:var(--amber)}
+.js .lbl.off{opacity:.18}
+.tok{position:fixed;left:0;top:0;z-index:6;pointer-events:none;font:11px/1 var(--mono);color:var(--amber);
+  background:#07080bcc;border:1px solid #ffb54733;padding:4px 6px;transform:translate(10px,-50%);opacity:0;transition:opacity .25s}
+.tok.on{opacity:1}
+
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+canvas#gl.drag{cursor:grabbing}
+.grain{position:fixed;inset:-50%;z-index:30;pointer-events:none;opacity:.07;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* ---------- orchestrator ---------- */
+.orch{position:fixed;left:var(--pad);top:84px;z-index:12;width:min(400px,calc(100vw - 2*var(--pad)));
+  font:12px/1.6 var(--mono);color:var(--muted);border:1px solid var(--line);background:#07080bd9;backdrop-filter:blur(8px);transition:opacity .4s}
+.orch header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);color:var(--fg)}
+.orch header b{font-weight:500}
+.orch .st{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.orch .st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.orch[data-state="running"] .st::before{background:var(--sig);box-shadow:0 0 0 0 var(--sig);animation:ping 1.2s infinite}
+.orch[data-state="done"] .st::before{background:var(--amber)}
+@keyframes ping{70%{box-shadow:0 0 0 7px #ff4f1f00}100%{box-shadow:0 0 0 0 #ff4f1f00}}
+.orch .sys{padding:12px 14px 4px;margin:0;color:var(--muted)}
+.orch .sys i{font-style:normal;color:var(--dim)}
+.orch ol{list-style:none;margin:0;padding:6px 14px 10px;min-height:9.6em}
+.orch li{display:grid;grid-template-columns:14px 1fr auto auto;gap:10px;white-space:nowrap}
+.orch li span:nth-child(3),.orch li span:nth-child(4){color:var(--dim);text-align:right}
+.orch li.ok span:first-child{color:var(--amber)}
+.orch li.go span:first-child{color:var(--sig)}
+.orch li.plan{display:block;color:var(--fg);white-space:normal}
+.orch li.plan em{font-style:normal;color:var(--sig)}
+.orch li.sum{display:block;color:var(--fg);border-top:1px dashed var(--line);margin-top:6px;padding-top:6px}
+.tasks{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px 14px;border-top:1px solid var(--line)}
+.tasks p{width:100%;margin:0 0 2px;color:var(--dim)}
+.tasks button{font:12px/1 var(--mono);color:var(--fg);background:none;border:1px solid var(--line);padding:9px 10px;cursor:pointer;transition:border-color .2s,color .2s,transform .15s}
+.tasks button:hover{border-color:var(--sig);color:var(--sig);transform:translateY(-1px)}
+.tasks button:active{transform:translateY(1px)}
+.tasks button[aria-pressed="true"]{border-color:var(--sig);color:var(--bg);background:var(--sig)}
+.core{position:fixed;left:0;top:0;z-index:6;pointer-events:none;font:500 12px/1 var(--sans);font-stretch:85%;letter-spacing:.16em;text-transform:uppercase;color:var(--fg);white-space:nowrap}
+.core small{display:block;margin-top:5px;font:10px/1 var(--mono);letter-spacing:.04em;text-transform:none;color:var(--sig)}
+.res{position:fixed;left:0;top:0;z-index:7;font:11px/1 var(--mono);color:var(--fg);background:#07080be6;border:1px solid #ff4f1f55;
+  padding:6px 8px;white-space:nowrap;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .35s,border-color .2s}
+.res.on{opacity:1;pointer-events:auto}
+.res:hover{border-color:var(--amber)}
+.res b{font-weight:400;color:var(--amber)}
+.is-open .orch,.is-open .core,.is-open .res{opacity:0!important;pointer-events:none!important}
+@media (max-width:1279px){.orch ol,.orch .sys{display:none}}
+@media (max-width:1023px){.orch{top:auto;bottom:var(--pad)}}
+@media (max-width:767px){.orch{bottom:auto;top:70px}.orch .tasks p{display:none}.res{display:none}}
+
+/* ---------- panels ---------- */
+.panels section{padding:28px 0;border-top:1px solid var(--line)}
+.js .panels section{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);z-index:15;background:var(--panel);
+  backdrop-filter:blur(14px);border-left:1px solid var(--line);border-top:0;padding:150px 36px 36px;overflow:auto;
+  transform:translateX(100%);transition:transform .55s cubic-bezier(.2,.7,.1,1);visibility:hidden}
+.js .panels section.open{transform:none;visibility:visible}
+.panels .sys{font:11px/1 var(--mono);color:var(--amber);letter-spacing:.06em;margin:0 0 14px}
+.panels h2{font:600 40px/1 var(--sans);font-stretch:78%;text-transform:uppercase;margin:0 0 18px}
+.panels p{color:var(--muted);margin:0 0 18px;max-width:60ch}
+.rows{list-style:none;margin:0 0 24px;padding:0;font:13px/1.4 var(--mono)}
+.rows li{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.rows li span:last-child{color:var(--muted);text-align:right}
+.proj{display:block;text-decoration:none;border:1px solid var(--line);padding:18px;margin:0 0 12px;transition:transform .2s,border-color .2s}
+.proj:hover{transform:translateY(-2px);border-color:#ffb54766}
+.proj b{display:block;font:600 19px/1.15 var(--sans);font-stretch:85%;text-transform:uppercase;margin-bottom:8px}
+.proj span{display:block;color:var(--muted);font-size:14px}
+.proj code{display:inline-block;margin-top:12px;font:12px var(--mono);color:var(--amber)}
+.go{display:inline-flex;gap:8px;align-items:center;font:13px/1 var(--mono);text-decoration:none;padding:14px 16px;background:var(--fg);color:var(--bg);transition:transform .15s,background .2s}
+.go:hover{background:var(--amber);transform:translateY(-1px)}
+.go:active{transform:translateY(1px)}
+.back{position:absolute;top:84px;left:36px;font:12px/1 var(--mono);color:var(--muted);background:none;border:1px solid var(--line);padding:10px 12px;cursor:pointer;transition:color .2s,border-color .2s}
+.back:hover{color:var(--fg);border-color:var(--muted)}
+.no-js .back,.no-js .hint,.no-js .readout{display:none}
+.no-js .lbl,.no-gl .lbl{transform:none;padding-left:0}
+.no-js #systems{margin:0 0 24px}
+
+/* no-js / no-gl: a readable page */
+.no-js body,.no-gl body{padding:90px var(--pad) var(--pad)}
+.no-js .hero,.no-gl .hero{position:static;margin-bottom:40px}
+.no-gl #systems{position:static}.no-gl #systems li{position:static}.no-gl .lbl{transform:none}
+
+@media (max-width:767px){
+  .top nav a:not(.cv){display:none}
+  .readout{display:none}
+  h1{font-size:34px}
+  .hero{bottom:20px}
+  .fact{font-size:12px}
+  .hint{display:none}
+  .lbl{font-size:12px;padding:12px 8px}
+  .js .panels section{width:100vw;border-left:0;padding:140px 22px 28px}
+  .back{left:22px;top:76px}
+  .js .hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#systems">Skip to sections</a>
+<header class="top">
+  <a class="mark" href="#" aria-label="Daniel Cardona, home"><i>{}</i> Daniel Cardona</a>
+  <nav aria-label="Primary">
+    <a href="#p-projects">work</a><a href="#p-writing">writing</a><a href="#p-about">about</a>
+    <a href="#" lang="es">es</a>
+    <a class="cv" href="#" download>Download CV ↓</a>
+  </nav>
+</header>
+
+<div class="readout" id="readout" aria-hidden="true"></div>
+
+<h1 class="sr">Daniel Cardona, AI engineer: LLM apps, agents and RAG</h1>
+<p class="hint" aria-hidden="true">Drag to orbit<br>Route a task · pick an agent</p>
+
+<aside class="orch" id="orch" data-state="idle" aria-label="Orchestrator run">
+  <header><b>orchestrator · daniel.cardona</b><span class="st" id="orch-st">idle</span></header>
+  <p class="sys"><i>system:</i> AI engineer. Builds LLM apps, agents and RAG, and measures them with evals, cost budgets and latency targets. Latest: faithfulness 0.91 on 300 cases.</p>
+  <ol id="orch-log" aria-live="polite"></ol>
+  <div class="tasks" role="group" aria-label="Route a task">
+    <p>› route a task</p>
+    <button type="button" data-task="intro" aria-pressed="true">introduce yourself</button>
+    <button type="button" data-task="rag" aria-pressed="false">show RAG work</button>
+    <button type="button" data-task="stack" aria-pressed="false">what stack?</button>
+    <button type="button" data-task="contact" aria-pressed="false">get in touch</button>
+  </div>
+</aside>
+<div class="core" id="core" aria-hidden="true">Daniel Cardona<small>orchestrator</small></div>
+
+<nav id="systems" aria-label="Sections">
+  <ol>
+    <li><a class="lbl" href="#p-about" data-c="0">About <small>01</small></a></li>
+    <li><a class="lbl" href="#p-experience" data-c="1">Experience <small>02</small></a></li>
+    <li><a class="lbl" href="#p-projects" data-c="2">Projects <small>03</small></a></li>
+    <li><a class="lbl" href="#p-stack" data-c="3">Stack <small>04</small></a></li>
+    <li><a class="lbl" href="#p-writing" data-c="4">Writing <small>05</small></a></li>
+    <li><a class="lbl" href="#p-contact" data-c="5">Contact <small>06</small></a></li>
+  </ol>
+</nav>
+
+<div class="panels">
+  <section id="p-about" aria-labelledby="h-about"><button class="back" type="button">← back to the map</button>
+    <p class="sys">// about.cluster</p><h2 id="h-about">About</h2>
+    <p>AI engineer. I build LLM applications, agents and retrieval systems, and I measure them.</p>
+    <p>Every project on this site states its baseline, how it was evaluated and what it cost to run.</p>
+    <a class="go" href="#">Read the full story →</a></section>
+  <section id="p-experience" aria-labelledby="h-exp"><button class="back" type="button">← back to the map</button>
+    <p class="sys">// experience.cluster</p><h2 id="h-exp">Experience</h2>
+    <ul class="rows"><li><span>AI engineer · Company</span><span>2025 — now</span></li><li><span>Software engineer · Company</span><span>2021 — 2025</span></li></ul>
+    <a class="go" href="#">Open the CV →</a></section>
+  <section id="p-projects" aria-labelledby="h-proj"><button class="back" type="button">← back to the map</button>
+    <p class="sys">// projects.cluster</p><h2 id="h-proj">Projects</h2>
+    <a class="proj" href="#"><b>RAG-Evals</b><span>Support QA over 12k docs, hybrid retrieval, a rerank stage and an eval harness against a baseline.</span><code>faithfulness 0.91 ▲18%</code></a>
+    <a class="proj" href="#"><b>Triage agent</b><span>Tool-using agent that routes support tickets, with a human approval step before any action.</span><code>p50 3.10s · mcp</code></a>
+    <a class="go" href="#">See every project →</a></section>
+  <section id="p-stack" aria-labelledby="h-stack"><button class="back" type="button">← back to the map</button>
+    <p class="sys">// stack.cluster</p><h2 id="h-stack">Stack</h2>
+    <ul class="rows"><li><span>llms</span><span>claude, open-weight models</span></li><li><span>agents</span><span>tool use, mcp, planners</span></li><li><span>retrieval</span><span>pgvector, bm25, rerankers</span></li><li><span>evals</span><span>llm-as-judge, golden sets</span></li><li><span>code</span><span>python, typescript</span></li></ul></section>
+  <section id="p-writing" aria-labelledby="h-wri"><button class="back" type="button">← back to the map</button>
+    <p class="sys">// writing.cluster</p><h2 id="h-wri">Writing</h2>
+    <ul class="rows"><li><span>Hello, world</span><span>2026-11-30</span></li></ul>
+    <a class="go" href="#">Read the notes →</a></section>
+  <section id="p-contact" aria-labelledby="h-con"><button class="back" type="button">← back to the map</button>
+    <p class="sys">// contact.cluster</p><h2 id="h-con">Contact</h2>
+    <p>Open to AI engineering roles. The fastest reply comes by email.</p>
+    <ul class="rows"><li><span>email</span><span>hello@example.com</span></li><li><span>github</span><span>github.com/…</span></li><li><span>linkedin</span><span>linkedin.com/in/…</span></li></ul>
+    <a class="go" href="mailto:hello@example.com">Write an email →</a></section>
+</div>
+
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+
+// ---------------------------------------------------------------- data
+const CLUSTERS = [
+  { id:'about',      n:14, tokens:['ai engineer','llm apps','evals first','cost budgets','latency targets','agents + rag'] },
+  { id:'experience', n:16, tokens:['AI engineer','2025 — now','Software engineer','2021 — 2025','Company','Company'] },
+  { id:'projects',   n:22, tokens:['rag-evals','faithfulness 0.91','▲18%','triage-agent','human-in-the-loop','300 cases'] },
+  { id:'stack',      n:20, tokens:['python','typescript','pgvector','bm25','claude','mcp'] },
+  { id:'writing',    n:12, tokens:['hello, world','2026-11-30','notes','evals'] },
+  { id:'contact',    n:11, tokens:['email','github','linkedin','cv.pdf'] },
+];
+const GLYPHS = ['{}','=>','fn','λ','//','#','::','0x','()','[]','<>','&&','||','!=','==','++','->','$','@','%','*','/*','*/','</>',';','?.','??','...','~','|>','1','0','def','let','if','∑','Δ','∂','π'];
+const ANCHOR = GLYPHS.indexOf('</>');
+const CORE = GLYPHS.indexOf('λ');
+const RESULTS = [
+  { out:'bio · 2 lines', tok:212, ms:420 },
+  { out:'2 roles · 2021 — now', tok:318, ms:610 },
+  { out:'2 projects · faithfulness 0.91', tok:488, ms:930 },
+  { out:'5 areas · 11 tools', tok:264, ms:540 },
+  { out:'1 note', tok:141, ms:380 },
+  { out:'email · github · linkedin', tok:173, ms:350 },
+];
+const TASKS = {
+  intro:   { label:'introduce yourself', route:[0,1,2,3,4,5] },
+  rag:     { label:'show RAG work',      route:[2,3] },
+  stack:   { label:'what stack?',        route:[3,1] },
+  contact: { label:'get in touch',       route:[5,0] },
+};
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mobile = innerWidth < 768;
+const $ = (s, r=document) => r.querySelector(s);
+
+// ---------------------------------------------------------------- renderer
+const canvas = $('#gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:false }); }
+catch { document.documentElement.classList.add('no-gl'); throw new Error('webgl unavailable'); }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x07080b, 1);
+const scene = new THREE.Scene();
+scene.fog = null;
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 2000);
+
+// ---------------------------------------------------------------- glyph atlas
+await document.fonts.load('56px "JetBrains Mono"').catch(()=>{});
+const N = 8, CELL = 128;
+const atlasCanvas = document.createElement('canvas');
+atlasCanvas.width = atlasCanvas.height = N * CELL;
+const ac = atlasCanvas.getContext('2d');
+ac.fillStyle = '#fff'; ac.textAlign = 'center'; ac.textBaseline = 'middle';
+GLYPHS.forEach((g, i) => {
+  const size = g.length > 2 ? 40 : 58;
+  ac.font = `500 ${size}px "JetBrains Mono", monospace`;
+  ac.fillText(g, (i % N) * CELL + CELL / 2, Math.floor(i / N) * CELL + CELL / 2 + 2);
+});
+const atlas = new THREE.CanvasTexture(atlasCanvas);
+atlas.minFilter = THREE.LinearMipmapLinearFilter;
+atlas.anisotropy = 4;
+
+// ---------------------------------------------------------------- seeded random
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const rs = (a, b) => a + rnd() * (b - a);
+const onSphere = (r) => { const u = rs(-1,1), t = rs(0, Math.PI*2), s = Math.sqrt(1-u*u); return new THREE.Vector3(r*s*Math.cos(t), r*u, r*s*Math.sin(t)); };
+
+// ---------------------------------------------------------------- build stars
+const pos = [], glyph = [], group = [], size = [], phase = [];
+const linePos = [], lineGroup = [], lineAlpha = [];
+const centers = [], members = [];
+
+// constellation centres: spread on a shell, evenly by golden angle
+CLUSTERS.forEach((c, i) => {
+  const k = (i + .5) / CLUSTERS.length, y = 1 - 2 * k, r = Math.sqrt(1 - y * y), th = i * 2.39996 + .6;
+  const ctr = new THREE.Vector3(Math.cos(th) * r, y * .62, Math.sin(th) * r).multiplyScalar(62);
+  centers.push(ctr);
+  const pts = [ctr.clone()];
+  pos.push(ctr.x, ctr.y, ctr.z); glyph.push(ANCHOR); group.push(i); size.push(24); phase.push(rs(0,6.28));
+  for (let j = 1; j < c.n; j++) {
+    // stretched blob so every constellation has its own silhouette
+    const p = new THREE.Vector3(rs(-1,1)*rs(6,13), rs(-1,1)*rs(4,10), rs(-1,1)*rs(4,9)).add(ctr);
+    pts.push(p);
+    pos.push(p.x, p.y, p.z); glyph.push(Math.floor(rnd() * (GLYPHS.length - 1))); group.push(i); size.push(rs(13,17)); phase.push(rs(0,6.28));
+  }
+  members.push(pts);
+  // Prim MST + 2 extra chords
+  const inTree = [0], out = pts.map((_, j) => j).slice(1);
+  const seg = (a, b) => { linePos.push(pts[a].x,pts[a].y,pts[a].z, pts[b].x,pts[b].y,pts[b].z); lineGroup.push(i,i); lineAlpha.push(.55,.55); };
+  while (out.length) {
+    let best = [0, 0, 1e9];
+    for (const a of inTree) for (const b of out) { const d = pts[a].distanceTo(pts[b]); if (d < best[2]) best = [a, b, d]; }
+    seg(best[0], best[1]); inTree.push(best[1]); out.splice(out.indexOf(best[1]), 1);
+  }
+  for (let e = 0; e < 2; e++) seg(Math.floor(rnd()*pts.length), Math.floor(rnd()*pts.length));
+});
+
+// the orchestrator: one bright symbol at the origin
+pos.push(0, 0, 0); glyph.push(CORE); group.push(-3); size.push(30); phase.push(0);
+
+// background field
+const BG = mobile ? 650 : 1400;
+const bgPts = [];
+for (let i = 0; i < BG; i++) {
+  const p = onSphere(rs(30, 240));
+  bgPts.push(p);
+  pos.push(p.x, p.y, p.z); glyph.push(Math.floor(rnd() * (GLYPHS.length - 1))); group.push(-1); size.push(rs(4.5, 8.5)); phase.push(rs(0,6.28));
+}
+// sparse web through the field, plus a faint chord between neighbouring constellations
+for (let i = 0; i < (mobile ? 90 : 180); i++) {
+  const a = bgPts[Math.floor(rnd() * BG)];
+  let best = null, bd = 1e9;
+  for (let t = 0; t < 120; t++) { const b = bgPts[Math.floor(rnd() * BG)]; const d = a.distanceTo(b); if (d > 1 && d < bd) { bd = d; best = b; } }
+  if (best && bd < 28) { linePos.push(a.x,a.y,a.z,best.x,best.y,best.z); lineGroup.push(-1,-1); lineAlpha.push(.14,.14); }
+}
+centers.forEach((c, i) => { const d = centers[(i + 1) % centers.length]; linePos.push(c.x,c.y,c.z,d.x,d.y,d.z); lineGroup.push(-2,-2); lineAlpha.push(.1,.1); });
+
+// ---------------------------------------------------------------- materials
+const uniforms = {
+  uTime:{value:0}, uPx:{value:renderer.getPixelRatio()}, uHover:{value:-9}, uActive:{value:-9},
+  uAtlas:{value:atlas}, uCold:{value:new THREE.Color('#dfe6ef')}, uAmber:{value:new THREE.Color('#ffb547')}, uSig:{value:new THREE.Color('#ff4f1f')},
+  uLit:{value:new Array(6).fill(reduce ? 1 : 0)}, uRoute:{value:new Array(6).fill(0)}, uReveal:{value:reduce ? 1 : 0},
+};
+const pg = new THREE.BufferGeometry();
+pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+pg.setAttribute('aGlyph', new THREE.Float32BufferAttribute(glyph, 1));
+pg.setAttribute('aGroup', new THREE.Float32BufferAttribute(group, 1));
+pg.setAttribute('aSize', new THREE.Float32BufferAttribute(size, 1));
+pg.setAttribute('aPhase', new THREE.Float32BufferAttribute(phase, 1));
+const points = new THREE.Points(pg, new THREE.ShaderMaterial({
+  uniforms, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  vertexShader:`
+    attribute float aGlyph, aGroup, aSize, aPhase;
+    uniform float uTime, uPx, uHover, uActive, uReveal;
+    uniform float uLit[6];
+    varying float vGlyph, vAlpha, vHi, vSig;
+    void main(){
+      vec4 mv = modelViewMatrix * vec4(position, 1.);
+      float d = -mv.z;
+      float hi = (aGroup > -.5 && (abs(aGroup - uHover) < .5 || abs(aGroup - uActive) < .5)) ? 1. : 0.;
+      float tw = .78 + .22 * sin(uTime * 1.1 + aPhase);
+      float rev = smoothstep(aPhase / 6.3 * .7, aPhase / 6.3 * .7 + .3, uReveal);
+      gl_PointSize = min(aSize * uPx * (300. / d) * (1. + .25 * hi), 70. * uPx);
+      float a = clamp(1.35 - d / 280., .07, 1.) * tw * rev;
+      if (aGroup < -.5) a *= .5;
+      vSig = 0.;
+      if (aGroup < -2.5) { a = 1.; vSig = 1.; gl_PointSize *= 1. + .12 * sin(uTime * 3.); }
+      if (aGroup > -.5) { float l = uLit[int(aGroup + .5)]; a *= mix(.28, 1., l); vSig = 0.; }
+      if (uActive > -.5 && hi < .5) a *= .3;
+      vAlpha = a; vHi = hi; vGlyph = aGlyph;
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader:`
+    uniform sampler2D uAtlas; uniform vec3 uCold, uAmber, uSig;
+    varying float vGlyph, vAlpha, vHi, vSig;
+    void main(){
+      float c = mod(vGlyph, 8.), r = floor(vGlyph / 8.);
+      vec2 uv = vec2((c + gl_PointCoord.x) / 8., 1. - (r + gl_PointCoord.y) / 8.);
+      float a = texture2D(uAtlas, uv).a * vAlpha;
+      if (a < .015) discard;
+      gl_FragColor = vec4(mix(mix(uCold, uAmber, vHi), uSig, vSig), a);
+    }`,
+}));
+scene.add(points);
+
+const lg = new THREE.BufferGeometry();
+lg.setAttribute('position', new THREE.Float32BufferAttribute(linePos, 3));
+lg.setAttribute('aGroup', new THREE.Float32BufferAttribute(lineGroup, 1));
+lg.setAttribute('aAlpha', new THREE.Float32BufferAttribute(lineAlpha, 1));
+const lines = new THREE.LineSegments(lg, new THREE.ShaderMaterial({
+  uniforms, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  vertexShader:`
+    attribute float aGroup, aAlpha; uniform float uHover, uActive, uReveal; uniform float uLit[6];
+    varying float vA, vHi;
+    void main(){
+      vec4 mv = modelViewMatrix * vec4(position, 1.);
+      float hi = (aGroup > -.5 && (abs(aGroup - uHover) < .5 || abs(aGroup - uActive) < .5)) ? 1. : 0.;
+      float a = aAlpha * clamp(1.3 - (-mv.z) / 300., .1, 1.) * smoothstep(.5, 1., uReveal);
+      if (aGroup > -.5) a *= mix(.3, 1., uLit[int(aGroup + .5)]);
+      if (hi > .5) a = .85;
+      if (uActive > -.5 && hi < .5) a *= .25;
+      vA = a; vHi = hi;
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader:`
+    uniform vec3 uCold, uAmber; varying float vA, vHi;
+    void main(){ gl_FragColor = vec4(mix(uCold * .8, uAmber, vHi), vA); }`,
+}));
+scene.add(lines);
+
+// ---------------------------------------------------------------- dispatch: spokes and packets
+const spokePos = [], spokeGroup = [], spokeT = [];
+centers.forEach((c, i) => { spokePos.push(0,0,0, c.x,c.y,c.z); spokeGroup.push(i, i); spokeT.push(0, 1); });
+const sg = new THREE.BufferGeometry();
+sg.setAttribute('position', new THREE.Float32BufferAttribute(spokePos, 3));
+sg.setAttribute('aGroup', new THREE.Float32BufferAttribute(spokeGroup, 1));
+sg.setAttribute('aT', new THREE.Float32BufferAttribute(spokeT, 1));
+scene.add(new THREE.LineSegments(sg, new THREE.ShaderMaterial({
+  uniforms, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  vertexShader:`
+    attribute float aGroup, aT; uniform float uRoute[6], uActive; varying float vA, vT;
+    void main(){
+      float r = uRoute[int(aGroup + .5)];
+      vA = .07 + .55 * r; if (uActive > -.5) vA *= .2; vT = aT;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+    }`,
+  fragmentShader:`
+    uniform vec3 uSig, uCold; varying float vA, vT;
+    void main(){ gl_FragColor = vec4(mix(uCold, uSig, step(.02, vA - .07)), vA * (1. - .6 * vT)); }`,
+})));
+
+const PK = 3; // packets per spoke
+const pkPos = new Float32Array(centers.length * PK * 3);
+const pkGeo = new THREE.BufferGeometry();
+pkGeo.setAttribute('position', new THREE.BufferAttribute(pkPos, 3));
+const pkAlpha = new Float32Array(centers.length * PK);
+pkGeo.setAttribute('aA', new THREE.BufferAttribute(pkAlpha, 1));
+scene.add(new THREE.Points(pkGeo, new THREE.ShaderMaterial({
+  uniforms, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  vertexShader:`
+    attribute float aA; uniform float uPx; varying float vA;
+    void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vA = aA;
+      gl_PointSize = 9. * uPx * (300. / -mv.z); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader:`
+    uniform vec3 uSig; varying float vA;
+    void main(){ float d = length(gl_PointCoord - .5); float a = smoothstep(.5, 0., d) * vA; if (a < .01) discard;
+      gl_FragColor = vec4(uSig + .35 * smoothstep(.2, 0., d), a); }`,
+})));
+
+// ---------------------------------------------------------------- camera rig
+const HOME = { r: mobile ? 270 : 165, target: new THREE.Vector3() };
+const homeOff = () => W / H < 1 ? [0, W < 768 ? -H * .06 : H * .12] : [-W * (W < 1280 ? .17 : .1), 0];
+const rig = { theta: .6, phi: 1.25, r: reduce ? HOME.r : 420, vt: 0, vp: 0, target: new THREE.Vector3(), ox: 0, oy: 0 };
+const goal = { r: HOME.r, target: new THREE.Vector3(), ox: 0, oy: 0 };
+let W = 0, H = 0;
+function resize() {
+  W = innerWidth; H = innerHeight;
+  renderer.setSize(W, H, false);
+  camera.aspect = W / H; camera.updateProjectionMatrix();
+  HOME.r = W / H < 1 ? 165 / Math.pow(W / H, .8) : 165;
+  if (typeof active === 'undefined' || active < 0) { [goal.ox, goal.oy] = homeOff(); goal.r = HOME.r; }
+}
+addEventListener('resize', resize); resize();
+
+function placeCamera() {
+  const t = rig.target, s = Math.sin(rig.phi);
+  camera.position.set(t.x + rig.r * s * Math.cos(rig.theta), t.y + rig.r * Math.cos(rig.phi), t.z + rig.r * s * Math.sin(rig.theta));
+  camera.lookAt(t);
+  // shift the picture left while a panel covers the right side
+  camera.setViewOffset(W, H, rig.ox, rig.oy, W, H);
+}
+
+// ---------------------------------------------------------------- pointer
+let dragging = false, moved = 0, last = null, pointer = { x: -1e4, y: -1e4 };
+canvas.addEventListener('pointerdown', (e) => { dragging = true; moved = 0; last = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); });
+canvas.addEventListener('pointermove', (e) => {
+  pointer = { x: e.clientX, y: e.clientY };
+  if (!dragging) return;
+  const dx = e.clientX - last[0], dy = e.clientY - last[1];
+  moved += Math.abs(dx) + Math.abs(dy);
+  rig.vt = dx * .0042; rig.vp = -dy * .0042;
+  rig.theta += rig.vt; rig.phi = THREE.MathUtils.clamp(rig.phi + rig.vp, .35, 2.75);
+  last = [e.clientX, e.clientY];
+});
+const endDrag = (e) => {
+  if (!dragging) return;
+  dragging = false; canvas.classList.remove('drag');
+  if (moved < 6 && hover > -1) open(hover);
+};
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('pointerleave', () => { pointer = { x: -1e4, y: -1e4 }; });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (active < 0) goal.r = THREE.MathUtils.clamp(goal.r + e.deltaY * .15, 90, 260); }, { passive:false });
+
+// ---------------------------------------------------------------- labels, tokens, panels
+const labels = [...document.querySelectorAll('.lbl')];
+const items = labels.map((l) => l.parentElement);
+const panels = CLUSTERS.map((c) => document.getElementById('p-' + c.id));
+const tokens = CLUSTERS.map((c, i) => c.tokens.map((t) => { const el = document.createElement('span'); el.className = 'tok'; el.textContent = t; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); return el; }));
+const tokenStars = CLUSTERS.map((c, i) => c.tokens.map((_, k) => members[i][1 + ((k * 3) % (members[i].length - 1))]));
+var hover = -1, keyHover = -1, active = -1;
+
+labels.forEach((l, i) => {
+  l.addEventListener('mouseenter', () => keyHover = i);
+  l.addEventListener('mouseleave', () => keyHover = -1);
+  l.addEventListener('focus', () => keyHover = i);
+  l.addEventListener('blur', () => keyHover = -1);
+  l.addEventListener('click', (e) => { e.preventDefault(); open(i); });
+});
+document.querySelectorAll('.top nav a[href^="#p-"]').forEach((a) => a.addEventListener('click', (e) => {
+  e.preventDefault(); open(CLUSTERS.findIndex((c) => '#p-' + c.id === a.getAttribute('href')));
+}));
+document.querySelectorAll('.back').forEach((b) => b.addEventListener('click', close));
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && active > -1) close(); });
+
+function open(i) {
+  if (i < 0) return;
+  panels.forEach((p) => p.classList.remove('open'));
+  active = i; uniforms.uActive.value = i;
+  panels[i].classList.add('open');
+  document.documentElement.classList.add('is-open');
+  goal.target.copy(centers[i]); goal.r = mobile ? 60 : 46; goal.ox = mobile ? 0 : Math.min(440, W) / 2; goal.oy = mobile ? -H * .18 : 0;
+  setTimeout(() => panels[i].querySelector('.back').focus({ preventScroll:true }), reduce ? 0 : 400);
+}
+function close() {
+  if (active < 0) return;
+  const i = active;
+  panels[i].classList.remove('open');
+  document.documentElement.classList.remove('is-open');
+  active = -1; uniforms.uActive.value = -9;
+  goal.target.copy(HOME.target); goal.r = HOME.r; [goal.ox, goal.oy] = homeOff();
+  labels[i].focus({ preventScroll:true });
+}
+
+// ---------------------------------------------------------------- the run
+const orch = $('#orch'), log = $('#orch-log'), st = $('#orch-st'), coreEl = $('#core');
+const lit = new Array(6).fill(reduce ? 1 : 0), litGoal = lit.slice(), route = new Array(6).fill(0);
+const jobs = []; // { i, start, dur, done }
+const res = CLUSTERS.map((c, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'res'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true');
+  b.innerHTML = `<b>✓</b> ${c.id} · ${RESULTS[i].out}`;
+  b.addEventListener('click', () => open(i));
+  document.body.appendChild(b); return b;
+});
+let runId = 410, clock = 0, runTimer = [];
+const line = (cls, html) => { const li = document.createElement('li'); li.className = cls; li.innerHTML = html; log.appendChild(li); return li; };
+
+function run(key) {
+  runTimer.forEach(clearTimeout); runTimer = []; jobs.length = 0;
+  const task = TASKS[key];
+  document.querySelectorAll('.tasks button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.task === key)));
+  log.textContent = ''; runId++;
+  orch.dataset.state = 'running'; st.textContent = `run #${runId}`;
+  res.forEach((r) => r.classList.remove('on'));
+  for (let i = 0; i < 6; i++) { litGoal[i] = task.route.includes(i) ? .28 : .12; route[i] = 0; }
+  line('plan', `› ${task.label}`);
+  const planLine = line('plan', '');
+  const plan = `plan → ${task.route.map((i) => `<em>${CLUSTERS[i].id}</em>`).join(', ')}`;
+  const after = (ms, fn) => runTimer.push(setTimeout(fn, reduce ? 0 : ms));
+  after(380, () => { planLine.innerHTML = plan; });
+  let total = 0, tok = 0;
+  task.route.forEach((i, k) => {
+    const r = RESULTS[i];
+    after(700 + k * 260, () => {
+      route[i] = 1;
+      const li = line('go', `<span>↗</span><span>${CLUSTERS[i].id}</span><span>…</span><span></span>`);
+      jobs.push({ i, start: clock, dur: reduce ? 0 : .55 + r.ms / 1400, li, r });
+    });
+    total = Math.max(total, 700 + k * 260 + r.ms);
+    tok += r.tok;
+  });
+  after(total + 900, () => {
+    orch.dataset.state = 'done'; st.textContent = 'done';
+    line('sum', `done · ${task.route.length}/${task.route.length} agents · ${tok.toLocaleString('en')} tok · ${((total + 300) / 1000).toFixed(1)}s`);
+  });
+}
+document.querySelectorAll('.tasks button').forEach((b) => b.addEventListener('click', () => run(b.dataset.task)));
+
+function tickRun(dt) {
+  clock += dt;
+  const pa = pkGeo.attributes.position, aa = pkGeo.attributes.aA;
+  aa.array.fill(0);
+  for (const j of jobs) {
+    const p = j.dur ? (clock - j.start) / j.dur : 1;
+    if (p >= 1 && !j.done) {
+      j.done = true; litGoal[j.i] = 1;
+      j.li.className = 'ok';
+      j.li.innerHTML = `<span>✓</span><span>${CLUSTERS[j.i].id}</span><span>${(j.r.ms / 1000).toFixed(2)}s</span><span>${j.r.tok} tok</span>`;
+      res[j.i].classList.add('on');
+    }
+    if (!j.done) for (let k = 0; k < PK; k++) {
+      const t = Math.min(1, Math.max(0, p - k * .08)), c = centers[j.i], o = (j.i * PK + k);
+      pa.array[o*3] = c.x * t; pa.array[o*3+1] = c.y * t; pa.array[o*3+2] = c.z * t;
+      aa.array[o] = t > 0 ? 1 - k * .3 : 0;
+    }
+  }
+  pa.needsUpdate = true; aa.needsUpdate = true;
+  for (let i = 0; i < 6; i++) {
+    lit[i] += (litGoal[i] - lit[i]) * Math.min(1, dt * (reduce ? 99 : 4));
+    uniforms.uLit.value[i] = lit[i];
+    uniforms.uRoute.value[i] += (route[i] * (jobs.find((j) => j.i === i && j.done) ? .45 : 1) - uniforms.uRoute.value[i]) * Math.min(1, dt * 5);
+  }
+}
+run('intro');
+
+// ---------------------------------------------------------------- loop
+const v = new THREE.Vector3();
+const readout = $('#readout');
+const project = (p) => { v.copy(p).project(camera); return { x: (v.x * .5 + .5) * W, y: (-v.y * .5 + .5) * H, behind: v.z > 1 }; };
+let t0 = performance.now(), visible = true;
+document.addEventListener('visibilitychange', () => { visible = !document.hidden; if (visible) { t0 = performance.now(); requestAnimationFrame(frame); } });
+
+function frame(now) {
+  const dt = Math.min((now - t0) / 1000, .05); t0 = now;
+  uniforms.uTime.value += reduce ? 0 : dt;
+  uniforms.uReveal.value = Math.min(1, uniforms.uReveal.value + dt * .55);
+
+  // inertia + idle drift
+  if (!dragging) {
+    rig.theta += rig.vt; rig.phi = THREE.MathUtils.clamp(rig.phi + rig.vp, .35, 2.75);
+    rig.vt *= .94; rig.vp *= .94;
+    if (!reduce && active < 0 && Math.abs(rig.vt) < .0004) rig.theta += dt * .035;
+  }
+  const k = reduce ? 1 : 1 - Math.pow(.025, dt);
+  rig.r += (goal.r - rig.r) * k * (rig.r > 300 ? .55 : 1);
+  rig.target.lerp(goal.target, k);
+  rig.ox += (goal.ox - rig.ox) * k; rig.oy += (goal.oy - rig.oy) * k;
+  placeCamera();
+  tickRun(dt);
+
+  // hover: nearest constellation under the pointer
+  let best = -1, bd = 1e9;
+  const proj = centers.map((c, i) => {
+    const p = project(c);
+    const edge = project(v.copy(c).addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), 12));
+    p.rad = Math.max(56, Math.hypot(edge.x - p.x, edge.y - p.y));
+    const d = Math.hypot(p.x - pointer.x, p.y - pointer.y);
+    if (!p.behind && d < p.rad && d < bd) { bd = d; best = i; }
+    p.depth = camera.position.distanceTo(c);
+    return p;
+  });
+  hover = keyHover > -1 ? keyHover : (dragging ? -1 : best);
+  canvas.style.cursor = dragging ? 'grabbing' : hover > -1 ? 'pointer' : 'grab';
+  uniforms.uHover.value = hover > -1 ? hover : -9;
+
+  // labels follow their anchors, sized by depth
+  proj.forEach((p, i) => {
+    const s = THREE.MathUtils.clamp(190 / p.depth, mobile ? .85 : .62, 1.7);
+    const o = p.behind ? 0 : THREE.MathUtils.clamp(1.6 - p.depth / 230, .25, 1);
+    items[i].style.transform = `translate(${p.x}px, ${p.y - p.rad * .75 - 10}px)`;
+    labels[i].style.setProperty('--s', s.toFixed(3));
+    labels[i].style.setProperty('--o', o.toFixed(3));
+    labels[i].classList.toggle('hot', hover === i || active === i);
+    labels[i].classList.toggle('off', active > -1 && active !== i);
+  });
+
+  // real tokens surface on the hovered / open constellation
+  const show = active > -1 ? active : hover;
+  const placed = [];
+  tokens.forEach((list, i) => list.forEach((el, kk) => {
+    let on = i === show;
+    if (on) {
+      const p = project(tokenStars[i][kk]);
+      const w = el.offsetWidth || 90;
+      // skip a token that would sit on one already shown
+      if (placed.some((q) => Math.abs(q.y - p.y) < 24 && p.x < q.x + q.w + 6 && q.x < p.x + w + 6)) on = false;
+      else { placed.push({ x: p.x, y: p.y, w }); el.style.transform = `translate(${p.x + 10}px, ${p.y}px) translateY(-50%)`; }
+    }
+    el.classList.toggle('on', on);
+  }));
+
+  const pc = project(new THREE.Vector3());
+  coreEl.style.transform = `translate(${pc.x + 22}px, ${pc.y - 8}px)`;
+  proj.forEach((p, i) => {
+    const rw = res[i].offsetWidth, rx = THREE.MathUtils.clamp(p.x - rw / 2, 12, W - rw - 12);
+    res[i].style.transform = `translate(${rx}px, ${p.y + p.rad * .8}px)`;
+    if (p.behind) res[i].style.opacity = 0; else res[i].style.opacity = '';
+  });
+
+  const deg = (r) => ((r * 180 / Math.PI) % 360 + 360) % 360;
+  readout.innerHTML = `run #${runId} · ${orch.dataset.state}\nsymbols ${(pos.length / 3).toLocaleString('en')} · clusters ${CLUSTERS.length}\nθ ${deg(rig.theta).toFixed(1)}°  φ ${deg(rig.phi).toFixed(1)}°  r ${rig.r.toFixed(0)}\n` +
+    (show > -1 ? `→ <b>${CLUSTERS[show].id}.cluster</b> · ${CLUSTERS[show].n} nodes` : '→ idle');
+
+  renderer.render(scene, camera);
+  if (visible) requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

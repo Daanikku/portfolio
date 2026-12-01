@@ -2,7 +2,6 @@
 import { type Locale, localizePath, t } from '../i18n';
 import { site } from '../site';
 import LangSwitch from './LangSwitch.astro';
-import ThemeToggle from './ThemeToggle.astro';
 
 type Props = { locale: Locale; alternates: Partial<Record<Locale, string>> };
 const { locale, alternates } = Astro.props;
@@ -29,7 +28,6 @@ const links = [
   </nav>
   <div class="right">
     <span class="live"><i></i>{t(locale, 'header.open')}</span>
-    <ThemeToggle locale={locale} />
     <LangSwitch locale={locale} alternates={alternates} />
   </div>
 </header>

@@ -27,7 +27,7 @@ const projects = await getProjects(locale);
         args: 'projects/*.mdx',
         result: `${projects.length} ${t(locale, 'projects.items')}`,
       }}
-      node="retriever"
+      node="projects"
     />
     <div class="sec-head">
       <div>

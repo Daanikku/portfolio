@@ -22,7 +22,7 @@ const posts = await getWriting(locale);
     <SessionStep
       prompt={t(locale, 'writing.prompt')}
       tool={{ name: 'Glob', args: 'writing/*.mdx', result: `${posts.length} ${t(locale, 'writing.items')}` }}
-      node="memory"
+      node="writing"
     />
     <div class="sec-head">
       <div>

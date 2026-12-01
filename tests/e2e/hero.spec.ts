@@ -1,0 +1,163 @@
+import { expect, test } from '@playwright/test';
+
+// The home hero: an orchestrated constellation (docs/mockups/DECISION.md, "Inicio v2").
+
+const HREFS = {
+  about: '/en/about/',
+  experience: '/en/about/#experience',
+  projects: '/en/projects/',
+  stack: '/en/about/#stack',
+  writing: '/en/writing/',
+  contact: '#contact',
+};
+
+test('six constellation labels link to their real pages', async ({ page }) => {
+  await page.goto('/en/');
+  const labels = page.locator('nav#systems a.lbl');
+  await expect(labels).toHaveCount(6);
+  for (const [id, href] of Object.entries(HREFS)) {
+    await expect(page.locator(`a.lbl[data-c="${id}"]`)).toHaveAttribute('href', href);
+  }
+});
+
+test('the orchestrator run completes on load', async ({ page }) => {
+  await page.goto('/en/');
+  await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
+  await expect(page.locator('#orch-log li').last()).toContainText('6/6 agents');
+});
+
+test('a label opens its panel; Esc closes it and returns focus to the label', async ({ page }) => {
+  await page.goto('/en/');
+  await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+  const label = page.locator('a.lbl[data-c="projects"]');
+  await label.click({ force: true });
+  const panel = page.locator('#p-projects');
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('data-c'))).toBe(
+    'projects',
+  );
+});
+
+test('a task chip routes the run to its agents', async ({ page }) => {
+  await page.goto('/en/');
+  await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+  const chip = page.locator('button[data-task="rag"]');
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#orch-log li').last()).toContainText('2/2 agents · 752 tok', {
+    timeout: 8000,
+  });
+});
+
+test('the scene stops rendering while the hero is off screen', async ({ page }) => {
+  await page.goto('/en/');
+  const hero = page.locator('.hero');
+  await expect(hero).toHaveAttribute('data-running', 'true', { timeout: 8000 });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(hero).toHaveAttribute('data-running', 'false');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(hero).toHaveAttribute('data-running', 'true');
+});
+
+test.describe('resilience', () => {
+  test('without WebGL the labels fall back to a plain list of links', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => null;
+    });
+    await page.goto('/en/');
+    await expect(page.locator('html')).toHaveClass(/no-gl/);
+    const labels = page.locator('nav#systems a.lbl');
+    for (const label of await labels.all()) {
+      await expect(label).toBeVisible();
+      expect(
+        await label.evaluate((el) => getComputedStyle(el.closest('li') as Element).position),
+      ).toBe('static');
+    }
+    expect(errors).toEqual([]);
+    await expect(page.locator('.tasks')).toBeHidden();
+    await expect(page.locator('#orch-log')).toBeHidden();
+  });
+
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ]) {
+    test(`without WebGL every label is clickable at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.addInitScript(() => {
+        HTMLCanvasElement.prototype.getContext = () => null;
+      });
+      await page.goto('/en/');
+      await expect(page.locator('html')).toHaveClass(/no-gl/);
+      const covered = await page.locator('nav#systems a.lbl').evaluateAll((els) =>
+        els
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return !(hit && el.contains(hit));
+          })
+          .map((el) => el.getAttribute('data-c')),
+      );
+      expect(covered).toEqual([]);
+    });
+  }
+
+  test('rotating the phone with a panel open refits the camera', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/en/');
+    await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+    await page.locator('a.lbl[data-c="stack"]').click({ force: true });
+    await expect(page.locator('[data-readout]')).toContainText('r 46', { timeout: 5000 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('[data-readout]')).toContainText('r 60', { timeout: 5000 });
+  });
+
+  test('rapid task chips leave only the last run in the log', async ({ page }) => {
+    await page.goto('/en/');
+    await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+    for (const task of ['rag', 'contact', 'stack'])
+      await page.locator(`[data-task="${task}"]`).click();
+    await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
+    const lines = await page.locator('#orch-log li').allTextContents();
+    expect(lines.filter((l) => l.startsWith('plan →'))).toHaveLength(1);
+    expect(lines.at(-1)).toContain('2/2 agents · 582 tok');
+  });
+
+  test('an open panel survives a resize', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/en/');
+    await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+    await page.locator('a.lbl[data-c="projects"]').click({ force: true });
+    const panel = page.locator('#p-projects');
+    await expect(panel).toBeVisible();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(panel).toBeVisible();
+    expect(await panel.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  });
+
+  test('the Spanish hero fits a 390 px screen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/es/');
+    await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+  });
+
+  test('section steps name the constellation they light', async ({ page }) => {
+    const ids = ['about', 'experience', 'projects', 'stack', 'writing', 'contact'];
+    for (const path of ['/en/', '/en/about/', '/en/writing/', '/en/projects/rag-evals/']) {
+      await page.goto(path);
+      const nodes = await page
+        .locator('[data-node]')
+        .evaluateAll((els) => els.map((el) => el.getAttribute('data-node')));
+      expect(nodes.length).toBeGreaterThan(0);
+      for (const node of nodes) expect(ids).toContain(node);
+    }
+  });
+});

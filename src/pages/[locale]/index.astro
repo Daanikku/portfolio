@@ -37,7 +37,7 @@ const show = teaser && showcase[teaser.key];
         args: 'projects/*.mdx, featured=true',
         result: `${work.length} ${t(locale, 'projects.items')} · ${t(locale, 'home.work.out')}`,
       }}
-      node="retriever"
+      node="projects"
     />
     <div class="sec-head">
       <div>
@@ -57,7 +57,7 @@ const show = teaser && showcase[teaser.key];
         <SessionStep
           prompt={`${t(locale, 'home.trace.prompt')} — ${teaser.key}`}
           tool={{ name: 'Bash', args: show.tool, result: show.toolResult }}
-          node="evals"
+          node="projects"
         />
         <div class="sec-head">
           <div>
