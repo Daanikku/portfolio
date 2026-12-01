@@ -278,5 +278,6 @@ test('banner lines leave room for descenders before the next line', async ({ pag
       getComputedStyle(document.querySelector('#trace-h .r') as Element).lineHeight,
     ),
   );
-  expect((second?.top ?? 0) - (first?.bottom ?? 0)).toBeGreaterThanOrEqual(lineHeight);
+  // boxes snap to Chromium's 1/64px layout unit, so a fractional row height can land a hair short
+  expect((second?.top ?? 0) - (first?.bottom ?? 0)).toBeGreaterThanOrEqual(lineHeight - 1 / 64);
 });
