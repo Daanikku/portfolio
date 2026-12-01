@@ -1,6 +1,7 @@
 ---
 import { type Locale, t } from '../i18n';
 import { cvPath, site } from '../site';
+import AsciiTitle from './AsciiTitle.astro';
 import SessionStep from './SessionStep.astro';
 
 type Props = { locale: Locale };
@@ -9,11 +10,19 @@ const { locale } = Astro.props;
 
 <footer class="site wrap" id="contact" data-session>
   <SessionStep prompt={t(locale, 'contact.prompt')} node="answer" />
-  <div data-step>
-    <p class="big" aria-hidden="true">
-      <span>{t(locale, 'contact.big1')}</span><span>{t(locale, 'contact.big2')}</span>
-    </p>
+  <div>
+    <AsciiTitle
+      as="p"
+      class="big"
+      text={`${t(locale, 'contact.big1')} ${t(locale, 'contact.big2')}`}
+      lines={[t(locale, 'contact.big1'), t(locale, 'contact.big2')]}
+      accent={[1]}
+      size="hero"
+      decorative
+    />
     <p class="sr-only">{t(locale, 'contact.big1')} {t(locale, 'contact.big2')}</p>
+  </div>
+  <div data-step>
     <div class="row2">
       <a href={`mailto:${site.email}`}>{site.email}</a>
       <span>

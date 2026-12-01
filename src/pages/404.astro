@@ -1,4 +1,5 @@
 ---
+import AsciiTitle from '../components/AsciiTitle.astro';
 import { t } from '../i18n';
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
@@ -21,9 +22,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="tool-out">{t('en', '404.body')}</div>
       <div class="tool-out" lang="es">{t('es', '404.body')}</div>
     </div>
-    <h1 class="big" style="margin-top:48px">
-      <span>404.</span>
-    </h1>
+    <AsciiTitle as="h1" class="big" text="404." size="hero" />
     <p class="label" style="margin-top:24px">
       {t('en', '404.title')} · <span lang="es">{t('es', '404.title')}</span>
     </p>

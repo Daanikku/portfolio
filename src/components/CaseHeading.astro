@@ -1,5 +1,6 @@
 ---
 // MDX `h2` override for case studies: every section opens with a prompt.
+import AsciiTitle from './AsciiTitle.astro';
 import SessionStep from './SessionStep.astro';
 import type { AgentNodeId } from './types';
 
@@ -22,9 +23,16 @@ const nodes: Record<string, AgentNodeId> = {
   enlaces: 'retriever',
 };
 const prompt = `cat case.mdx#${id}`;
+
+const entities: Record<string, string> = { amp: '&', '#39': "'", quot: '"', lt: '<', gt: '>' };
+const html = await Astro.slots.render('default');
+const text = html
+  .replace(/<[^>]+>/g, '')
+  .replace(/&(amp|#39|quot|lt|gt);/g, (_, e: string) => entities[e] ?? '')
+  .trim();
 ---
 
 <div class="case-sec" data-session>
   <SessionStep prompt={prompt} node={nodes[id]} />
-  <h2 id={id}><slot /></h2>
+  <AsciiTitle id={id} text={text} size="case" />
 </div>
