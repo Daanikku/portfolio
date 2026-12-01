@@ -2,12 +2,12 @@
 // in order, prompts are typed, tool spinners spin, banners print row by row and bars draw. Steps with `data-node`
 // light that node in the agent graph via `agent:fire`.
 // Progressive enhancement: content is only hidden once this script adds `.staging`.
-import type { AgentNodeId } from '../components/types';
+import type { SectionId } from '../components/types';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export const fireNode = (node: AgentNodeId) =>
+export const fireNode = (node: SectionId) =>
   document.dispatchEvent(new CustomEvent('agent:fire', { detail: node }));
 export const addTokens = (n: number) =>
   document.dispatchEvent(new CustomEvent('agent:tokens', { detail: n }));
@@ -69,7 +69,7 @@ async function play(session: Element) {
       continue;
     }
     step.classList.add('shown');
-    if (step.dataset.node) fireNode(step.dataset.node as AgentNodeId);
+    if (step.dataset.node) fireNode(step.dataset.node as SectionId);
     for (const el of step.querySelectorAll<HTMLElement>('[data-type]')) await type(el);
     for (const el of step.querySelectorAll<HTMLElement>('[data-spin]')) await spin(el);
     for (const el of step.querySelectorAll<HTMLElement>('[data-print]')) await print(el);

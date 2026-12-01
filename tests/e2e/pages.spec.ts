@@ -30,6 +30,11 @@ test.describe('without JavaScript', () => {
     for (const prompt of await prompts.all()) await expect(prompt).toBeVisible();
     for (const row of await page.locator('.index li').all()) await expect(row).toBeVisible();
     await expect(page.locator('canvas')).toBeHidden();
+    const labels = page.locator('nav#systems a.lbl');
+    await expect(labels).toHaveCount(6);
+    for (const label of await labels.all()) await expect(label).toBeVisible();
+    await labels.filter({ hasText: 'Writing' }).click();
+    await expect(page).toHaveURL(/\/en\/writing\/$/);
   });
 
   test('header nav links work', async ({ page }) => {
@@ -157,14 +162,14 @@ test.describe('mobile', () => {
   });
 });
 
-test('the theme toggle switches data-theme and survives a reload', async ({ page }) => {
+test('the site is dark only: no theme toggle, no stored theme', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('theme', 'light'));
   await page.goto('/en/');
-  const html = page.locator('html');
-  await expect(html).toHaveAttribute('data-theme', 'dark');
-  await page.locator('[data-theme-toggle]').click();
-  await expect(html).toHaveAttribute('data-theme', 'light');
-  await page.reload();
-  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('[data-theme-toggle]')).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.*/);
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
+    'rgb(7, 8, 11)',
+  );
 });
 
 test.describe('seo in the drafts build', () => {
@@ -255,12 +260,12 @@ for (const [width, height] of [
   [1440, 760],
   [1280, 720],
 ]) {
-  test(`the hero copy clears the header at ${width}×${height}`, async ({ page }) => {
+  test(`the orchestrator card clears the header at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/es/');
     const [header, copy] = await page.evaluate(() => [
       document.querySelector('header.bar')?.getBoundingClientRect().bottom ?? 0,
-      document.querySelector('.hero-copy')?.getBoundingClientRect().top ?? 0,
+      document.querySelector('#orch')?.getBoundingClientRect().top ?? 0,
     ]);
     expect(copy).toBeGreaterThan(header + 16);
   });

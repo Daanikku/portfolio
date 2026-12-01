@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F — Orchestrator · Daniel Cardona</title>
+<meta name="description" content="Mockup F: the home is a live agent run. Daniel is the orchestrator; each section of the portfolio is an agent he routes work to.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.replace('no-js','js')</script>
+<style>
+:root{
+  --bg:#ece8df; --paper:#f6f3ec; --ink:#141414; --muted:#5b5850; --dim:#8a867c; --line:#d3cdc0; --grid:#e2ddd2;
+  --sig:#ff4f1f; --sig-ink:#c2340c; --ok:#1d6b3a;
+  --serif:"Instrument Serif",Georgia,serif; --sans:"Geist",system-ui,sans-serif; --mono:"Geist Mono",ui-monospace,monospace;
+  --pad:clamp(20px,3vw,40px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}
+body{background-image:
+  linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+  linear-gradient(#dcd6ca 1px,transparent 1px),linear-gradient(90deg,#dcd6ca 1px,transparent 1px);
+  background-size:24px 24px,24px 24px,120px 120px,120px 120px;background-position:-1px -1px}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--sig);outline-offset:3px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--ink);color:var(--paper);padding:8px 12px;z-index:50}
+.skip:focus{left:8px}
+
+/* ---------- header ---------- */
+.top{height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 var(--pad);border-bottom:1px solid var(--line);background:#ece8dfe6;position:relative;z-index:5}
+.mark{font:italic 24px/1 var(--serif);text-decoration:none;display:flex;gap:10px;align-items:center}
+.mark i{width:10px;height:10px;background:var(--sig);display:inline-block}
+.top nav{display:flex;gap:4px;align-items:center;font:13px/1 var(--mono)}
+.top nav a{text-decoration:none;color:var(--muted);padding:12px 10px;transition:color .2s}
+.top nav a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;font:13px/1 var(--mono);text-decoration:none;padding:13px 16px;border:1px solid var(--ink);transition:transform .15s,background .2s,color .2s}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(1px)}
+.btn.solid{background:var(--ink);color:var(--paper)}
+.btn.solid:hover{background:var(--sig);border-color:var(--sig);color:var(--ink)}
+.top nav .btn{margin-left:8px;color:var(--paper)}
+
+/* ---------- stage ---------- */
+.stage{position:relative;height:calc(100vh - 72px - 104px);min-height:560px;margin:0 var(--pad)}
+#wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+#wires path{fill:none;stroke:var(--ink);stroke-width:1.2;transition:stroke .3s,opacity .3s}
+#wires path.skip{stroke-dasharray:3 5;opacity:.35}
+#wires path.hot{stroke:var(--sig);stroke-width:1.6}
+#wires circle{fill:var(--sig)}
+.card{background:var(--paper);border:1px solid var(--ink);box-shadow:4px 4px 0 #14141414}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border-bottom:1px solid var(--ink);font:11.5px/1 var(--mono);letter-spacing:.02em}
+.bar b{font-weight:500}
+.pill{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.pill::before{content:"";width:7px;height:7px;background:var(--dim)}
+[data-state="running"] .pill{color:var(--sig-ink)}
+[data-state="running"] .pill::before{background:var(--sig);animation:blink .6s steps(2) infinite}
+[data-state="queued"] .pill::before{background:transparent;border:1px solid var(--sig)}
+[data-state="done"] .pill{color:var(--ok)}
+[data-state="done"] .pill::before{background:var(--ok)}
+@keyframes blink{50%{opacity:.2}}
+
+/* orchestrator */
+.orch{position:absolute;left:0;top:28px;width:min(520px,40vw);z-index:2}
+.orch .body{padding:22px 22px 18px}
+h1{font:400 clamp(40px,4.3vw,64px)/.95 var(--serif);letter-spacing:-.01em;margin:0 0 16px}
+h1 em{color:var(--sig-ink)}
+.sys{font:12.5px/1.6 var(--mono);color:var(--muted);margin:0 0 14px;padding-left:12px;border-left:2px solid var(--sig)}
+.log{list-style:none;margin:0 0 16px;padding:10px 12px;background:#efebe2;border:1px dashed var(--line);font:12px/1.65 var(--mono);height:8.6em;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 2.2em);mask-image:linear-gradient(transparent,#000 2.2em);display:flex;flex-direction:column;justify-content:flex-end}
+.log li{flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log .k{color:var(--dim)}
+.log .s{color:var(--sig-ink)}
+.log .o{color:var(--ok)}
+.tasks{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
+.tasks span{width:100%;font:11.5px/1 var(--mono);color:var(--dim);margin-bottom:4px}
+.tasks button{font:12.5px/1 var(--mono);background:var(--paper);color:var(--ink);border:1px solid var(--line);padding:10px 11px;cursor:pointer;transition:border-color .2s,transform .15s,background .2s}
+.tasks button:hover{border-color:var(--ink);transform:translateY(-1px)}
+.tasks button:active{transform:translateY(1px)}
+.tasks button[aria-pressed="true"]{background:var(--sig);border-color:var(--sig);color:var(--ink)}
+.ctas{display:flex;gap:8px;flex-wrap:wrap}
+.port{position:absolute;width:9px;height:9px;background:var(--paper);border:1px solid var(--ink);top:50%;transform:translateY(-50%)}
+.orch .port{right:-5px;background:var(--sig);border-color:var(--sig)}
+.agent .port{left:-5px}
+
+/* agents */
+.agent{position:absolute;width:min(270px,24vw);z-index:3;transition:opacity .3s,transform .2s;cursor:default}
+.agent .bar{cursor:grab;user-select:none;touch-action:none}
+.agent.dragging{z-index:4}.agent.dragging .bar{cursor:grabbing}
+.agent[data-state="skipped"]{opacity:.45}
+.agent .out{padding:12px;font:12.5px/1.45 var(--sans);min-height:64px}
+.agent .out ul{list-style:none;margin:0;padding:0}
+.agent .out li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--grid)}
+.agent .out li:last-child{border-bottom:0}
+.agent .out li span:last-child{font:11.5px/1.45 var(--mono);color:var(--muted);text-align:right;white-space:nowrap}
+.agent .out .tags{display:flex;flex-wrap:wrap;gap:5px}
+.agent .out .tags span{font:11.5px/1 var(--mono);border:1px solid var(--line);padding:5px 6px}
+.js .agent:not([data-state="done"]) .out > *{display:none}
+.js .agent:not([data-state="done"]) .out::before{content:"waiting for orchestrator…";font:12px/1 var(--mono);color:var(--dim)}
+.js .agent[data-state="running"] .out::before{content:"running ▍";color:var(--sig-ink)}
+.js .agent[data-state="skipped"] .out::before{content:"not routed this run";color:var(--dim)}
+.foot{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;align-items:center;padding:8px 12px;border-top:1px solid var(--line);font:11px/1 var(--mono);color:var(--dim)}
+.foot a{color:var(--ink);text-decoration:none;padding:6px 0;background:linear-gradient(var(--sig),var(--sig)) 0 100%/0 1px no-repeat;transition:background-size .25s}
+.foot a:hover{background-size:100% 1px}
+.agent.big .out{font-size:13.5px}
+
+/* trace strip */
+.trace{height:104px;margin:0 var(--pad);border-top:1px solid var(--ink);display:grid;grid-template-columns:150px 1fr;gap:18px;padding:12px 0;font:11px/1 var(--mono)}
+.trace .meta{color:var(--muted);line-height:1.7}
+.trace .meta b{color:var(--ink);font-weight:500}
+.lanes{position:relative;display:grid;grid-template-rows:repeat(5,1fr);gap:4px;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),var(--line) calc(10% - 1px) 10%)}
+.lane{position:relative}
+.span{position:absolute;top:0;bottom:0;background:var(--ink);color:var(--paper);font:10px/1 var(--mono);display:flex;align-items:center;padding:0 5px;white-space:nowrap;overflow:hidden;transition:width .1s linear}
+.span.run{background:var(--sig);color:var(--ink)}
+
+/* no-js: a plain, readable page */
+.no-js .stage{height:auto;display:grid;gap:16px}
+.no-js .orch,.no-js .agent{position:static;width:auto}
+.no-js #wires,.no-js .trace,.no-js .port,.no-js .tasks{display:none}
+
+/* narrow: a vertical flow */
+@media (max-width:1023px){
+  .stage{height:auto;min-height:0;display:flex;flex-direction:column;gap:14px;padding:20px 0 28px 22px}
+  .stage::before{content:"";position:absolute;left:6px;top:60px;bottom:40px;width:1px;background:var(--ink)}
+  .orch,.agent{position:relative!important;left:auto!important;top:auto!important;width:auto}
+  .orch{margin-left:-22px}
+  #agents{display:flex;flex-direction:column;gap:14px}
+  #wires,.port,.trace{display:none}
+  .agent::before{content:"";position:absolute;left:-17px;top:18px;width:12px;height:1px;background:var(--ink)}
+  .agent[data-state="running"]::before{background:var(--sig);height:2px}
+  .agent .bar{cursor:default}
+  .top nav a:not(.btn){display:none}
+  .ctas .btn{flex:1;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#agents">Skip to sections</a>
+<header class="top">
+  <a class="mark" href="#" aria-label="Daniel Cardona, home"><i></i>Daniel Cardona</a>
+  <nav aria-label="Primary">
+    <a href="#a-projects">work</a><a href="#a-writing">writing</a><a href="#a-experience">about</a><a href="#" lang="es">es</a>
+    <a class="btn solid" href="#" download>Download CV ↓</a>
+  </nav>
+</header>
+
+<main class="stage" id="stage">
+  <svg id="wires" aria-hidden="true"></svg>
+
+  <section class="orch card" id="orch" data-state="done" data-enter aria-labelledby="h">
+    <div class="bar"><b>orchestrator · daniel.cardona</b><span class="pill" id="orch-pill">run #0412</span></div>
+    <div class="body">
+      <h1 id="h">I build LLM systems <em>you can measure.</em></h1>
+      <p class="sys">system: AI engineer. Agents and RAG shipped with evals, cost budgets and latency targets. Latest: faithfulness 0.91 on 300 cases.</p>
+      <ol class="log" id="log" aria-live="polite"></ol>
+      <div class="tasks" role="group" aria-label="Route a task">
+        <span>› route a task to the agents</span>
+        <button type="button" data-task="intro" aria-pressed="true">introduce yourself</button>
+        <button type="button" data-task="rag" aria-pressed="false">show RAG work</button>
+        <button type="button" data-task="stack" aria-pressed="false">what stack?</button>
+        <button type="button" data-task="contact" aria-pressed="false">get in touch</button>
+      </div>
+      <div class="ctas">
+        <a class="btn solid" href="#a-projects">See the projects →</a>
+        <a class="btn" href="#" download>Download CV ↓</a>
+      </div>
+    </div>
+    <span class="port" aria-hidden="true"></span>
+  </section>
+
+  <div id="agents" role="list" aria-label="Sections">
+    <article class="agent card" id="a-experience" data-id="experience" data-state="done" role="listitem">
+      <div class="bar"><b>agent://experience</b><span class="pill">done</span></div>
+      <div class="out"><ul><li><span>AI engineer · Company</span><span>2025 — now</span></li><li><span>Software engineer · Company</span><span>2021 — 2025</span></li></ul></div>
+      <div class="foot"><span class="meta">318 tok · 0.61s</span><a href="#">Open the CV →</a></div>
+      <span class="port" aria-hidden="true"></span>
+    </article>
+    <article class="agent card big" id="a-projects" data-id="projects" data-state="done" role="listitem">
+      <div class="bar"><b>agent://projects</b><span class="pill">done</span></div>
+      <div class="out"><ul><li><span><b>RAG-Evals</b> · support QA over 12k docs</span><span>0.91 ▲18%</span></li><li><span><b>Triage agent</b> · human-in-the-loop</span><span>p50 3.1s</span></li></ul></div>
+      <div class="foot"><span class="meta">488 tok · 0.93s</span><a href="#">See every project →</a></div>
+      <span class="port" aria-hidden="true"></span>
+    </article>
+    <article class="agent card" id="a-stack" data-id="stack" data-state="done" role="listitem">
+      <div class="bar"><b>agent://stack</b><span class="pill">done</span></div>
+      <div class="out"><div class="tags"><span>python</span><span>typescript</span><span>claude</span><span>mcp</span><span>pgvector</span><span>bm25</span><span>rerankers</span><span>llm-as-judge</span></div></div>
+      <div class="foot"><span class="meta">264 tok · 0.54s</span><a href="#">Read the stack →</a></div>
+      <span class="port" aria-hidden="true"></span>
+    </article>
+    <article class="agent card" id="a-writing" data-id="writing" data-state="done" role="listitem">
+      <div class="bar"><b>agent://writing</b><span class="pill">done</span></div>
+      <div class="out"><ul><li><span>Hello, world</span><span>2026-11-30</span></li></ul></div>
+      <div class="foot"><span class="meta">141 tok · 0.38s</span><a href="#">Read the notes →</a></div>
+      <span class="port" aria-hidden="true"></span>
+    </article>
+    <article class="agent card" id="a-contact" data-id="contact" data-state="done" role="listitem">
+      <div class="bar"><b>agent://contact</b><span class="pill">done</span></div>
+      <div class="out"><ul><li><span>email</span><span>hello@example.com</span></li><li><span>github · linkedin</span><span>@daniel</span></li></ul></div>
+      <div class="foot"><span class="meta">173 tok · 0.35s</span><a href="mailto:hello@example.com">Write an email →</a></div>
+      <span class="port" aria-hidden="true"></span>
+    </article>
+  </div>
+</main>
+
+<section class="trace" aria-label="Trace of the last run">
+  <div class="meta"><b id="t-run">trace · run #0412</b><br><span id="t-sum">6 spans · 1,596 tok</span><br>scale 0 — 3.0s</div>
+  <div class="lanes" id="lanes"></div>
+</section>
+
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (s) => document.querySelector(s);
+  const stage = $('#stage'), svg = $('#wires'), orch = $('#orch'), log = $('#log'), lanes = $('#lanes');
+  const agents = [...document.querySelectorAll('.agent')];
+  const ids = agents.map((a) => a.dataset.id);
+  const META = { experience:{ ms:610, tok:318 }, projects:{ ms:930, tok:488 }, stack:{ ms:540, tok:264 }, writing:{ ms:380, tok:141 }, contact:{ ms:350, tok:173 } };
+  const TASKS = {
+    intro:   { label:'introduce yourself', route:['experience','projects','stack','writing','contact'] },
+    rag:     { label:'show RAG work',      route:['projects','stack'] },
+    stack:   { label:'what stack?',        route:['stack','experience'] },
+    contact: { label:'get in touch',       route:['contact','experience'] },
+  };
+  // where each agent sits on the board (left %, top %), desktop only
+  const SLOTS = { experience:[47,4], projects:[75,9], stack:[47,38], writing:[75,50], contact:[47,71] };
+  const wide = () => innerWidth >= 1024;
+  const moved = new Set();
+
+  function place() {
+    if (!wide()) return;
+    agents.forEach((a) => {
+      if (moved.has(a)) return;
+      const [x, y] = SLOTS[a.dataset.id];
+      a.style.left = x + '%'; a.style.top = y + '%';
+    });
+  }
+
+  // wires: one path + one pulse per agent, from the orchestrator's port
+  const paths = {}, dots = {};
+  ids.forEach((id) => {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); svg.appendChild(p); paths[id] = p;
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('r', 4); c.style.opacity = 0; svg.appendChild(c); dots[id] = c;
+  });
+  function wire() {
+    if (!wide()) return;
+    const s = stage.getBoundingClientRect(), o = orch.getBoundingClientRect();
+    const x0 = o.right - s.left, y0 = o.top + o.height / 2 - s.top;
+    agents.forEach((a) => {
+      const r = a.getBoundingClientRect();
+      const x1 = r.left - s.left, y1 = r.top + r.height / 2 - s.top;
+      // cards standing between the orchestrator and this agent: thread the wire through a gap
+      const walls = agents.filter((b) => b !== a).map((b) => b.getBoundingClientRect())
+        .filter((q) => q.left - s.left > x0 && q.right - s.left < x1).sort((p, q) => p.top - q.top);
+      let d;
+      if (!walls.length) {
+        const dx = Math.max(40, (x1 - x0) * .5);
+        d = `M${x0},${y0} C${x0 + dx},${y0} ${x1 - dx},${y1} ${x1},${y1}`;
+      } else {
+        const gx0 = Math.min(...walls.map((q) => q.left)) - s.left - 22, gx1 = Math.max(...walls.map((q) => q.right)) - s.left + 22;
+        const gaps = [];
+        walls.forEach((q, k) => { const nxt = walls[k + 1]; if (nxt && nxt.top - q.bottom > 14) gaps.push((q.bottom + nxt.top) / 2 - s.top); });
+        gaps.push(walls[0].top - s.top - 16, walls[walls.length - 1].bottom - s.top + 16);
+        const gy = gaps.sort((p, q) => Math.abs(p - y1) - Math.abs(q - y1))[0];
+        const d1 = Math.max(20, (gx0 - x0) * .5), d2 = Math.max(20, (x1 - gx1) * .5);
+        d = `M${x0},${y0} C${x0 + d1},${y0} ${gx0 - d1},${gy} ${gx0},${gy} L${gx1},${gy} C${gx1 + d2},${gy} ${x1 - d2},${y1} ${x1},${y1}`;
+      }
+      paths[a.dataset.id].setAttribute('d', d);
+    });
+  }
+
+  // drag an agent by its bar
+  agents.forEach((a) => {
+    const bar = a.querySelector('.bar');
+    let start = null;
+    bar.addEventListener('pointerdown', (e) => {
+      if (!wide()) return;
+      const s = stage.getBoundingClientRect();
+      start = { x: e.clientX, y: e.clientY, l: a.offsetLeft, t: a.offsetTop, w: s.width, h: s.height };
+      bar.setPointerCapture(e.pointerId); a.classList.add('dragging');
+    });
+    bar.addEventListener('pointermove', (e) => {
+      if (!start) return;
+      const l = Math.min(Math.max(start.l + e.clientX - start.x, 0), start.w - a.offsetWidth);
+      const t = Math.min(Math.max(start.t + e.clientY - start.y, 0), start.h - a.offsetHeight);
+      a.style.left = l + 'px'; a.style.top = t + 'px'; moved.add(a); wire();
+    });
+    const end = () => { start = null; a.classList.remove('dragging'); };
+    bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  });
+
+  // ------------------------------------------------ the run
+  let timers = [], jobs = [], runNo = 411, t0 = 0;
+  const after = (ms, fn) => timers.push(setTimeout(fn, reduce ? 0 : ms));
+  const say = (html) => { const li = document.createElement('li'); li.innerHTML = html; log.appendChild(li); while (log.children.length > 7) log.firstChild.remove(); };
+  const SCALE = 3000;
+
+  function run(key) {
+    timers.forEach(clearTimeout); timers = []; jobs = [];
+    const task = TASKS[key];
+    document.querySelectorAll('.tasks button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.task === key)));
+    runNo++; t0 = performance.now();
+    $('#orch-pill').textContent = `run #0${runNo}`; orch.dataset.state = 'running';
+    $('#t-run').textContent = `trace · run #0${runNo}`;
+    log.textContent = ''; lanes.textContent = '';
+    const laneEls = {};
+    task.route.forEach((id) => { const l = document.createElement('div'); l.className = 'lane'; lanes.appendChild(l); laneEls[id] = l; });
+    agents.forEach((a) => {
+      const on = task.route.includes(a.dataset.id);
+      a.dataset.state = on ? 'queued' : 'skipped';
+      a.querySelector('.pill').textContent = on ? 'queued' : 'skipped';
+      paths[a.dataset.id].setAttribute('class', on ? '' : 'skip');
+    });
+    say(`<span class="k">›</span> ${task.label}`);
+    after(350, () => say(`<span class="k">plan</span> route to ${task.route.length} agent${task.route.length > 1 ? 's' : ''}: <span class="s">${task.route.join(', ')}</span>`));
+    let end = 0, tok = 0;
+    task.route.forEach((id, k) => {
+      const m = META[id], at = 650 + k * 200;
+      const a = document.getElementById('a-' + id);
+      after(at, () => {
+        a.dataset.state = 'running'; a.querySelector('.pill').textContent = 'running';
+        paths[id].setAttribute('class', 'hot');
+        say(`<span class="s">↗</span> dispatch → agent://${id}`);
+        const span = document.createElement('div'); span.className = 'span run'; span.textContent = id;
+        span.style.left = (at / SCALE * 100) + '%'; span.style.width = '0%'; laneEls[id].appendChild(span);
+        jobs.push({ id, at, ms: m.ms, span, done: false });
+      });
+      after(at + m.ms, () => {
+        a.dataset.state = 'done'; a.querySelector('.pill').textContent = 'done';
+        paths[id].setAttribute('class', '');
+        say(`<span class="o">✓</span> ${id} <span class="k">${m.tok} tok · ${(m.ms / 1000).toFixed(2)}s</span>`);
+      });
+      end = Math.max(end, at + m.ms); tok += m.tok;
+    });
+    after(end + 300, () => {
+      orch.dataset.state = 'done';
+      $('#orch-pill').textContent = `run #0${runNo} · done`;
+      say(`<span class="o">done</span> ${task.route.length}/${task.route.length} agents · ${tok.toLocaleString('en')} tok · ${((end + 300) / 1000).toFixed(1)}s`);
+      $('#t-sum').textContent = `${task.route.length + 1} spans · ${tok.toLocaleString('en')} tok`;
+    });
+  }
+
+  function frame(now) {
+    const t = reduce ? 1e9 : now - t0;
+    for (const j of jobs) {
+      const p = Math.min(1, (t - j.at) / j.ms);
+      j.span.style.width = (Math.max(p, 0) * j.ms / SCALE * 100) + '%';
+      if (p >= 1 && !j.done) { j.done = true; j.span.className = 'span'; }
+      const path = paths[j.id], dot = dots[j.id];
+      if (wide() && p < 1 && p > 0) {
+        const L = path.getTotalLength(), q = path.getPointAtLength(L * ((p * 1.6) % 1));
+        dot.setAttribute('cx', q.x); dot.setAttribute('cy', q.y); dot.style.opacity = 1;
+      } else dot.style.opacity = 0;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  document.querySelectorAll('.tasks button').forEach((b) => b.addEventListener('click', () => run(b.dataset.task)));
+  addEventListener('resize', () => { place(); wire(); });
+  place(); wire();
+  document.fonts.ready.then(wire);
+  run('intro');
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

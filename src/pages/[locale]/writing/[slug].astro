@@ -36,7 +36,7 @@ const { Content } = await render(item.entry);
       <SessionStep
         prompt={`cat writing/${item.key}.mdx`}
         tool={{ name: 'Read', args: `writing/${item.locale}/${item.key}.mdx`, result: data.summary }}
-        node="memory"
+        node="writing"
       />
       <div>
         <p class="label" data-step>

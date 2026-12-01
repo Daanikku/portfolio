@@ -1,13 +1,3 @@
-export type AgentNodeId =
-  | 'user'
-  | 'planner'
-  | 'retriever'
-  | 'tools'
-  | 'memory'
-  | 'llm'
-  | 'evals'
-  | 'answer';
-
 export type ToolCall = { name: string; args: string; result: string };
 
 export type EvalRunProps = {
@@ -33,3 +23,8 @@ export type TraceWaterfallProps = { title: string; totalMs: number; spans: Trace
 export type ConfigDiffProps = { file: string; lines: { op: ' ' | '-' | '+'; text: string }[] };
 
 export type Stat = { value: string; label: string };
+
+/** A section of the site; each is a constellation (an agent) in the home hero. */
+export type SectionId = 'about' | 'experience' | 'projects' | 'stack' | 'writing' | 'contact';
+/** A task the hero's orchestrator can route to a subset of sections. */
+export type TaskKey = 'intro' | 'rag' | 'stack' | 'contact';

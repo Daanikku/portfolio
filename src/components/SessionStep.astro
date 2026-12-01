@@ -1,7 +1,7 @@
 ---
-import type { AgentNodeId, ToolCall } from './types';
+import type { SectionId, ToolCall } from './types';
 
-type Props = { prompt: string; tool?: ToolCall; node?: AgentNodeId };
+type Props = { prompt: string; tool?: ToolCall; node?: SectionId };
 const { prompt, tool, node } = Astro.props;
 ---
 

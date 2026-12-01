@@ -1,7 +1,67 @@
+# Inicio v2 — decisión (2026-12-01)
+
+**Elegido:** Mockup H, "Constelación orquestada" (`h-orchestrated-constellation.html`), **sin** el bloque inferior izquierdo (kicker, titular, línea "Latest"). Sustituye el hero de E. Lo que sigue de E (más abajo) vale para el resto del sitio, salvo lo que esta sección cambia.
+
+## Concepto
+- El hero es un espacio 3D de símbolos de código. Cada sección es una constelación con nombre: about, experience, projects, stack, writing y contact.
+- La estrella central λ es Daniel, el orquestador; las constelaciones son sus agentes.
+- Al cargar se ve una corrida:
+  1. El orquestador planea.
+  2. Despacha paquetes por los rayos.
+  3. Cada constelación se enciende al responder y deja su resultado flotando.
+- La tarjeta del orquestador muestra el system prompt (con el dato 0.91 sobre 300 casos), el log de la corrida y los chips de tarea, que enrutan la corrida a un subconjunto de agentes.
+- Interacción:
+  - Arrastrar orbita la cámara.
+  - El hover muestra los tokens reales de la constelación.
+  - El clic (o Enter sobre la etiqueta) acerca la cámara y abre el panel con el contenido y el link a la página real.
+  - Esc regresa.
+- El h1 queda solo para lectores de pantalla: "Daniel Cardona, AI engineer: LLM apps, agents and RAG".
+
+## Alcance de la migración
+- Se reemplaza el hero. Paleta y fuentes cambian en todo el sitio. Las demás secciones conservan su estructura; su rediseño queda para otra ronda.
+- Se elimina el tema claro y su toggle (también `/theme` del dock).
+- El dock se queda: `/graph` relanza la corrida del orquestador, y los eventos de las secciones usan los ids nuevos.
+
+## Tokens (solo oscuro)
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--bg` | `#07080b` | fondo |
+| `--surface` | `#0c0e12` | paneles, tarjetas |
+| `--surface-2` | `#12151b` | pistas de barras, cabecera del diff |
+| `--term` | `#090a0d` | paneles de terminal |
+| `--fg` | `#e9edf2` | texto |
+| `--muted` | `#9aa3b0` | texto secundario |
+| `--dim` | `#7a8392` | etiquetas (el peor caso de texto; ≥ 4.5:1 sobre `--surface`) |
+| `--border` | `#1b1f27` | líneas |
+| `--grey` | `#4a515d` | decorativo, nunca texto |
+| `--accent` | `#ffb547` | ámbar: seleccionado, activo, texto de acento |
+| `--accent-fill` | `#ffb547` | botón primario |
+| `--on-accent` | `#0a0b0e` | tinta sobre ámbar |
+| `--signal` | `#ff4f1f` | naranja señal: despacho, corrida, chip activo |
+| `--bad` | `#ff6b6b` | deltas negativos, líneas borradas |
+
+- Todo texto cumple ≥ 4.5:1 sobre `--bg` y `--surface`. Lo comprueba un test unitario.
+- Sin violeta.
+
+## Tipografía
+- **Display:** Instrument Sans variable (`wdth 75–100`, `wght 400–700`), en mayúsculas y `font-stretch: 78–85%`. Se usa en etiquetas de constelación, títulos de panel y el h2 de los paneles. Se autoaloja (subset latino).
+- **Mono:** JetBrains Mono, igual que ahora. Se usa en glifos, UI, log, chips y banners ASCII.
+- **Sans de prosa:** Inter, igual que ahora.
+
+## Movimiento
+- La corrida inicial dura unos 2.6 s.
+- El render 3D solo corre mientras el hero está en pantalla y la pestaña es visible.
+- `prefers-reduced-motion`: un frame estático, la corrida aparece completa y la cámara no vuela.
+- Sin WebGL o sin JS, las constelaciones se ven como una lista de enlaces a las páginas reales.
+- three.js se carga en diferido, y la meta de Lighthouse ≥ 95 se mantiene.
+
+---
+
 # Dirección visual — decisión (Tarea 1)
 
 **Elegido:** Mockup E, "Trace + detalles de A" (`e-trace-session.html`), con acento **lima**.
-Fecha: 2026-11-30.
+Fecha: 2026-11-30. *Sustituido en hero, tokens y tema por "Inicio v2" (arriba).*
 
 ## Concepto
 La base es B (agent trace) y se le suman tres detalles de A (agent session).

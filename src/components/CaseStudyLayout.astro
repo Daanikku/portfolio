@@ -23,7 +23,7 @@ const links = (['repo', 'demo', 'post'] as const).filter((k) => data.links[k]);
       <SessionStep
         prompt={`open projects/${item.key}`}
         tool={{ name: 'Read', args: `projects/${item.locale}/${item.key}.mdx`, result: data.summary }}
-        node="retriever"
+        node="projects"
       />
       <div>
         <p class="label" data-step>

@@ -2,6 +2,7 @@
 import AsciiTitle from '../../components/AsciiTitle.astro';
 import PersonJsonLd from '../../components/PersonJsonLd.astro';
 import SessionStep from '../../components/SessionStep.astro';
+import { about, stack } from '../../data/about';
 import { type Locale, locales, t } from '../../i18n';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { cvPath, site } from '../../site';
@@ -12,38 +13,7 @@ export function getStaticPaths() {
 
 const locale = Astro.params.locale as Locale;
 
-// SAMPLE: replace the bio, stack and experience in the content phase.
-const copy = {
-  en: {
-    lede: 'AI engineer. I build LLM applications, agents and retrieval systems, and I measure them.',
-    bio: [
-      'Placeholder bio. Two or three short paragraphs: what you build, what you care about (evals, cost, latency), and what kind of team you want to join.',
-      'Every project on this site states its baseline, how it was evaluated and what it cost to run.',
-    ],
-    experience: [
-      ['AI engineer · Company', '2025 — now'],
-      ['Software engineer · Company', '2021 — 2025'],
-    ],
-  },
-  es: {
-    lede: 'AI engineer. Construyo aplicaciones con LLMs, agentes y sistemas de recuperación, y los mido.',
-    bio: [
-      'Bio de ejemplo. Dos o tres párrafos cortos: qué construyes, qué te importa (evals, costo, latencia) y en qué tipo de equipo quieres estar.',
-      'Cada proyecto de este sitio dice su baseline, cómo se evaluó y cuánto costó operarlo.',
-    ],
-    experience: [
-      ['AI engineer · Empresa', '2025 — hoy'],
-      ['Software engineer · Empresa', '2021 — 2025'],
-    ],
-  },
-}[locale];
-const stack = [
-  ['llms', 'claude, open-weight models'],
-  ['agents', 'tool use, mcp, planners'],
-  ['retrieval', 'pgvector, bm25, rerankers'],
-  ['evals', 'llm-as-judge, golden sets'],
-  ['code', 'python, typescript'],
-];
+const copy = about[locale];
 ---
 
 <BaseLayout title={`${t(locale, 'about.title')} — ${site.name}`} description={copy.lede} locale={locale}>
@@ -52,7 +22,7 @@ const stack = [
     <SessionStep
       prompt={t(locale, 'about.prompt')}
       tool={{ name: 'Read', args: 'about.md', result: copy.lede }}
-      node="user"
+      node="about"
     />
     <div class="sec-head">
       <div>
@@ -75,13 +45,13 @@ const stack = [
       </div>
       <div class="cols">
         <div>
-          <h2 class="label">// {t(locale, 'about.stack')}</h2>
+          <h2 class="label" id="stack">// {t(locale, 'about.stack')}</h2>
           <ul class="list">
             {stack.map(([k, v]) => <li><span>{k}</span><span>{v}</span></li>)}
           </ul>
         </div>
         <div>
-          <h2 class="label">// {t(locale, 'about.experience')}</h2>
+          <h2 class="label" id="experience">// {t(locale, 'about.experience')}</h2>
           <ul class="list">
             {copy.experience.map(([k, v]) => <li><span>{k}</span><span>{v}</span></li>)}
           </ul>

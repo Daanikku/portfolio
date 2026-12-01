@@ -68,15 +68,6 @@ test('/lang switches to the same page in the other locale', async ({ page }) => 
   await expect(page).toHaveURL(/\/es\/about\/$/);
 });
 
-test('/theme toggles the theme', async ({ page }) => {
-  await page.goto('/en/');
-  const before = await page.locator('html').getAttribute('data-theme');
-  const box = input(page);
-  await box.fill('/theme');
-  await box.press('Enter');
-  await expect(page.locator('html')).not.toHaveAttribute('data-theme', before ?? 'dark');
-});
-
 test('free text gets the phase-2 reply in the polite live region', async ({ page }) => {
   await page.goto('/en/');
   const box = input(page);
@@ -136,4 +127,24 @@ test.describe('mobile', () => {
       .evaluate((el) => el.getBoundingClientRect().top);
     expect(footerBottom).toBeLessThanOrEqual(dockTop);
   });
+});
+
+test('/graph reruns the orchestrator in the hero', async ({ page }) => {
+  await page.goto('/en/');
+  const orch = page.locator('#orch');
+  await expect(orch).toHaveAttribute('data-state', 'done', { timeout: 8000 });
+  const before = await orch.locator('[data-st]').textContent();
+  // the rerun happens in place: no navigation
+  await page.evaluate(() => {
+    (window as unknown as { stay: number }).stay = 1;
+  });
+  const box = input(page);
+  await box.fill('/graph');
+  await box.press('Enter');
+  await expect(orch).toHaveAttribute('data-state', 'running');
+  await expect(orch).toHaveAttribute('data-state', 'done', { timeout: 8000 });
+  await expect(page.locator('#orch-log li').first()).toContainText('introduce yourself');
+  expect(await page.locator('#orch-log li').last().textContent()).toContain('6/6 agents');
+  expect(before).toBe('done');
+  expect(await page.evaluate(() => (window as unknown as { stay?: number }).stay)).toBe(1);
 });

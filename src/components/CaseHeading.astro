@@ -2,26 +2,10 @@
 // MDX `h2` override for case studies: every section opens with a prompt.
 import AsciiTitle from './AsciiTitle.astro';
 import SessionStep from './SessionStep.astro';
-import type { AgentNodeId } from './types';
 
 type Props = { id?: string };
 const { id = '' } = Astro.props;
 
-const nodes: Record<string, AgentNodeId> = {
-  tldr: 'answer',
-  problem: 'user',
-  problema: 'user',
-  architecture: 'planner',
-  arquitectura: 'planner',
-  evals: 'evals',
-  'cost--latency': 'llm',
-  'costo-y-latencia': 'llm',
-  'trade-offs': 'tools',
-  'what-id-change': 'memory',
-  'qué-cambiaría': 'memory',
-  links: 'retriever',
-  enlaces: 'retriever',
-};
 const prompt = `cat case.mdx#${id}`;
 
 const entities: Record<string, string> = { amp: '&', '#39': "'", quot: '"', lt: '<', gt: '>' };
@@ -33,6 +17,6 @@ const text = html
 ---
 
 <div class="case-sec" data-session>
-  <SessionStep prompt={prompt} node={nodes[id]} />
+  <SessionStep prompt={prompt} node="projects" />
   <AsciiTitle id={id} text={text} size="case" />
 </div>

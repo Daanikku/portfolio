@@ -20,6 +20,14 @@
   unicode-range: U+2580-259F;
 }
 @font-face {
+  font-family: "Instrument Sans";
+  src: url("/fonts/instrument-sans-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-stretch: 75% 100%;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
   font-family: "Inter";
   src: url("/fonts/inter-latin.woff2") format("woff2");
   font-weight: 100 900;
@@ -27,26 +35,27 @@
   font-display: swap;
 }
 
-/* ---------- tokens (docs/mockups/DECISION.md) ---------- */
+/* ---------- tokens (docs/mockups/DECISION.md, "Inicio v2") ---------- */
 :root {
-  --bg: #0d0e0c;
-  --surface: #151613;
-  --surface-2: #1d1e1a;
-  --term: #0a0b09;
-  --fg: #efeee6;
-  --muted: #9a9b92;
-  --dim: #83847c;
-  --border: #2a2b27;
-  --grey: #6e6f68;
-  --accent: #c8f051;
-  --accent-fill: #c8f051;
-  --on-accent: #12140a;
-  --bad: #f2777a;
-  /* diff line tints (dark) */
-  --del-bg: #f2777a1a;
-  --del-fg: #f7a5a7;
-  --add-bg: #c8f0511a;
-  --add-fg: #dcf58f;
+  --bg: #07080b;
+  --surface: #0c0e12;
+  --surface-2: #12151b;
+  --term: #090a0d;
+  --fg: #e9edf2;
+  --muted: #9aa3b0;
+  --dim: #7a8392;
+  --border: #1b1f27;
+  --grey: #4a515d;
+  --accent: #ffb547;
+  --accent-fill: #ffb547;
+  --on-accent: #0a0b0e;
+  --signal: #ff4f1f;
+  --bad: #ff6b6b;
+  /* diff line tints */
+  --del-bg: #ff6b6b1a;
+  --del-fg: #ffa3a3;
+  --add-bg: #ffb5471a;
+  --add-fg: #ffd08a;
   --dot: #ffffff22;
   --pad: 32px;
   /* type scale: four steps; banners, .index .t and .stat b are display type outside it */
@@ -54,28 +63,8 @@
   --fs-sm: 14px;
   --fs-md: 17px;
   --fs-lg: 22px;
+  --display: "Instrument Sans", system-ui, sans-serif;
   color-scheme: dark;
-}
-[data-theme="light"] {
-  --bg: #f3f3ee;
-  --surface: #e9e9e2;
-  --surface-2: #dfdfd7;
-  --term: #fafaf7;
-  --fg: #141512;
-  --muted: #56574f;
-  --dim: #64655d;
-  --border: #d6d6cf;
-  --grey: #a3a49b;
-  --accent: #4b6b00;
-  --accent-fill: #c8f051;
-  --on-accent: #12140a;
-  --bad: #b3261e;
-  --del-bg: #b3261e14;
-  --del-fg: #8c1d17;
-  --add-bg: #4b6b0014;
-  --add-fg: #3a5300;
-  --dot: #00000026;
-  color-scheme: light;
 }
 
 @theme inline {
@@ -90,6 +79,7 @@
   --color-grey: var(--grey);
   --color-accent: var(--accent);
   --color-accent-fill: var(--accent-fill);
+  --color-signal: var(--signal);
   --color-on-accent: var(--on-accent);
   --color-bad: var(--bad);
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -169,13 +159,6 @@ header.bar {
   color: #fff;
   mix-blend-mode: difference;
 }
-/* difference blending only reads well on the dark theme; the light theme gets a solid bar */
-[data-theme="light"] header.bar {
-  mix-blend-mode: normal;
-  color: var(--fg);
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  border-bottom: 1px solid var(--border);
-}
 header.bar nav {
   display: flex;
   gap: 26px;
@@ -228,56 +211,508 @@ header.bar .right {
 .lang [aria-current="true"] {
   font-weight: 700;
 }
-.theme-toggle {
-  background: none;
-  border: 0;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  padding: 0;
+/* ---------- hero: orchestrated constellation (Constellation.astro, DECISION.md "Inicio v2") ---------- */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-
-/* ---------- hero ---------- */
 .hero {
   position: relative;
   height: 100svh;
-  min-height: 720px;
+  min-height: 640px;
   overflow: hidden;
   border-bottom: 1px solid var(--border);
-  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
-  background-size: 18px 18px;
+  --hero-top: 84px;
+  --hero-bottom: calc(var(--dock-h, 0px) + 20px);
 }
-.js .hero {
-  background-image: none;
+.cn {
+  position: absolute;
+  inset: 0;
 }
-#field {
+#gl {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   cursor: grab;
   touch-action: pan-y;
+}
+/* the nav: a list of links until the scene projects it onto the stars */
+#systems ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lbl {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  font: 500 15px / 1 var(--display);
+  font-stretch: 85%;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--fg);
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+.lbl small {
+  font: 10px / 1 var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--dim);
+}
+.lbl::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: 1px solid currentColor;
+  transform: rotate(45deg) translateY(-1px);
+}
+.lbl:hover,
+.lbl.hot,
+.lbl:focus-visible {
+  color: var(--accent);
+}
+.lbl.hot small {
+  color: var(--accent);
+}
+.hero[data-ready] #systems {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hero[data-ready] #systems li {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.hero[data-ready] .lbl {
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(var(--s, 1));
+  opacity: var(--o, 1);
+}
+.hero[data-ready] .lbl.off {
+  opacity: 0.18;
+}
+.js .hero:not([data-ready]) #systems {
+  visibility: hidden;
+}
+/* without JS or WebGL the labels are a plain column of links, clear of the header and the card */
+:is(html:not(.js), .no-gl) .hero #systems {
+  position: absolute;
+  right: var(--pad);
+  bottom: var(--hero-bottom);
+  z-index: 5;
+  visibility: visible;
+}
+:is(html:not(.js), .no-gl) .hero #systems ol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+/* beats the pre-ready `visibility: hidden` on the nav */
+.no-gl .hero #systems li {
+  position: static;
+  visibility: visible;
+}
+.no-gl .hero :is(#gl, .readout, .hint, .core, .cpanels, .tasks, #orch-log) {
   display: none;
 }
-.js #field {
-  display: block;
-}
-#field:active {
-  cursor: grabbing;
-}
-.hero-copy {
+.tok,
+.res {
   position: absolute;
-  left: var(--pad);
-  bottom: 140px;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  font: 11px / 1 var(--font-mono);
+  white-space: nowrap;
+  opacity: 0;
   pointer-events: none;
-  /* a definite width: the banner is a size container and would collapse in a shrink-to-fit box */
-  width: min(900px, 68vw);
+  transition: opacity 0.3s;
 }
-.hero-copy a {
+.tok {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  padding: 4px 6px;
+}
+.tok.on {
+  opacity: 1;
+}
+.res {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--signal) 35%, transparent);
+  padding: 6px 8px;
+  cursor: pointer;
+}
+.res.on {
+  opacity: 1;
   pointer-events: auto;
 }
-/* terminal lines (hero kicker, session prompt): framed like a line in a terminal */
-.kicker,
+.res:hover {
+  border-color: var(--accent);
+}
+.res b {
+  font-weight: 400;
+  color: var(--accent);
+}
+.core {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  pointer-events: none;
+  font: 500 12px / 1 var(--display);
+  font-stretch: 85%;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.core small {
+  display: block;
+  margin-top: 5px;
+  font: 10px / 1 var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--signal);
+}
+.readout {
+  position: absolute;
+  top: var(--hero-top);
+  right: var(--pad);
+  z-index: 2;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--dim);
+  text-align: right;
+  white-space: pre;
+  pointer-events: none;
+}
+.hint {
+  position: absolute;
+  right: var(--pad);
+  bottom: var(--hero-bottom);
+  z-index: 2;
+  margin: 0;
+  max-width: 220px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--dim);
+  text-align: right;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+/* the orchestrator card */
+.orch {
+  position: absolute;
+  left: var(--pad);
+  top: var(--hero-top);
+  z-index: 4;
+  width: min(400px, calc(100% - 2 * var(--pad)));
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  backdrop-filter: blur(8px);
+  transition: opacity 0.4s;
+}
+.orch header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg);
+}
+.orch header b {
+  font-weight: 500;
+}
+.orch .st {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.orch .st::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--grey);
+}
+.orch[data-state="running"] .st::before {
+  background: var(--signal);
+  animation: ping 1.2s infinite;
+}
+.orch[data-state="done"] .st::before {
+  background: var(--accent);
+}
+@keyframes ping {
+  0% {
+    box-shadow: 0 0 0 0 var(--signal);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+.orch .sys {
+  margin: 0;
+  padding: 12px 14px 4px;
+}
+.orch .sys i {
+  font-style: normal;
+  color: var(--dim);
+}
+#orch-log {
+  list-style: none;
+  margin: 0;
+  padding: 6px 14px 10px;
+  min-height: 9.6em;
+}
+#orch-log li {
+  display: grid;
+  grid-template-columns: 14px 1fr auto auto;
+  gap: 10px;
+  white-space: nowrap;
+}
+#orch-log li span:nth-child(n + 3) {
+  color: var(--dim);
+  text-align: right;
+}
+#orch-log li.ok span:first-child {
+  color: var(--accent);
+}
+#orch-log li.go span:first-child {
+  color: var(--signal);
+}
+#orch-log li.plan,
+#orch-log li.sum {
+  display: block;
+  color: var(--fg);
+  white-space: normal;
+}
+#orch-log li.plan em {
+  font-style: normal;
+  color: var(--signal);
+}
+#orch-log li.sum {
+  border-top: 1px dashed var(--border);
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.js .tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--border);
+}
+.tasks p {
+  width: 100%;
+  margin: 0 0 2px;
+  color: var(--dim);
+}
+.tasks button {
+  font: inherit;
+  color: var(--fg);
+  background: none;
+  border: 1px solid var(--border);
+  padding: 10px;
+  min-height: 40px;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    color 0.2s,
+    transform 0.15s;
+}
+.tasks button:hover {
+  border-color: var(--signal);
+  color: var(--signal);
+  transform: translateY(-1px);
+}
+.tasks button:active {
+  transform: translateY(1px);
+}
+.tasks button[aria-pressed="true"] {
+  border-color: var(--signal);
+  background: var(--signal);
+  color: var(--bg);
+}
+.hero.is-open :is(.orch, .core, .res, .hint, .readout) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+/* section panels */
+.cpanel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: var(--dock-h, 0px);
+  z-index: 9;
+  width: min(440px, 100vw);
+  padding: 140px 36px 36px;
+  overflow: auto;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(14px);
+  border-left: 1px solid var(--border);
+  transform: translateX(100%);
+  transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+.cpanel.open {
+  transform: none;
+}
+.cpanel .back {
+  position: absolute;
+  top: 84px;
+  left: 36px;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+.cpanel .back:hover {
+  color: var(--fg);
+  border-color: var(--muted);
+}
+.cpanel p.sys {
+  font-family: var(--font-mono);
+  margin: 0 0 14px;
+  font-size: 11px;
+  color: var(--accent);
+}
+.cpanel h2 {
+  margin: 0 0 18px;
+  font: 600 40px / 1 var(--display);
+  font-stretch: 78%;
+  text-transform: uppercase;
+}
+.cpanel p {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-family: var(--font-sans);
+}
+.cpanel .rows {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  font-size: 13px;
+}
+.cpanel .rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.cpanel .rows li > :last-child {
+  color: var(--muted);
+  text-align: right;
+}
+.cpanel .proj {
+  display: block;
+  margin: 0 0 12px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  transition:
+    transform 0.2s,
+    border-color 0.2s;
+}
+.cpanel .proj:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.cpanel .proj b {
+  display: block;
+  margin-bottom: 8px;
+  font: 600 19px / 1.15 var(--display);
+  font-stretch: 85%;
+  text-transform: uppercase;
+}
+.cpanel .proj span {
+  display: block;
+  color: var(--muted);
+  font: 14px / 1.5 var(--font-sans);
+}
+.cpanel .proj code {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--accent);
+}
+.cpanel .go {
+  display: inline-flex;
+  padding: 14px 16px;
+  font-size: 13px;
+  background: var(--fg);
+  color: var(--bg);
+  transition:
+    background 0.2s,
+    transform 0.15s;
+}
+.cpanel .go:hover {
+  background: var(--accent-fill);
+  transform: translateY(-1px);
+}
+.cpanel .go:active {
+  transform: translateY(1px);
+}
+@media (max-width: 1279px) {
+  #orch-log,
+  .orch .sys {
+    display: none;
+  }
+}
+@media (max-width: 1023px) {
+  .js .hint {
+    display: none;
+  }
+  .orch {
+    top: auto;
+    bottom: var(--hero-bottom);
+  }
+}
+@media (max-width: 767px) {
+  .hero {
+    --hero-top: 110px;
+  }
+  .orch {
+    top: var(--hero-top);
+    bottom: auto;
+  }
+  .tasks p,
+  .js .readout,
+  .res {
+    display: none;
+  }
+  .lbl {
+    font-size: 12px;
+    padding: 12px 8px;
+  }
+  .cpanel {
+    width: 100vw;
+    border-left: 0;
+    padding: 140px 22px 28px;
+  }
+  .cpanel .back {
+    left: 22px;
+    top: 100px;
+  }
+}
+/* terminal lines (session prompt): framed like a line in a terminal */
 .user {
   display: inline-flex;
   gap: 12px;
@@ -287,13 +722,6 @@ header.bar .right {
   padding: 7px 14px;
   font-size: var(--fs-md);
   line-height: 1.45;
-}
-.kicker {
-  color: var(--accent);
-  margin: 0 0 20px;
-}
-.big {
-  margin: 0;
 }
 
 /* ---------- ascii banner headlines (AsciiTitle.astro) ---------- */
@@ -344,15 +772,6 @@ header.bar .right {
 .banner.s-case {
   --cell: clamp(4px, 0.4vw, 5px);
 }
-.hero h1 {
-  font: 500 var(--fs-lg) / 1.45 var(--font-mono);
-  margin: 22px 0 0;
-  max-width: 50ch;
-}
-.hero h1 b {
-  color: var(--accent);
-  font-weight: 500;
-}
 .ctas {
   display: flex;
   gap: 10px;
@@ -398,36 +817,6 @@ header.bar .right {
   background: var(--fg);
   border-color: var(--fg);
   color: var(--bg);
-}
-.log {
-  position: absolute;
-  right: var(--pad);
-  bottom: 140px;
-  width: 350px;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  border-left: 1px solid var(--border);
-  padding-left: 14px;
-  height: 160px;
-  overflow: hidden;
-  mask-image: linear-gradient(to bottom, transparent, #000 40%);
-}
-.log div {
-  white-space: nowrap;
-  display: grid;
-  grid-template-columns: 86px 1fr 56px 22px;
-  gap: 8px;
-}
-.log .ok {
-  color: var(--accent);
-}
-.hint {
-  position: absolute;
-  right: var(--pad);
-  top: 80px;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  text-align: right;
 }
 
 /* ---------- prompt + tool call ---------- */
@@ -1028,39 +1417,12 @@ footer.site .row2 a:hover {
   header.bar .live {
     display: none;
   }
-  .js .log,
-  .js .hint {
-    display: none;
-  }
-  .kicker,
   .user {
     font-size: 15px;
-  }
-  .hero h1 {
-    font-size: 18px;
   }
   .sec-head p,
   .case-head .lede {
     font-size: 16px;
-  }
-  /* on small screens the hero grows with its copy: the copy sits in flow at the bottom, clear of
-     the header above and of the fixed prompt dock below */
-  .hero {
-    height: auto;
-    min-height: 100svh;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    padding: 130px var(--pad) 96px;
-  }
-  .has-dock .hero {
-    padding-bottom: calc(var(--dock-h, 104px) + 8px);
-  }
-  .hero-copy {
-    position: relative;
-    left: auto;
-    width: auto;
-    bottom: auto;
   }
   .sec-head {
     flex-direction: column;
