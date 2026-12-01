@@ -246,18 +246,21 @@ Per `DECISION.md`, the command palette is a fixed prompt dock at the bottom of e
 - [ ] **Step 4:** Run `pnpm e2e`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat: seo metadata, og images, sitemap, analytics`
 
-### Task 8: CI, Lighthouse and deploy
+### Task 8: CI, Lighthouse and deploy — DEFERRED (out of scope for now)
+
+> **Do not execute.** The user will decide on and trigger the deploy once the site is verified locally. This task will be rewritten then; until that happens, skip it entirely.
 
 **Files:**
-- Create: `.github/workflows/ci.yml`, `lighthouserc.json`, `vercel.json` (only if needed; Astro static output works without it), `README.md` (how to add a project, how to replace samples, how to deploy)
+- Modify: `.github/workflows/ci.yml` (already exists with the `quality` and `e2e` jobs, see `docs/superpowers/specs/2026-12-01-github-ci-design.md`; add a `lighthouse` job and register it as a required check in `.github/rulesets/main.json`)
+- Create: `lighthouserc.json`, `vercel.json` (only if needed; Astro static output works without it), `README.md` (how to add a project, how to replace samples, how to deploy)
 
 - [ ] **Step 1:** Write `lighthouserc.json`:
   - URLs `/en/` and `/en/projects/rag-evals/`. Use the drafts-on build for this run only, so a case study exists.
   - Assertions `categories:performance|accessibility|best-practices|seo` `minScore: 0.95`.
-- [ ] **Step 2:** Write `ci.yml`. It runs on push and PR with pnpm cache: `pnpm i --frozen-lockfile`, `lint`, `check`, `test`, `build`, `playwright install --with-deps chromium`, `e2e`, then `lhci autorun`.
+- [ ] **Step 2:** Add a `lighthouse` job to the existing `ci.yml` (same setup steps as `quality`, then `pnpm build` with drafts on and `lhci autorun`). Add `lighthouse` to the required checks in `.github/rulesets/main.json` and re-apply it with `gh api -X PUT`.
 - [ ] **Step 3:** Run `pnpm dlx @lhci/cli autorun` locally. Expected: all assertions pass. Fix any score regressions in the owning files.
-- [ ] **Step 4: Commit** `ci: lint, typecheck, tests, e2e and lighthouse`
-- [ ] **Step 5: User step.** The user creates the GitHub repo and pushes, imports it in Vercel (Hobby), and picks `<name>.vercel.app`. The implementer then updates `site` in `astro.config.mjs` to that URL and commits `chore: set production site url`.
+- [ ] **Step 4:** Open a PR titled `ci: lighthouse budget` and squash-merge it once green.
+- [ ] **Step 5: User step.** The repo already exists on GitHub with `main` protected. The user imports it in Vercel (Hobby), and picks `<name>.vercel.app`. The implementer then updates `site` in `astro.config.mjs` to that URL and opens a PR titled `chore: set production site url`.
 - [ ] **Step 6:** On the Vercel preview, re-run the Lighthouse check, then do manual mobile and dark/light review before promoting to production.
 
 ---
