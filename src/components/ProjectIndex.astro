@@ -12,11 +12,13 @@ const peekData = (data: CollectionEntry<'projects'>['data']) =>
 
 {
   projects.length === 0 ? (
-    <p class="empty">{t(locale, 'projects.empty')}</p>
+    <p class="empty" data-step>
+      {t(locale, 'projects.empty')}
+    </p>
   ) : (
     <ul class="index">
       {projects.map(({ entry, key, locale: entryLocale }, i) => (
-        <li>
+        <li data-step>
           <a href={localizePath(`/projects/${key}`, locale)} data-peek={peekData(entry.data)}>
             <span class="n">{String(i + 1).padStart(3, '0')}</span>
             <span class="t" lang={entryLocale}>

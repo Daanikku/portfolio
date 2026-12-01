@@ -1,4 +1,5 @@
 ---
+import AsciiTitle from '../../components/AsciiTitle.astro';
 import ConfigDiff from '../../components/ConfigDiff.astro';
 import EvalRun from '../../components/EvalRun.astro';
 import Hero from '../../components/Hero.astro';
@@ -38,16 +39,16 @@ const show = teaser && showcase[teaser.key];
       }}
       node="retriever"
     />
-    <div data-step>
-      <div class="sec-head">
-        <div>
-          <span class="label">{t(locale, 'home.work.label')}</span>
-          <h2 id="work-h">{t(locale, 'home.work.title')}</h2>
-        </div>
-        <p>{t(locale, 'home.work.lede')}</p>
+    <div class="sec-head">
+      <div>
+        <span class="label" data-step>
+          {t(locale, 'home.work.label')}
+        </span>
+        <AsciiTitle id="work-h" text={t(locale, 'home.work.title')} size="page" />
       </div>
-      <ProjectIndex locale={locale} projects={work} />
+      <p data-step>{t(locale, 'home.work.lede')}</p>
     </div>
+    <ProjectIndex locale={locale} projects={work} />
   </section>
 
   {
@@ -58,27 +59,27 @@ const show = teaser && showcase[teaser.key];
           tool={{ name: 'Bash', args: show.tool, result: show.toolResult }}
           node="evals"
         />
+        <div class="sec-head">
+          <div>
+            <span class="label" data-step>
+              {t(locale, 'home.trace.label')} · {teaser.key}
+            </span>
+            <AsciiTitle id="trace-h" text={t(locale, 'home.trace.title')} size="page" />
+          </div>
+          <p data-step>
+            {show.lede[locale]}{' '}
+            <a class="label" href={localizePath(`/projects/${teaser.key}`, locale)}>
+              → {t(locale, 'home.trace.more')}
+            </a>
+          </p>
+        </div>
+        <div class="case" data-step>
+          <EvalRun {...show.evalRun} />
+          <TraceWaterfall {...show.trace} locale={locale}>
+            <ConfigDiff {...show.diff} />
+          </TraceWaterfall>
+        </div>
         <div data-step>
-          <div class="sec-head">
-            <div>
-              <span class="label">
-                {t(locale, 'home.trace.label')} · {teaser.key}
-              </span>
-              <h2 id="trace-h">{t(locale, 'home.trace.title')}</h2>
-            </div>
-            <p>
-              {show.lede[locale]}{' '}
-              <a class="label" href={localizePath(`/projects/${teaser.key}`, locale)}>
-                → {t(locale, 'home.trace.more')}
-              </a>
-            </p>
-          </div>
-          <div class="case">
-            <EvalRun {...show.evalRun} />
-            <TraceWaterfall {...show.trace} locale={locale}>
-              <ConfigDiff {...show.diff} />
-            </TraceWaterfall>
-          </div>
           <StatRow stats={show.stats[locale]} />
         </div>
       </section>

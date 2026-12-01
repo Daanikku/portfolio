@@ -1,0 +1,63 @@
+---
+// Headline drawn as a block-character banner (src/lib/blockfont.ts), rendered at build time.
+// The real text stays in an sr-only span; the banner is aria-hidden decoration. One `.bw` span per
+// word so words wrap on their own, and `--cols` lets CSS shrink the banner to fit its container.
+// `[data-print] .ln .bw .r` is the markup session.ts prints row by row.
+import { renderBanner } from '../lib/blockfont';
+
+type Props = {
+  text: string;
+  as?: 'h1' | 'h2' | 'p';
+  id?: string;
+  lines?: string[];
+  size: 'hero' | 'page' | 'case';
+  muted?: number[];
+  accent?: number[];
+  decorative?: boolean;
+  class?: string;
+};
+const {
+  text,
+  as: Tag = 'h2',
+  id,
+  lines = [text],
+  size,
+  muted = [],
+  accent = [],
+  decorative = false,
+  class: cls,
+} = Astro.props;
+
+// Render all lines together so every word shares one height (accent rows are all-or-nothing).
+const words = renderBanner(lines.join(' '));
+let i = 0;
+const banner = lines.map((line) => {
+  const n = line.trim().split(/\s+/).filter(Boolean).length;
+  const ws = words.slice(i, i + n);
+  i += n;
+  return ws;
+});
+const cols = Math.max(1, ...words.map((w) => w[0]?.length ?? 0));
+const lineClass = (n: number) =>
+  ['ln', muted.includes(n) && 'muted', accent.includes(n) && 'accent'].filter(Boolean).join(' ');
+---
+
+<Tag id={id} class:list={['banner', `s-${size}`, cls]} aria-hidden={decorative ? 'true' : undefined}>
+  {!decorative && <span class="sr-only">{text}</span>}
+  <span class="bn" aria-hidden="true" data-print style={`--cols:${cols}`}>
+    {
+      banner.map((ws, n) => (
+        <span class={lineClass(n)}>
+          {/* spans, not <pre>: a <pre> inside <p>/<h2> is invalid and the parser breaks the <p> */}
+          {ws.map((rows) => (
+            <span class="bw">
+              {rows.map((r) => (
+                <span class="r">{r}</span>
+              ))}
+            </span>
+          ))}
+        </span>
+      ))
+    }
+  </span>
+</Tag>

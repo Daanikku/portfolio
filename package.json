@@ -14,7 +14,8 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "gen:blockfont": "node --experimental-strip-types scripts/gen-blockfont.ts && biome format --write src/lib/blockfont-glyphs.ts"
   },
   "dependencies": {
     "@astrojs/mdx": "^8.1.6",

@@ -2,19 +2,22 @@
 
 /* ---------- fonts (self-hosted, latin subset, OFL — see public/fonts/LICENSE-*) ---------- */
 @font-face {
-  font-family: "Archivo";
-  src: url("/fonts/archivo-latin-wdth.woff2") format("woff2");
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
   font-family: "JetBrains Mono";
   src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
   font-weight: 100 800;
   font-style: normal;
   font-display: swap;
+}
+/* Block elements for the ASCII banners (▀ ▄ █). Subset from static JetBrains Mono Regular 2.242:
+   the latin subset above lacks them, and a fallback font with another advance would shear the
+   banner columns. Same 600-unit advance; block shapes do not change with weight. */
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-blocks.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+2580-259F;
 }
 @font-face {
   font-family: "Inter";
@@ -84,7 +87,6 @@
   --color-accent-fill: var(--accent-fill);
   --color-on-accent: var(--on-accent);
   --color-bad: var(--bad);
-  --font-display: "Archivo", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --font-sans: "Inter", system-ui, sans-serif;
 }
@@ -263,7 +265,8 @@ header.bar .right {
   left: var(--pad);
   bottom: 140px;
   pointer-events: none;
-  max-width: min(900px, 68vw);
+  /* a definite width: the banner is a size container and would collapse in a shrink-to-fit box */
+  width: min(900px, 68vw);
 }
 .hero-copy a {
   pointer-events: auto;
@@ -274,18 +277,56 @@ header.bar .right {
   margin: 0 0 16px;
 }
 .big {
-  font: 900 clamp(48px, 9.6vw, 156px) / 0.84 var(--font-display);
-  font-stretch: 125%;
-  letter-spacing: -0.035em;
   margin: 0;
-  text-transform: uppercase;
 }
-.big span {
+
+/* ---------- ascii banner headlines (AsciiTitle.astro) ---------- */
+/* --cols is the widest word in columns and 0.6em is JetBrains Mono's advance, so the banner
+   shrinks to fit its container. The advance is rounded down to whole pixels: browsers round small
+   advances themselves, and a fractional one overflows and leaves seams between cells.
+   line-height 1.32 is the font's (ascent + descent) / em, the exact height of a block glyph, so
+   rows tile without spilling into the label above. The hairline stroke hides sub-pixel seams. */
+.banner {
+  container-type: inline-size;
+  margin: 0;
+  font-weight: 400;
+}
+.banner .bn {
+  display: block;
+  font:
+    400 calc(round(down, min(var(--cell) * 0.6, 100cqi / var(--cols)), 1px) / 0.6) / 1.32
+    var(--font-mono);
+  letter-spacing: 0;
+  -webkit-text-stroke: 1px currentColor;
+}
+.banner .ln {
   display: block;
 }
-.big span:nth-child(2) {
-  color: transparent;
-  -webkit-text-stroke: 1.5px var(--fg);
+.banner .bw {
+  display: inline-block;
+  /* one row of air between lines */
+  margin: 0 6ch 1.32em 0;
+  vertical-align: bottom;
+}
+.banner .r {
+  display: block;
+  white-space: pre;
+}
+.banner .ln.muted {
+  color: var(--grey);
+}
+.banner .ln.accent {
+  color: var(--accent);
+}
+/* the hero banner also scales with the viewport height so the copy never slides under the header */
+.banner.s-hero {
+  --cell: clamp(6px, min(1vw, (100svh - 420px) / 42), 14px);
+}
+.banner.s-page {
+  --cell: clamp(5px, 0.75vw, 11px);
+}
+.banner.s-case {
+  --cell: clamp(4px, 0.5vw, 7px);
 }
 .hero h1 {
   font: 500 clamp(15px, 1.5vw, 19px) / 1.5 var(--font-mono);
@@ -427,7 +468,8 @@ header.bar .right {
   }
 }
 /* session.ts adds .staging; without it (no JS, or the script failed) everything stays visible */
-.staging [data-session] [data-step]:not(.shown) {
+.staging [data-session] [data-step]:not(.shown),
+.staging :is([data-session], [data-hero]) [data-print] .r:not(.on) {
   visibility: hidden;
 }
 
@@ -447,21 +489,21 @@ section.block {
   gap: 32px;
   margin: 36px 0 48px;
 }
-.display-h,
-.sec-head h1,
-.sec-head h2 {
-  font: 800 clamp(36px, 6vw, 96px) / 0.9 var(--font-display);
-  font-stretch: 118%;
-  letter-spacing: -0.03em;
-  margin: 0;
-  text-transform: uppercase;
-  overflow-wrap: break-word;
+.sec-head > div {
+  flex: 1;
+  min-width: 0;
+  /* the banner is a size container: it must get the full width, not shrink to its content */
+  align-self: stretch;
 }
 .sec-head p {
-  font: 400 16px / 1.6 var(--font-sans);
+  font: 400 14px / 1.6 var(--font-mono);
   color: var(--muted);
   max-width: 38ch;
   margin: 0;
+}
+.sec-head .label {
+  display: block;
+  margin-bottom: 12px;
 }
 .label {
   color: var(--accent);
@@ -491,10 +533,9 @@ section.block {
   color: var(--dim);
 }
 .index .t {
-  font: 800 clamp(22px, 2.6vw, 38px) / 1 var(--font-display);
-  font-stretch: 112%;
+  font: 800 clamp(18px, 2vw, 28px) / 1.1 var(--font-mono);
   text-transform: uppercase;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 .index .d {
@@ -761,8 +802,7 @@ section.block {
 }
 .stat b {
   display: block;
-  font: 800 clamp(36px, 4.6vw, 72px) / 1 var(--font-display);
-  font-stretch: 118%;
+  font: 800 clamp(32px, 4vw, 60px) / 1 var(--font-mono);
   letter-spacing: -0.03em;
 }
 .stat span {
@@ -772,16 +812,10 @@ section.block {
 
 /* ---------- case study page + prose ---------- */
 .case-head h1 {
-  font: 900 clamp(40px, 8vw, 120px) / 0.88 var(--font-display);
-  font-stretch: 125%;
-  letter-spacing: -0.035em;
-  text-transform: uppercase;
   margin: 36px 0 24px;
-  overflow-wrap: break-word;
-  hyphens: auto;
 }
 .case-head .lede {
-  font: 400 18px / 1.6 var(--font-sans);
+  font: 400 15px / 1.6 var(--font-mono);
   color: var(--muted);
   max-width: 60ch;
   margin: 0;
@@ -850,13 +884,7 @@ section.block {
   margin-top: 88px;
 }
 .prose .case-sec h2 {
-  font: 800 clamp(30px, 5vw, 64px) / 0.95 var(--font-display);
-  font-stretch: 118%;
-  letter-spacing: -0.03em;
-  text-transform: uppercase;
   margin: 28px 0 24px;
-  overflow-wrap: break-word;
-  hyphens: auto;
 }
 .prose h3 {
   font: 700 15px / 1.4 var(--font-mono);
@@ -930,12 +958,7 @@ footer.site {
   padding-bottom: 80px;
 }
 footer.site .big {
-  font-size: clamp(40px, 9vw, 150px);
   margin-top: 36px;
-}
-footer.site .big span:last-child {
-  color: var(--accent);
-  -webkit-text-stroke: 0;
 }
 footer.site .row2 {
   display: flex;
@@ -956,6 +979,9 @@ footer.site .row2 a:hover {
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+.nf .banner {
+  margin-top: 48px;
 }
 .nf .ctas {
   margin-top: 32px;
@@ -992,7 +1018,7 @@ footer.site .row2 a:hover {
     display: none;
   }
   .hero-copy {
-    max-width: none;
+    width: auto;
     right: var(--pad);
     bottom: 96px;
   }

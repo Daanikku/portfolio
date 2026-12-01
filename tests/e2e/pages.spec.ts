@@ -54,6 +54,35 @@ test.describe('reduced motion', () => {
     expect(typed.length).toBeGreaterThan(0);
     for (const [text, full] of typed) expect(text).toBe(full);
   });
+
+  for (const path of ['/en/', '/en/projects/rag-evals/']) {
+    test(`every banner row on ${path} is visible right after load`, async ({ page }) => {
+      await page.goto(path);
+      const rows = page.locator('.bn .r');
+      expect(await rows.count()).toBeGreaterThan(0);
+      const hidden = await rows.evaluateAll(
+        (els) => els.filter((el) => getComputedStyle(el).visibility === 'hidden').length,
+      );
+      expect(hidden).toBe(0);
+    });
+  }
+});
+
+test('the banner prints after its tool call, row by row', async ({ page }) => {
+  await page.goto('/en/');
+  await page.locator('#work').scrollIntoViewIfNeeded();
+  await expect(page.locator('#work .tool')).toBeVisible();
+  await expect(page.locator('#work .bn .r').first()).toBeHidden();
+  await expect(page.locator('#work .bn .r').last()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('#work .index li').last()).toBeVisible({ timeout: 10_000 });
+});
+
+test('list rows appear only after the banner has printed', async ({ page }) => {
+  await page.goto('/en/');
+  await page.locator('#work').scrollIntoViewIfNeeded();
+  await expect(page.locator('#work .bn .r').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('#work .index li').first()).toBeHidden();
+  await expect(page.locator('#work .index li').first()).toBeVisible({ timeout: 10_000 });
 });
 
 test('an EN-only project renders under /es/ with the untranslated notice', async ({ page }) => {
@@ -72,8 +101,20 @@ test('the language switch points at the same page in the other locale', async ({
 
 test('the case study has the evidence sections', async ({ page }) => {
   await page.goto('/en/projects/rag-evals/');
-  await expect(page.getByRole('heading', { name: 'Evals', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Trade-offs', exact: true })).toBeVisible();
+  // headings are session steps: they print once their section scrolls into view
+  for (const name of ['Evals', 'Trade-offs']) {
+    const h = page.getByRole('heading', { name, exact: true });
+    await h.scrollIntoViewIfNeeded();
+    await expect(h).toBeVisible({ timeout: 10_000 });
+  }
+});
+
+test('headings stay in the accessibility tree before their section prints', async ({ page }) => {
+  await page.goto('/en/projects/rag-evals/');
+  const tree = await page.locator('main').ariaSnapshot();
+  for (const name of ['Evals', 'Trade-offs', 'Cost & latency']) {
+    expect(tree).toContain(`heading "${name}"`);
+  }
 });
 
 for (const path of ['/fr/', '/en/nope']) {
@@ -150,4 +191,92 @@ test.describe('seo in the drafts build', () => {
     const res = await request.get(path);
     expect(res.headers()['content-type']).toContain('image/png');
   });
+});
+
+// ---------- ascii banner headlines ----------
+for (const path of [
+  '/en/',
+  '/es/',
+  '/es/about/',
+  '/en/projects/agent-sample/',
+  '/es/projects/rag-evals/',
+  '/fr/',
+]) {
+  test(`${path} has no horizontal overflow at 375px`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      375,
+    );
+  });
+}
+
+test('banner headings expose plain text names', async ({ page }) => {
+  await page.goto('/en/projects/rag-evals/');
+  // MDX smartypants turns ' into ’
+  for (const name of ['Cost & latency', 'TL;DR', 'What I’d change']) {
+    const h = page.getByRole('heading', { name, exact: true });
+    await h.scrollIntoViewIfNeeded();
+    await expect(h).toBeVisible({ timeout: 10_000 });
+  }
+  await expect(page.locator('.banner .bn').first()).toHaveAttribute('aria-hidden', 'true');
+});
+
+test('archivo is gone', async ({ page }) => {
+  await page.goto('/en/');
+  expect(await page.locator('link[href*="archivo"]').count()).toBe(0);
+});
+
+for (const width of [375, 900]) {
+  test(`section banners use the full section width at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/en/');
+    const [banner, head] = await page.evaluate(() => [
+      document.querySelector('#work-h')?.getBoundingClientRect().width ?? 0,
+      document.querySelector('#work .sec-head')?.getBoundingClientRect().width ?? 0,
+    ]);
+    expect(banner).toBeGreaterThan(head * 0.9);
+  });
+}
+
+test('the block characters come from the self-hosted JetBrains Mono', async ({ page }) => {
+  await page.goto('/en/');
+  await page.evaluate(() => document.fonts.ready);
+  const faces = await page.evaluate(() =>
+    [...document.fonts]
+      .filter((f) => f.family.replace(/"/g, '') === 'JetBrains Mono' && f.status === 'loaded')
+      .map((f) => f.unicodeRange),
+  );
+  expect(faces.some((r) => /U\+2580-259F/i.test(r))).toBe(true);
+});
+
+for (const [width, height] of [
+  [1440, 900],
+  [1440, 760],
+  [1280, 720],
+]) {
+  test(`the hero copy clears the header at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/es/');
+    const [header, copy] = await page.evaluate(() => [
+      document.querySelector('header.bar')?.getBoundingClientRect().bottom ?? 0,
+      document.querySelector('.hero-copy')?.getBoundingClientRect().top ?? 0,
+    ]);
+    expect(copy).toBeGreaterThan(header + 16);
+  });
+}
+
+test('banner lines leave room for descenders before the next line', async ({ page }) => {
+  await page.goto('/es/');
+  const [first, second] = await page
+    .evaluate(() =>
+      [...document.querySelectorAll('#trace-h .bw')].map((w) => w.getBoundingClientRect()),
+    )
+    .then((r) => [r.find((b) => b.top === Math.min(...r.map((x) => x.top))), r.at(-1)]);
+  const lineHeight = await page.evaluate(() =>
+    Number.parseFloat(
+      getComputedStyle(document.querySelector('#trace-h .r') as Element).lineHeight,
+    ),
+  );
+  expect((second?.top ?? 0) - (first?.bottom ?? 0)).toBeGreaterThanOrEqual(lineHeight);
 });

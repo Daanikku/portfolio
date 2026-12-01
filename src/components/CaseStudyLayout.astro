@@ -2,6 +2,7 @@
 import { type Locale, localizePath, t } from '../i18n';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import type { LocalizedEntry } from '../lib/content';
+import AsciiTitle from './AsciiTitle.astro';
 import SessionStep from './SessionStep.astro';
 import UntranslatedNotice from './UntranslatedNotice.astro';
 
@@ -24,12 +25,14 @@ const links = (['repo', 'demo', 'post'] as const).filter((k) => data.links[k]);
         tool={{ name: 'Read', args: `projects/${item.locale}/${item.key}.mdx`, result: data.summary }}
         node="retriever"
       />
-      <div data-step>
-        <p class="label">
+      <div>
+        <p class="label" data-step>
           {t(locale, 'case.label')} · <a href={localizePath('/projects', locale)}>{t(locale, 'case.back')}</a>
         </p>
-        <h1>{data.title}</h1>
-        <p class="lede">{data.summary}</p>
+        <AsciiTitle as="h1" text={data.title} size="page" />
+      </div>
+      <p class="lede" data-step>{data.summary}</p>
+      <div data-step>
         <p class="meta">
           <span>{data.date.getUTCFullYear()}</span>
           {data.metric && <span class="m">{data.metric.label} {data.metric.value}</span>}

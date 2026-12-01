@@ -2,6 +2,7 @@
 import { type Locale, localizePath, t } from '../i18n';
 import { cvPath, site } from '../site';
 import AgentGraph from './AgentGraph.astro';
+import AsciiTitle from './AsciiTitle.astro';
 
 type Props = { locale: Locale };
 const { locale } = Astro.props;
@@ -11,11 +12,15 @@ const { locale } = Astro.props;
   <AgentGraph locale={locale} />
   <div class="hero-copy">
     <p class="kicker">{t(locale, 'hero.kicker')}</p>
-    <p class="big" aria-hidden="true">
-      <span>{t(locale, 'hero.big1')}</span><span>{t(locale, 'hero.big2')}</span><span
-        >{t(locale, 'hero.big3')}</span
-      >
-    </p>
+    <AsciiTitle
+      as="p"
+      class="big"
+      text={`${t(locale, 'hero.big1')} ${t(locale, 'hero.big2')} ${t(locale, 'hero.big3')}`}
+      lines={[t(locale, 'hero.big1'), t(locale, 'hero.big2'), t(locale, 'hero.big3')]}
+      muted={[1]}
+      size="hero"
+      decorative
+    />
     <h1 id="hero-h">
       {t(locale, 'hero.h1a')} <b>{t(locale, 'hero.h1b')}</b>
       {t(locale, 'hero.h1c')}

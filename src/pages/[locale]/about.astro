@@ -1,4 +1,5 @@
 ---
+import AsciiTitle from '../../components/AsciiTitle.astro';
 import PersonJsonLd from '../../components/PersonJsonLd.astro';
 import SessionStep from '../../components/SessionStep.astro';
 import { type Locale, locales, t } from '../../i18n';
@@ -53,14 +54,16 @@ const stack = [
       tool={{ name: 'Read', args: 'about.md', result: copy.lede }}
       node="user"
     />
-    <div data-step>
-      <div class="sec-head">
-        <div>
-          <span class="label">{t(locale, 'about.label')}</span>
-          <h1>{site.name}</h1>
-        </div>
-        <p>{copy.lede}</p>
+    <div class="sec-head">
+      <div>
+        <span class="label" data-step>
+          {t(locale, 'about.label')}
+        </span>
+        <AsciiTitle as="h1" text={site.name} size="page" />
       </div>
+      <p data-step>{copy.lede}</p>
+    </div>
+    <div data-step>
       <div class="prose-plain">
         {copy.bio.map((p) => <p>{p}</p>)}
       </div>

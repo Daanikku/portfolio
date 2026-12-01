@@ -1,4 +1,5 @@
 ---
+import AsciiTitle from '../../../components/AsciiTitle.astro';
 import ProjectIndex from '../../../components/ProjectIndex.astro';
 import SessionStep from '../../../components/SessionStep.astro';
 import { type Locale, locales, t } from '../../../i18n';
@@ -28,15 +29,15 @@ const projects = await getProjects(locale);
       }}
       node="retriever"
     />
-    <div data-step>
-      <div class="sec-head">
-        <div>
-          <span class="label">{t(locale, 'projects.label')}</span>
-          <h1>{t(locale, 'projects.title')}</h1>
-        </div>
-        <p>{t(locale, 'projects.lede')}</p>
+    <div class="sec-head">
+      <div>
+        <span class="label" data-step>
+          {t(locale, 'projects.label')}
+        </span>
+        <AsciiTitle as="h1" text={t(locale, 'projects.title')} size="page" />
       </div>
-      <ProjectIndex locale={locale} projects={projects} />
+      <p data-step>{t(locale, 'projects.lede')}</p>
     </div>
+    <ProjectIndex locale={locale} projects={projects} />
   </section>
 </BaseLayout>
