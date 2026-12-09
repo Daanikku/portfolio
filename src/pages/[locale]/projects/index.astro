@@ -2,7 +2,7 @@
 import AsciiTitle from '../../../components/AsciiTitle.astro';
 import ProjectIndex from '../../../components/ProjectIndex.astro';
 import SessionStep from '../../../components/SessionStep.astro';
-import { type Locale, locales, t } from '../../../i18n';
+import { type Locale, locales, localizePath, t } from '../../../i18n';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { getProjects } from '../../../lib/content';
 
@@ -38,6 +38,12 @@ const projects = await getProjects(locale);
       </div>
       <p data-step>{t(locale, 'projects.lede')}</p>
     </div>
+    <p class="filter" data-tool-filter hidden>
+      {t(locale, 'projects.filter')}
+      <a class="chip on" href={localizePath('/projects', locale)} aria-label={t(locale, 'projects.clear')}>
+        <span data-tool-name></span> ×
+      </a>
+    </p>
     <ProjectIndex locale={locale} projects={projects} />
   </section>
 </BaseLayout>

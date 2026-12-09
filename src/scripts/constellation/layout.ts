@@ -45,9 +45,9 @@ export const GLYPHS: readonly string[] = [
   'π',
 ];
 const ANCHOR = GLYPHS.indexOf('</>');
-const CORE = GLYPHS.indexOf('λ');
-/** Group ids below 0: background (-1), chords between centres (-2), the core (-3). */
-export const GROUP = { background: -1, chord: -2, core: -3 } as const;
+/** Group ids below 0: background (-1), chords between centres (-2). The centre has no star:
+ * the name (`.core` in Constellation.astro) sits on the origin, where the spokes meet. */
+export const GROUP = { background: -1, chord: -2 } as const;
 
 type Vec = [number, number, number];
 
@@ -137,8 +137,6 @@ export function buildField(opts: { seed: number; background: number; webs: numbe
       line(a, b, i, 0.55);
     }
   });
-
-  star([0, 0, 0], CORE, GROUP.core, 30, 0);
 
   const bg: Vec[] = [];
   for (let i = 0; i < opts.background; i++) {
