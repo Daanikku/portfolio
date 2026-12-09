@@ -9,11 +9,13 @@ test('/ redirects to /en/', async ({ page }) => {
 });
 
 for (const locale of ['en', 'es'] as const) {
-  test(`/${locale}/ has an h1, project rows and the ${locale} CV link`, async ({ page }) => {
+  test(`/${locale}/ has an h1, the six constellation links and the ${locale} CV link`, async ({
+    page,
+  }) => {
     const response = await page.goto(`/${locale}/`);
     expect(response?.status()).toBe(200);
     await expect(page.locator('h1')).toHaveCount(1);
-    expect(await page.locator('.index li').count()).toBeGreaterThanOrEqual(1);
+    await expect(page.locator('nav#systems a.lbl')).toHaveCount(6);
     await expect(page.locator(`a[href="/cv/cv-${locale}.pdf"]`).first()).toBeAttached();
     expect(await page.locator('html').getAttribute('lang')).toBe(locale);
   });
@@ -24,11 +26,6 @@ test.describe('without JavaScript', () => {
 
   test('home content is visible and the canvas is hidden', async ({ page }) => {
     await page.goto('/en/');
-    await expect(page.locator('h1')).toBeVisible();
-    const prompts = page.locator('.user');
-    expect(await prompts.count()).toBeGreaterThanOrEqual(3);
-    for (const prompt of await prompts.all()) await expect(prompt).toBeVisible();
-    for (const row of await page.locator('.index li').all()) await expect(row).toBeVisible();
     await expect(page.locator('canvas')).toBeHidden();
     const labels = page.locator('nav#systems a.lbl');
     await expect(labels).toHaveCount(6);
@@ -49,7 +46,7 @@ test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
   test('every step is shown complete right after load', async ({ page }) => {
-    await page.goto('/en/');
+    await page.goto('/en/projects/');
     const steps = page.locator('[data-step]');
     expect(await steps.count()).toBeGreaterThan(0);
     for (const step of await steps.all()) await expect(step).toBeVisible();
@@ -60,7 +57,7 @@ test.describe('reduced motion', () => {
     for (const [text, full] of typed) expect(text).toBe(full);
   });
 
-  for (const path of ['/en/', '/en/projects/rag-evals/']) {
+  for (const path of ['/en/projects/', '/en/projects/rag-evals/']) {
     test(`every banner row on ${path} is visible right after load`, async ({ page }) => {
       await page.goto(path);
       const rows = page.locator('.bn .r');
@@ -73,21 +70,22 @@ test.describe('reduced motion', () => {
   }
 });
 
+// /projects/ is the list that used to sit under the home hero: a tool call, a banner, the rows.
+const LIST = 'main [data-session]';
+
 test('the banner prints after its tool call, row by row', async ({ page }) => {
-  await page.goto('/en/');
-  await page.locator('#work').scrollIntoViewIfNeeded();
-  await expect(page.locator('#work .tool')).toBeVisible();
-  await expect(page.locator('#work .bn .r').first()).toBeHidden();
-  await expect(page.locator('#work .bn .r').last()).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator('#work .index li').last()).toBeVisible({ timeout: 10_000 });
+  await page.goto('/en/projects/');
+  await expect(page.locator(`${LIST} .tool`)).toBeVisible();
+  await expect(page.locator(`${LIST} .bn .r`).first()).toBeHidden();
+  await expect(page.locator(`${LIST} .bn .r`).last()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(`${LIST} .index li`).last()).toBeVisible({ timeout: 10_000 });
 });
 
 test('list rows appear only after the banner has printed', async ({ page }) => {
-  await page.goto('/en/');
-  await page.locator('#work').scrollIntoViewIfNeeded();
-  await expect(page.locator('#work .bn .r').first()).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator('#work .index li').first()).toBeHidden();
-  await expect(page.locator('#work .index li').first()).toBeVisible({ timeout: 10_000 });
+  await page.goto('/en/projects/');
+  await expect(page.locator(`${LIST} .bn .r`).first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(`${LIST} .index li`).first()).toBeHidden();
+  await expect(page.locator(`${LIST} .index li`).first()).toBeVisible({ timeout: 10_000 });
 });
 
 test('an EN-only project renders under /es/ with the untranslated notice', async ({ page }) => {
@@ -235,17 +233,17 @@ test('archivo is gone', async ({ page }) => {
 for (const width of [375, 900]) {
   test(`section banners use the full section width at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/en/');
+    await page.goto('/en/projects/');
     const [banner, head] = await page.evaluate(() => [
-      document.querySelector('#work-h')?.getBoundingClientRect().width ?? 0,
-      document.querySelector('#work .sec-head')?.getBoundingClientRect().width ?? 0,
+      document.querySelector('.sec-head h1')?.getBoundingClientRect().width ?? 0,
+      document.querySelector('.sec-head')?.getBoundingClientRect().width ?? 0,
     ]);
     expect(banner).toBeGreaterThan(head * 0.9);
   });
 }
 
 test('the block characters come from the self-hosted JetBrains Mono', async ({ page }) => {
-  await page.goto('/en/');
+  await page.goto('/en/projects/');
   await page.evaluate(() => document.fonts.ready);
   const faces = await page.evaluate(() =>
     [...document.fonts]
@@ -272,16 +270,15 @@ for (const [width, height] of [
 }
 
 test('banner lines leave room for descenders before the next line', async ({ page }) => {
-  await page.goto('/es/');
+  // the long sample title wraps to two banner lines
+  await page.goto('/en/projects/agent-sample/');
   const [first, second] = await page
     .evaluate(() =>
-      [...document.querySelectorAll('#trace-h .bw')].map((w) => w.getBoundingClientRect()),
+      [...document.querySelectorAll('main h1 .bw')].map((w) => w.getBoundingClientRect()),
     )
     .then((r) => [r.find((b) => b.top === Math.min(...r.map((x) => x.top))), r.at(-1)]);
   const lineHeight = await page.evaluate(() =>
-    Number.parseFloat(
-      getComputedStyle(document.querySelector('#trace-h .r') as Element).lineHeight,
-    ),
+    Number.parseFloat(getComputedStyle(document.querySelector('main h1 .r') as Element).lineHeight),
   );
   // boxes snap to Chromium's 1/64px layout unit, so a fractional row height can land a hair short
   expect((second?.top ?? 0) - (first?.bottom ?? 0)).toBeGreaterThanOrEqual(lineHeight - 1 / 64);

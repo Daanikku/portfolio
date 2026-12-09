@@ -115,7 +115,7 @@ test.describe('mobile', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test('the dock does not cover the last line of the footer', async ({ page }) => {
-    await page.goto('/en/');
+    await page.goto('/en/about/');
     await expect(page.locator('[data-dock]')).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.waitForTimeout(300);

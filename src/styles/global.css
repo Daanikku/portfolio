@@ -233,6 +233,24 @@ header.bar .right {
   position: absolute;
   inset: 0;
 }
+/* the home is the constellation alone: one screen, no scroll; the hero already keeps the dock clear */
+body.home {
+  height: 100svh;
+  overflow: hidden;
+}
+.has-dock body.home {
+  padding-bottom: 0;
+}
+.home .hero {
+  border-bottom: 0;
+}
+/* below the hero's floor (a phone on its side) the page scrolls rather than cut the orchestrator */
+@media (max-height: 639px) {
+  body.home {
+    height: auto;
+    overflow: visible;
+  }
+}
 #gl {
   position: absolute;
   inset: 0;

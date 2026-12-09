@@ -20,9 +20,11 @@ type Props = {
   canonical?: string;
   /** Keep the page out of search results (404). Drops the canonical link. */
   noindex?: boolean;
+  /** The home: the constellation alone on one screen, no footer. */
+  bare?: boolean;
 };
 
-const { title, description, locale, alternates: given } = Astro.props;
+const { title, description, locale, alternates: given, bare } = Astro.props;
 const alternates: Partial<Record<Locale, string>> =
   given ?? Object.fromEntries(locales.map((l) => [l, switchLocalePath(Astro.url.pathname, l)]));
 const abs = (path: string) => new URL(path, Astro.site ?? Astro.url).href;
@@ -93,13 +95,13 @@ const analytics = import.meta.env.PROD && !!process.env.VERCEL;
       document.documentElement.classList.add('js');
     </script>
   </head>
-  <body>
+  <body class={bare ? 'home' : undefined}>
     <a class="skip" href="#main">{t(locale, 'skip')}</a>
     <Header locale={locale} alternates={alternates} />
     <main id="main" tabindex="-1">
       <slot />
     </main>
-    <Footer locale={locale} />
+    {!bare && <Footer locale={locale} />}
     <PromptDock locale={locale} projects={projects} alternates={alternates} />
     {analytics && <Analytics />}
   </body>

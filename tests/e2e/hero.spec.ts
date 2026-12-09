@@ -8,7 +8,7 @@ const HREFS = {
   projects: '/en/projects/',
   stack: '/en/about/#stack',
   writing: '/en/writing/',
-  contact: '#contact',
+  contact: 'mailto:hello@example.com',
 };
 
 test('six constellation labels link to their real pages', async ({ page }) => {
@@ -63,14 +63,36 @@ test('a task chip routes the run to its agents', async ({ page }) => {
   });
 });
 
-test('the scene stops rendering while the hero is off screen', async ({ page }) => {
-  await page.goto('/en/');
-  const hero = page.locator('.hero');
-  await expect(hero).toHaveAttribute('data-running', 'true', { timeout: 8000 });
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect(hero).toHaveAttribute('data-running', 'false');
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(hero).toHaveAttribute('data-running', 'true');
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+]) {
+  test(`the home is the constellation alone, one screen at ${width}×${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/en/');
+    await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+    await expect(page.locator('main > *')).toHaveCount(1);
+    await expect(page.locator('footer.site, #work, #trace')).toHaveCount(0);
+    const [scroll, inner] = await page.evaluate(() => [
+      document.documentElement.scrollHeight,
+      window.innerHeight,
+    ]);
+    expect(scroll).toBeLessThanOrEqual(inner);
+  });
+}
+
+test('#contact opens the contact panel, from the URL and from the header', async ({ page }) => {
+  await page.goto('/en/#contact');
+  await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+  const panel = page.locator('#p-contact');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('a[href="/cv/cv-en.pdf"]')).toBeAttached();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await page.locator('header nav a[href="#contact"]').click();
+  await expect(panel).toBeVisible();
 });
 
 test.describe('resilience', () => {
@@ -169,7 +191,7 @@ test.describe('resilience', () => {
 
   test('section steps name the constellation they light', async ({ page }) => {
     const ids = ['about', 'experience', 'projects', 'stack', 'writing', 'contact'];
-    for (const path of ['/en/', '/en/about/', '/en/writing/', '/en/projects/rag-evals/']) {
+    for (const path of ['/en/projects/', '/en/about/', '/en/writing/', '/en/projects/rag-evals/']) {
       await page.goto(path);
       const nodes = await page
         .locator('[data-node]')
