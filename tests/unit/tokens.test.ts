@@ -32,8 +32,8 @@ const hsl = (hex: string) => {
 describe('colour tokens', () => {
   it('match the Inicio v2 palette', () => {
     expect(t['--bg']).toBe('#07080b');
-    expect(t['--accent']).toBe('#ffb547');
-    expect(t['--signal']).toBe('#ff4f1f');
+    expect(t['--accent']).toBe('#c8f051');
+    expect(t['--signal']).toBe('#e6ff2e');
   });
 
   for (const fg of ['--fg', '--muted', '--dim', '--accent', '--signal', '--bad']) {

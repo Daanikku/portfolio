@@ -49,7 +49,7 @@ for (const locale of locales) {
 const bg: [number, number, number] = [7, 8, 11]; // --bg #07080b
 const fg: [number, number, number] = [233, 237, 242]; // --fg #e9edf2
 const muted: [number, number, number] = [154, 163, 176]; // --muted #9aa3b0
-const accent: [number, number, number] = [255, 181, 71]; // --accent #ffb547
+const accent: [number, number, number] = [200, 240, 81]; // --accent #c8f051
 
 export const { getStaticPaths, GET } = await OGImageRoute({
   pages,
