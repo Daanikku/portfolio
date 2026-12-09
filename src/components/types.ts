@@ -1,4 +1,5 @@
-export type ToolCall = { name: string; args: string; result: string };
+/** `result` is optional: leave it out when the section's lede already says it. */
+export type ToolCall = { name: string; args: string; result?: string };
 
 export type EvalRunProps = {
   suite: string;

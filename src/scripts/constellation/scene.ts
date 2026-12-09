@@ -8,8 +8,9 @@ import { planRun, type RunEvent, scheduleRun } from './run';
 
 export type Config = {
   sections: SectionId[];
-  tokens: Record<SectionId, string[]>;
-  results: Record<SectionId, { out: string; tok: number; ms: number }>;
+  results: Record<SectionId, { tok: number; ms: number }>;
+  /** Tool ids some project uses; hovering one in the stack panel lights `projects`. */
+  projectTools: string[];
   tasks: Record<TaskKey, string>;
   text: { plan: string; agents: string; done: string };
 };
@@ -29,7 +30,7 @@ const POINTS_VS = `
   attribute float aGlyph, aGroup, aSize, aPhase;
   uniform float uTime, uPx, uHover, uActive, uReveal;
   uniform float uLit[6];
-  varying float vGlyph, vAlpha, vHi, vSig;
+  varying float vGlyph, vAlpha, vHi;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position, 1.);
     float d = -mv.z;
@@ -39,22 +40,20 @@ const POINTS_VS = `
     gl_PointSize = min(aSize * uPx * (300. / d) * (1. + .25 * hi), 70. * uPx);
     float a = clamp(1.35 - d / 280., .07, 1.) * tw * rev;
     if (aGroup < -.5) a *= .5;
-    vSig = 0.;
-    if (aGroup < -2.5) { a = 1.; vSig = 1.; gl_PointSize *= 1. + .12 * sin(uTime * 3.); }
     if (aGroup > -.5) a *= mix(.28, 1., uLit[int(aGroup + .5)]);
     if (uActive > -.5 && hi < .5) a *= .3;
     vAlpha = a; vHi = hi; vGlyph = aGlyph;
     gl_Position = projectionMatrix * mv;
   }`;
 const POINTS_FS = `
-  uniform sampler2D uAtlas; uniform vec3 uCold, uAmber, uSig;
-  varying float vGlyph, vAlpha, vHi, vSig;
+  uniform sampler2D uAtlas; uniform vec3 uCold, uAmber;
+  varying float vGlyph, vAlpha, vHi;
   void main(){
     float c = mod(vGlyph, 8.), r = floor(vGlyph / 8.);
     vec2 uv = vec2((c + gl_PointCoord.x) / 8., 1. - (r + gl_PointCoord.y) / 8.);
     float a = texture2D(uAtlas, uv).a * vAlpha;
     if (a < .015) discard;
-    gl_FragColor = vec4(mix(mix(uCold, uAmber, vHi), uSig, vSig), a);
+    gl_FragColor = vec4(mix(uCold, uAmber, vHi), a);
   }`;
 const LINES_VS = `
   attribute float aGroup, aAlpha; uniform float uHover, uActive, uReveal; uniform float uLit[6];
@@ -73,9 +72,9 @@ const LINES_FS = `
   uniform vec3 uCold, uAmber; varying float vA, vHi;
   void main(){ gl_FragColor = vec4(mix(uCold * .8, uAmber, vHi), vA); }`;
 const SPOKES_VS = `
-  attribute float aGroup, aT; uniform float uRoute[6], uActive; varying float vA, vT;
+  attribute float aGroup, aT; uniform float uRoute[6], uActive, uCore; varying float vA, vT;
   void main(){
-    float r = uRoute[int(aGroup + .5)];
+    float r = max(uRoute[int(aGroup + .5)], .75 * uCore);
     vA = .07 + .55 * r; if (uActive > -.5) vA *= .2; vT = aT;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
   }`;
@@ -142,6 +141,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     uPx: { value: renderer.getPixelRatio() },
     uHover: { value: -9 },
     uActive: { value: -9 },
+    /** 0–1: the name at the centre is hovered (every spoke lights). */
+    uCore: { value: 0 },
     uReveal: { value: reduce ? 1 : 0 },
     uAtlas: { value: atlas },
     uCold: { value: new THREE.Color('#dfe6ef') },
@@ -256,44 +257,20 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     camera.setViewOffset(W, H, rig.ox, rig.oy, W, H);
   }
 
-  // ---------------------------------------------------------------- DOM: labels, tokens, results, panels
+  // ---------------------------------------------------------------- DOM: labels and panels
   const labels = ids.map((id) => $<HTMLAnchorElement>(`a.lbl[data-c="${id}"]`));
   const items = labels.map((l) => l.parentElement as HTMLElement);
   const panels = ids.map((id) => document.getElementById(`p-${id}`) as HTMLElement);
-  const made: HTMLElement[] = [];
-  const make = (tag: string, cls: string, text: string) => {
-    const el = document.createElement(tag);
-    el.className = cls;
-    el.textContent = text;
-    root.appendChild(el);
-    made.push(el);
-    return el;
+  const core = $<HTMLButtonElement>('[data-core]');
+  let coreHot = 0;
+  // Box sizes for the label/name overlap test, measured on resize (never per frame).
+  const sizes = { core: [0, 0], labels: [] as number[][] };
+  const measure = () => {
+    sizes.core = [core.offsetWidth, core.offsetHeight];
+    sizes.labels = labels.map((l) => [l.offsetWidth, l.offsetHeight]);
   };
-  const tokens = ids.map((id) =>
-    config.tokens[id].map((word) => {
-      const el = make('span', 'tok', word);
-      el.setAttribute('aria-hidden', 'true');
-      return el;
-    }),
-  );
-  const tokenStars = ids.map((_, i) => {
-    const m = field.members[i] ?? [];
-    return config.tokens[ids[i] as SectionId].map(
-      (_w, k) => new THREE.Vector3(...(m[1 + ((k * 3) % (m.length - 1))] ?? m[0] ?? [0, 0, 0])),
-    );
-  });
-  const results = ids.map((id, i) => {
-    const b = make('button', 'res', '');
-    b.setAttribute('type', 'button');
-    b.tabIndex = -1;
-    b.setAttribute('aria-hidden', 'true');
-    b.innerHTML = '<b>✓</b> ';
-    b.append(`${id} · ${config.results[id].out}`);
-    b.addEventListener('click', () => open(i));
-    return b;
-  });
-  const core = $<HTMLElement>('[data-core]');
-  const readout = $<HTMLElement>('[data-readout]');
+  const sizeRo = new ResizeObserver(measure);
+  sizeRo.observe(core);
   const orch = $<HTMLElement>('#orch');
   const log = $<HTMLOListElement>('#orch-log');
   const st = $<HTMLElement>('[data-st]');
@@ -302,8 +279,15 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   const on = <E extends Event>(el: EventTarget, type: string, fn: (e: E) => void) =>
     el.addEventListener(type, fn as EventListener, { signal: ac.signal });
 
+  /** The hint goes once the visitor has done what it says. */
+  const touched = () => {
+    hero.dataset.touched = 'true';
+  };
   labels.forEach((l, i) => {
-    on(l, 'mouseenter', () => (keyHover = i));
+    on(l, 'mouseenter', () => {
+      keyHover = i;
+      touched();
+    });
     on(l, 'mouseleave', () => (keyHover = -1));
     on(l, 'focus', () => (keyHover = i));
     on(l, 'blur', () => (keyHover = -1));
@@ -312,6 +296,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       e.preventDefault();
       open(i);
     });
+  });
+  // A tool chip in the stack panel lights the projects that use it.
+  const projectsAt = ids.indexOf('projects');
+  on(document, 'tool:hover', (e: CustomEvent<string | null>) => {
+    keyHover = e.detail && config.projectTools.includes(e.detail) ? projectsAt : -1;
   });
   for (const b of root.querySelectorAll('[data-back]')) on(b, 'click', () => close());
   on(document, 'keydown', (e: KeyboardEvent) => {
@@ -363,6 +352,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   on(canvas, 'pointerdown', (e: PointerEvent) => {
+    touched();
     dragging = true;
     moved = 0;
     last = [e.clientX, e.clientY];
@@ -425,7 +415,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         li.className = 'ok';
         li.innerHTML = `<span>✓</span><span>${e.id}</span><span>${(e.ms / 1000).toFixed(2)}s</span><span>${e.tok} tok</span>`;
       }
-      results[i]?.classList.add('on');
+      labels[i]?.setAttribute('data-done', '');
       const job = jobs.find((j) => j.i === i && !j.done);
       if (job) job.done = true;
       document.dispatchEvent(new CustomEvent('agent:tokens', { detail: e.tok }));
@@ -448,7 +438,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     runNo++;
     orch.dataset.state = 'running';
     st.textContent = `run #${runNo}`;
-    for (const r of results) r.classList.remove('on');
+    for (const l of labels) l.removeAttribute('data-done');
     const events = planRun(task);
     const plan = events[0];
     ids.forEach((id, i) => {
@@ -458,8 +448,20 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     line('plan', `› ${esc(config.tasks[task])}`);
     cancel = scheduleRun(events, handle, { instant: reduce });
   }
+  // the centre: hover lights every spoke, a click reruns the introduction
+  on(core, 'mouseenter', () => {
+    coreHot = 1;
+    touched();
+  });
+  on(core, 'mouseleave', () => (coreHot = 0));
+  on(core, 'focus', () => (coreHot = 1));
+  on(core, 'blur', () => (coreHot = 0));
+  on(core, 'click', () => run('intro'));
   for (const b of root.querySelectorAll<HTMLButtonElement>('[data-task]'))
-    on(b, 'click', () => run(b.dataset.task as TaskKey));
+    on(b, 'click', () => {
+      touched();
+      run(b.dataset.task as TaskKey);
+    });
 
   /** One packet to a constellation, lighting it (section steps elsewhere on the page). */
   function fire(id: SectionId) {
@@ -579,6 +581,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     canvas.style.cursor = dragging ? 'grabbing' : hover > -1 ? 'pointer' : 'grab';
     uniforms.uHover.value = hover > -1 ? hover : -9;
 
+    // the name owns the centre: a label projected onto it steps back
+    const pc = project(origin);
+    const [cw, ch] = sizes.core as [number, number];
     proj.forEach((p, i) => {
       const s = THREE.MathUtils.clamp(190 / p.depth, mobile() ? 0.85 : 0.62, 1.7);
       const o = p.behind ? 0 : THREE.MathUtils.clamp(1.6 - p.depth / 230, 0.25, 1);
@@ -589,38 +594,17 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       label.style.setProperty('--o', o.toFixed(3));
       label.classList.toggle('hot', hover === i || active === i);
       label.classList.toggle('off', active > -1 && active !== i);
-      const res = results[i] as HTMLElement;
-      const rw = res.offsetWidth;
-      const rx = THREE.MathUtils.clamp(p.x - rw / 2, 12, W - rw - 12);
-      res.style.transform = `translate(${rx}px, ${p.y + p.rad * 0.8}px)`;
-      res.style.opacity = p.behind ? '0' : '';
+      const [lw = 0, lh = 0] = sizes.labels[i] ?? [];
+      const ly = p.y - p.rad * 0.75 - 10;
+      const under =
+        Math.abs(p.x - pc.x) < (cw + lw * s) / 2 && Math.abs(ly - pc.y) < (ch + lh * s) / 2;
+      label.classList.toggle('under', under);
     });
 
-    const show = active > -1 ? active : hover;
-    const placed: { x: number; y: number; w: number }[] = [];
-    tokens.forEach((list, i) => {
-      list.forEach((el, kk) => {
-        let lit = i === show;
-        if (lit) {
-          const p = project(tokenStars[i]?.[kk] as THREE.Vector3);
-          const w = el.offsetWidth || 90;
-          if (
-            placed.some((q) => Math.abs(q.y - p.y) < 24 && p.x < q.x + q.w + 6 && q.x < p.x + w + 6)
-          )
-            lit = false;
-          else {
-            placed.push({ x: p.x, y: p.y, w });
-            el.style.transform = `translate(${p.x + 10}px, ${p.y}px) translateY(-50%)`;
-          }
-        }
-        el.classList.toggle('on', lit);
-      });
-    });
-
-    const pc = project(origin);
-    core.style.transform = `translate(${pc.x + 22}px, ${pc.y - 8}px)`;
-    const deg = (r: number) => ((((r * 180) / Math.PI) % 360) + 360) % 360;
-    readout.textContent = `run #${runNo} · ${orch.dataset.state}\nsymbols ${(field.positions.length / 3).toLocaleString('en')} · clusters ${ids.length}\nθ ${deg(rig.theta).toFixed(1)}°  φ ${deg(rig.phi).toFixed(1)}°  r ${rig.r.toFixed(0)}`;
+    core.style.transform = `translate(${pc.x}px, ${pc.y}px) translate(-50%, -50%)`;
+    uniforms.uCore.value += (coreHot - uniforms.uCore.value) * Math.min(1, dt * (reduce ? 99 : 8));
+    const r = rig.r.toFixed(0);
+    if (root.dataset.r !== r) root.dataset.r = r;
 
     renderer.render(scene, camera);
     if (running()) raf = requestAnimationFrame(frame);
@@ -638,8 +622,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       ac.abort();
       io.disconnect();
       ro.disconnect();
+      sizeRo.disconnect();
       cancelAnimationFrame(raf);
-      for (const el of made) el.remove();
       renderer.dispose();
       atlas.dispose();
     },

@@ -1,8 +1,10 @@
 // SAMPLE: replace the bio, stack and experience in the content phase.
-// Shared by the about page and the hero's constellation panels.
+// Shared by the about page and the hero's constellation panels. The stack lives in ./stack.ts.
 import type { Locale } from '../i18n';
 
-export type About = { lede: string; bio: string[]; experience: [string, string][] };
+/** An experience row: role, years, and the one-line detail it opens to on hover. */
+export type Role = [string, string, string];
+export type About = { lede: string; bio: string[]; experience: Role[] };
 
 export const about: Record<Locale, About> = {
   en: {
@@ -12,8 +14,16 @@ export const about: Record<Locale, About> = {
       'Every project on this site states its baseline, how it was evaluated and what it cost to run.',
     ],
     experience: [
-      ['AI engineer · Company', '2025 — now'],
-      ['Software engineer · Company', '2021 — 2025'],
+      [
+        'AI engineer · Company',
+        '2025 — now',
+        'Placeholder: what you shipped and the number it moved.',
+      ],
+      [
+        'Software engineer · Company',
+        '2021 — 2025',
+        'Placeholder: the systems you owned and their scale.',
+      ],
     ],
   },
   es: {
@@ -23,16 +33,12 @@ export const about: Record<Locale, About> = {
       'Cada proyecto de este sitio dice su baseline, cómo se evaluó y cuánto costó operarlo.',
     ],
     experience: [
-      ['AI engineer · Empresa', '2025 — hoy'],
-      ['Software engineer · Empresa', '2021 — 2025'],
+      ['AI engineer · Empresa', '2025 — hoy', 'Ejemplo: qué lanzaste y qué cifra movió.'],
+      [
+        'Software engineer · Empresa',
+        '2021 — 2025',
+        'Ejemplo: los sistemas que llevaste y su escala.',
+      ],
     ],
   },
 };
-
-export const stack: [string, string][] = [
-  ['llms', 'claude, open-weight models'],
-  ['agents', 'tool use, mcp, planners'],
-  ['retrieval', 'pgvector, bm25, rerankers'],
-  ['evals', 'llm-as-judge, golden sets'],
-  ['code', 'python, typescript'],
-];

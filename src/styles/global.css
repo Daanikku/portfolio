@@ -299,6 +299,10 @@ header.bar .right {
 .hero[data-ready] .lbl.off {
   opacity: 0.18;
 }
+/* a label projected onto the name at the centre steps back until it is hovered */
+.hero[data-ready] .lbl.under:not(.hot) {
+  opacity: 0.2;
+}
 .js .hero:not([data-ready]) #systems {
   visibility: hidden;
 }
@@ -320,80 +324,80 @@ header.bar .right {
   position: static;
   visibility: visible;
 }
-.no-gl .hero :is(#gl, .readout, .hint, .core, .cpanels, .tasks, #orch-log) {
+.no-gl .hero :is(#gl, .hint, .core, .cpanels, .tasks, #orch-log, .lbl-x) {
   display: none;
 }
-.tok,
-.res {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 3;
-  font: 11px / 1 var(--font-mono);
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.3s;
-}
-.tok {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
-  padding: 4px 6px;
-}
-.tok.on {
-  opacity: 1;
-}
-.res {
-  color: var(--fg);
-  background: color-mix(in srgb, var(--bg) 90%, transparent);
-  border: 1px solid color-mix(in srgb, var(--signal) 35%, transparent);
-  padding: 6px 8px;
-  cursor: pointer;
-}
-.res.on {
-  opacity: 1;
-  pointer-events: auto;
-}
-.res:hover {
+/* a finished agent: its diamond fills, no extra text */
+.lbl[data-done]::before {
+  background: var(--accent);
   border-color: var(--accent);
 }
-.res b {
-  font-weight: 400;
-  color: var(--accent);
+/* hover card: the first three real tokens of the constellation, under its label */
+.lbl-x {
+  display: none;
 }
+.hero[data-ready] .lbl-x {
+  position: absolute;
+  left: 0;
+  top: 20px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  transform: translate(-50%, -4px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+.lbl-x i {
+  font: normal 11px / 1 var(--font-mono);
+  white-space: nowrap;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  padding: 4px 6px;
+}
+.hero[data-ready]:not(.is-open) .lbl.hot:not(.off) + .lbl-x {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+/* the centre: the name is the largest type in the hero (labels are 15px) */
 .core {
   position: absolute;
   left: 0;
   top: 0;
-  z-index: 2;
-  pointer-events: none;
-  font: 500 12px / 1 var(--display);
-  font-stretch: 85%;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.core small {
-  display: block;
-  margin-top: 5px;
-  font: 10px / 1 var(--font-mono);
-  letter-spacing: 0.04em;
-  text-transform: none;
-  color: var(--signal);
-}
-.readout {
-  position: absolute;
-  top: var(--hero-top);
-  right: var(--pad);
-  z-index: 2;
+  z-index: 3;
+  padding: 18px 28px;
   margin: 0;
-  font-size: 11px;
-  line-height: 1.7;
-  color: var(--dim);
-  text-align: right;
-  white-space: pre;
-  pointer-events: none;
+  font: 600 clamp(28px, 2.6vw, 40px) / 0.9 var(--display);
+  font-stretch: 78%;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--fg);
+  /* the spokes meet under the name; a soft dark halo keeps it readable */
+  background: radial-gradient(closest-side, var(--bg) 55%, transparent);
+  border: 0;
+  cursor: pointer;
+  text-shadow: 0 0 24px var(--bg);
+  transition:
+    color 0.2s,
+    opacity 0.4s;
+}
+.core:hover,
+.core:focus-visible {
+  color: var(--accent);
+}
+/* one word a line; spans, since `.js .js-only` resets the button's display */
+.core span {
+  display: block;
+}
+.core:active span {
+  transform: translateY(1px);
 }
 .hint {
   position: absolute;
@@ -408,6 +412,10 @@ header.bar .right {
   text-align: right;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+  transition: opacity 0.4s;
+}
+.hero[data-touched] .hint {
+  opacity: 0;
 }
 /* the orchestrator card */
 .orch {
@@ -546,7 +554,7 @@ header.bar .right {
   background: var(--signal);
   color: var(--bg);
 }
-.hero.is-open :is(.orch, .core, .res, .hint, .readout) {
+.hero.is-open :is(.orch, .core, .hint) {
   opacity: 0 !important;
   pointer-events: none !important;
 }
@@ -622,6 +630,12 @@ header.bar .right {
   color: var(--muted);
   text-align: right;
 }
+.cpanel .areas {
+  margin: 0 0 24px;
+}
+.cpanel .proj.tool-hit {
+  border-color: var(--accent);
+}
 .cpanel .proj {
   display: block;
   margin: 0 0 12px;
@@ -693,9 +707,7 @@ header.bar .right {
     top: var(--hero-top);
     bottom: auto;
   }
-  .tasks p,
-  .js .readout,
-  .res {
+  .tasks p {
     display: none;
   }
   .lbl {
@@ -909,9 +921,156 @@ section.block {
   display: block;
   margin-bottom: 14px;
 }
+/* kicker: meta level, one per block; the number (when there is one) carries the accent */
 .label {
+  font: 400 var(--fs-xs) / 1.4 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.label b {
+  font-weight: 400;
   color: var(--accent);
-  font-size: var(--fs-md);
+  margin-right: 10px;
+}
+.label a {
+  margin-left: 14px;
+  color: var(--accent);
+}
+.label a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.sec-foot {
+  margin-top: 40px;
+}
+
+/* ---------- tool chips: every chip links to the projects that use it ---------- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  font: 400 var(--fs-xs) / 1.2 var(--font-mono);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition:
+    color 0.2s,
+    border-color 0.2s,
+    transform 0.15s;
+}
+.chip:hover,
+.chip:focus-visible,
+.chip.on {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.chip:active {
+  transform: translateY(1px);
+}
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  font-size: var(--fs-xs);
+  color: var(--dim);
+}
+.filter[hidden] {
+  display: none;
+}
+
+/* ---------- stack by area (about + the hero's stack panel) ---------- */
+.areas {
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+.areas > div {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.areas dt {
+  padding-top: 4px;
+  font: 600 var(--fs-sm) / 1.2 var(--display);
+  font-stretch: 85%;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg);
+}
+.areas dd {
+  margin: 0;
+}
+.used-h {
+  display: block;
+  margin: 36px 0 12px;
+}
+.used {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.used li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  transition: opacity 0.2s;
+}
+.used a:hover {
+  color: var(--accent);
+}
+.used b {
+  font-weight: 400;
+  color: var(--accent);
+}
+.used li.tool-hit a {
+  color: var(--accent);
+}
+:is(.used li, .index li).tool-miss {
+  opacity: 0.3;
+}
+
+/* about: roles open to their detail */
+.list.roles li {
+  display: block;
+  padding: 0;
+}
+.roles summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  list-style: none;
+  cursor: pointer;
+}
+.roles summary::-webkit-details-marker {
+  display: none;
+}
+.roles summary > :last-child {
+  color: var(--dim);
+  text-align: right;
+}
+.roles summary:hover > :first-child,
+.roles details[open] summary > :first-child {
+  color: var(--accent);
+}
+.roles details p {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font: 400 var(--fs-sm) / 1.6 var(--font-sans);
 }
 
 /* ---------- project index ---------- */
@@ -921,13 +1080,13 @@ section.block {
   padding: 0;
   border-top: 1px solid var(--border);
 }
-.index a {
+.index > li > a {
   display: grid;
-  grid-template-columns: 60px 1.3fr 1.4fr 1fr 60px 30px;
+  border-bottom: 0;
+  grid-template-columns: 60px 2fr 1fr 60px 30px;
   gap: 20px;
   align-items: baseline;
   padding: 26px 0;
-  border-bottom: 1px solid var(--border);
   transition:
     padding 0.3s,
     background 0.3s,
@@ -942,12 +1101,53 @@ section.block {
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
+.index .m b {
+  display: block;
+  font: 600 var(--fs-lg) / 1.1 var(--display);
+  font-stretch: 85%;
+  color: var(--accent);
+}
+.index .m small {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: var(--dim);
+}
+.index li {
+  border-bottom: 1px solid var(--border);
+  transition:
+    opacity 0.3s,
+    background 0.3s;
+}
+.index li.off {
+  opacity: 0.18;
+}
+/* the row's detail: collapsed until hover or focus (always open on touch screens) */
+.index .x {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+.index .x > div {
+  overflow: hidden;
+  padding-left: 80px;
+}
 .index .d {
+  max-width: 62ch;
+  margin: 0 0 14px;
   font: 400 var(--fs-md) / 1.5 var(--font-sans);
   color: var(--muted);
 }
-.index .m {
-  color: var(--accent);
+.index .x .chips {
+  padding-bottom: 24px;
+}
+.index li:is(:hover, :focus-within) .x {
+  grid-template-rows: 1fr;
+}
+@media (hover: none) {
+  .index .x {
+    grid-template-rows: 1fr;
+  }
 }
 .index .y {
   color: var(--dim);
@@ -955,18 +1155,18 @@ section.block {
 .index .arrow {
   transition: transform 0.3s;
 }
-.index a:hover,
-.index a:focus-visible {
+.index > li:hover > a,
+.index > li > a:focus-visible {
   padding-left: 16px;
   padding-right: 16px;
   background: var(--accent-fill);
   color: var(--on-accent);
 }
-.index a:hover :is(.d, .n, .m, .y),
-.index a:focus-visible :is(.d, .n, .m, .y) {
+.index > li:hover > a :is(.n, .m, .m b, .m small, .y),
+.index > li > a:focus-visible :is(.n, .m, .m b, .m small, .y) {
   color: var(--on-accent);
 }
-.index a:hover .arrow {
+.index > li:hover > a .arrow {
   transform: translateX(6px);
 }
 .peek {
@@ -1210,11 +1410,16 @@ section.block {
   letter-spacing: -0.03em;
 }
 .stat span {
-  color: var(--muted);
+  display: block;
+  margin-top: 10px;
+  color: var(--dim);
   font-size: var(--fs-xs);
 }
 
 /* ---------- case study page + prose ---------- */
+.case-head .label {
+  margin: 32px 0 0;
+}
 .case-head h1 {
   margin: 36px 0 24px;
 }
@@ -1227,12 +1432,29 @@ section.block {
 .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
-  margin-top: 24px;
+  align-items: center;
+  gap: 16px 32px;
+  margin-top: 28px;
   color: var(--dim);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
 }
-.meta a {
+.meta p {
+  margin: 0;
+}
+.meta .metric b {
+  display: block;
+  font: 600 var(--fs-lg) / 1.1 var(--display);
+  font-stretch: 85%;
+  color: var(--accent);
+}
+.meta .metric small {
+  font-size: var(--fs-xs);
+}
+.meta .when {
+  display: flex;
+  gap: 18px;
+}
+.meta .when a {
   color: var(--accent);
 }
 .notice {
@@ -1428,12 +1650,14 @@ footer.site .row2 a:hover {
     flex-direction: column;
     align-items: flex-start;
   }
-  .index a {
+  .index > li > a {
     grid-template-columns: 40px 1fr 24px;
   }
-  .index .d,
   .index .y {
     display: none;
+  }
+  .index .x > div {
+    padding-left: 60px;
   }
   .index .m {
     grid-column: 2;

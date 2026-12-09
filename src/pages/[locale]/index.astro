@@ -32,17 +32,13 @@ const show = teaser && showcase[teaser.key];
   <section class="block wrap" id="work" aria-labelledby="work-h" data-session>
     <SessionStep
       prompt={t(locale, 'home.work.prompt')}
-      tool={{
-        name: 'Glob',
-        args: 'projects/*.mdx, featured=true',
-        result: `${work.length} ${t(locale, 'projects.items')} · ${t(locale, 'home.work.out')}`,
-      }}
+      tool={{ name: 'Glob', args: 'projects/*.mdx, featured=true' }}
       node="projects"
     />
     <div class="sec-head">
       <div>
         <span class="label" data-step>
-          {t(locale, 'home.work.label')}
+          <b>01</b> {t(locale, 'home.work.label')}
         </span>
         <AsciiTitle id="work-h" text={t(locale, 'home.work.title')} size="page" />
       </div>
@@ -62,16 +58,11 @@ const show = teaser && showcase[teaser.key];
         <div class="sec-head">
           <div>
             <span class="label" data-step>
-              {t(locale, 'home.trace.label')} · {teaser.key}
+              <b>02</b> {t(locale, 'home.trace.label')}
             </span>
             <AsciiTitle id="trace-h" text={t(locale, 'home.trace.title')} size="page" />
           </div>
-          <p data-step>
-            {show.lede[locale]}{' '}
-            <a class="label" href={localizePath(`/projects/${teaser.key}`, locale)}>
-              → {t(locale, 'home.trace.more')}
-            </a>
-          </p>
+          <p data-step>{show.lede[locale]}</p>
         </div>
         <div class="case" data-step>
           <EvalRun {...show.evalRun} />
@@ -81,6 +72,12 @@ const show = teaser && showcase[teaser.key];
         </div>
         <div data-step>
           <StatRow stats={show.stats[locale]} />
+          <div class="ctas sec-foot">
+            <a class="btn" href={localizePath(`/projects/${teaser.key}`, locale)}>
+              <i>/</i>
+              {t(locale, 'home.trace.more')} →
+            </a>
+          </div>
         </div>
       </section>
     )

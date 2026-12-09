@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { about, stack } from '../../src/data/about';
+import { about } from '../../src/data/about';
 import { RESULTS, SECTIONS, TASKS, TOKENS } from '../../src/data/constellation';
+import { AREAS, TOOLS, toolId } from '../../src/data/stack';
 
 const ids = ['about', 'experience', 'projects', 'stack', 'writing', 'contact'] as const;
 
@@ -10,7 +11,7 @@ describe('constellation data', () => {
     expect(SECTIONS.map((s) => s.n)).toEqual([14, 16, 22, 20, 12, 11]);
   });
 
-  it('gives every agent its tokens, latency and output in both locales', () => {
+  it('gives every agent its token count and latency', () => {
     const cost = Object.fromEntries(ids.map((id) => [id, [RESULTS[id].tok, RESULTS[id].ms]]));
     expect(cost).toEqual({
       about: [212, 420],
@@ -20,10 +21,6 @@ describe('constellation data', () => {
       writing: [141, 380],
       contact: [173, 350],
     });
-    for (const id of ids) {
-      expect(RESULTS[id].out.en.length).toBeGreaterThan(0);
-      expect(RESULTS[id].out.es.length).toBeGreaterThan(0);
-    }
   });
 
   it('routes each task to its agents', () => {
@@ -53,6 +50,18 @@ describe('constellation data', () => {
   it('shares the about copy across locales', () => {
     expect(about.en.experience.length).toBe(about.es.experience.length);
     expect(about.en.bio.length).toBeGreaterThan(0);
-    expect(stack.map(([k]) => k)).toEqual(['llms', 'agents', 'retrieval', 'evals', 'code']);
+  });
+
+  it('groups every tool under a known area, each id once', () => {
+    expect(AREAS).toEqual(['llms', 'agents', 'retrieval', 'evals', 'code']);
+    for (const t of TOOLS) expect(AREAS).toContain(t.area);
+    expect(new Set(TOOLS.map((t) => t.id)).size).toBe(TOOLS.length);
+  });
+
+  it('maps project stack values onto tool ids', () => {
+    expect(toolId('claude-haiku-5-5')).toBe('claude');
+    expect(toolId('cohere-rerank')).toBe('rerank');
+    expect(toolId('PGVector')).toBe('pgvector');
+    expect(toolId('langgraph')).toBe('langgraph');
   });
 });

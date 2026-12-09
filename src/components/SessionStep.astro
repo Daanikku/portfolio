@@ -18,7 +18,7 @@ const { prompt, tool, node } = Astro.props;
         <b>{tool.name}</b>
         <span>({tool.args})</span>
       </div>
-      <div class="tool-out">{tool.result}</div>
+      {tool.result && <div class="tool-out">{tool.result}</div>}
     </div>
   )
 }

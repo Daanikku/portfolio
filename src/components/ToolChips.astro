@@ -1,0 +1,26 @@
+---
+// A row of tool chips. Each chip is a link to the projects that use the tool
+// (`/projects?tool=<id>`), so it works without JS; src/scripts/tool-filter.ts adds the hover
+// highlight across the page.
+import { type Locale, localizePath } from '../i18n';
+
+type Props = { locale: Locale; tools: { id: string; label: string }[]; class?: string };
+const { locale, tools, class: cls } = Astro.props;
+const href = (id: string) => `${localizePath('/projects', locale)}?tool=${encodeURIComponent(id)}`;
+---
+
+<ul class:list={['chips', cls]}>
+  {
+    tools.map((t) => (
+      <li>
+        <a class="chip" href={href(t.id)} data-tool={t.id}>
+          {t.label}
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+<script>
+  import '../scripts/tool-filter';
+</script>

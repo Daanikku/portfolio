@@ -2,9 +2,12 @@
 import AsciiTitle from '../../components/AsciiTitle.astro';
 import PersonJsonLd from '../../components/PersonJsonLd.astro';
 import SessionStep from '../../components/SessionStep.astro';
-import { about, stack } from '../../data/about';
-import { type Locale, locales, t } from '../../i18n';
+import ToolChips from '../../components/ToolChips.astro';
+import { about } from '../../data/about';
+import { AREAS, toolId, toolsIn } from '../../data/stack';
+import { type Locale, locales, localizePath, t } from '../../i18n';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getProjects } from '../../lib/content';
 import { cvPath, site } from '../../site';
 
 export function getStaticPaths() {
@@ -14,6 +17,7 @@ export function getStaticPaths() {
 const locale = Astro.params.locale as Locale;
 
 const copy = about[locale];
+const projects = await getProjects(locale);
 ---
 
 <BaseLayout title={`${t(locale, 'about.title')} — ${site.name}`} description={copy.lede} locale={locale}>
@@ -45,15 +49,52 @@ const copy = about[locale];
       </div>
       <div class="cols">
         <div>
-          <h2 class="label" id="stack">// {t(locale, 'about.stack')}</h2>
-          <ul class="list">
-            {stack.map(([k, v]) => <li><span>{k}</span><span>{v}</span></li>)}
-          </ul>
+          <h2 class="label" id="stack"><b>01</b> {t(locale, 'about.stack')}</h2>
+          <dl class="areas">
+            {
+              AREAS.map((a) => (
+                <div>
+                  <dt>{a}</dt>
+                  <dd>
+                    <ToolChips locale={locale} tools={toolsIn(a)} />
+                  </dd>
+                </div>
+              ))
+            }
+          </dl>
+          {
+            projects.length > 0 && (
+              <>
+                <h3 class="label used-h">{t(locale, 'about.used')}</h3>
+                <ul class="used">
+                  {projects.map(({ key, entry }) => (
+                    <li data-tools={entry.data.stack.map(toolId).join(' ')}>
+                      <a href={localizePath(`/projects/${key}`, locale)}>{entry.data.title}</a>
+                      {entry.data.metric && <b>{entry.data.metric.value}</b>}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )
+          }
         </div>
         <div>
-          <h2 class="label" id="experience">// {t(locale, 'about.experience')}</h2>
-          <ul class="list">
-            {copy.experience.map(([k, v]) => <li><span>{k}</span><span>{v}</span></li>)}
+          <h2 class="label" id="experience"><b>02</b> {t(locale, 'about.experience')}</h2>
+          {/* each role opens to its detail: click, Enter, or hover with a mouse (tool-filter.ts) */}
+          <ul class="list roles">
+            {
+              copy.experience.map(([k, v, d]) => (
+                <li>
+                  <details data-hover-open>
+                    <summary>
+                      <span>{k}</span>
+                      <span>{v}</span>
+                    </summary>
+                    <p>{d}</p>
+                  </details>
+                </li>
+              ))
+            }
           </ul>
         </div>
       </div>

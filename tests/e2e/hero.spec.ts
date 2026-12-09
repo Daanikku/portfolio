@@ -40,6 +40,18 @@ test('a label opens its panel; Esc closes it and returns focus to the label', as
   );
 });
 
+test('agents finish without floating text; a label opens its tokens on hover', async ({ page }) => {
+  await page.goto('/en/');
+  await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
+  await expect(page.locator('.res, .tok, [data-readout]')).toHaveCount(0);
+  await expect(page.locator('a.lbl[data-done]')).toHaveCount(6);
+  const card = page.locator('a.lbl[data-c="stack"] + .lbl-x');
+  await expect(card).toHaveCSS('opacity', '0');
+  await page.locator('a.lbl[data-c="stack"]').hover({ force: true });
+  await expect(card).toHaveCSS('opacity', '1');
+  await expect(card).toContainText('python');
+});
+
 test('a task chip routes the run to its agents', async ({ page }) => {
   await page.goto('/en/');
   await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
@@ -111,9 +123,15 @@ test.describe('resilience', () => {
     await page.goto('/en/');
     await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
     await page.locator('a.lbl[data-c="stack"]').click({ force: true });
-    await expect(page.locator('[data-readout]')).toContainText('r 46', { timeout: 5000 });
+    // the camera eases in, so allow one unit either side (software GL is slow under load)
+    const r = () => page.locator('[data-constellation]').evaluate((el) => Number(el.dataset.r));
+    await expect
+      .poll(async () => Math.abs((await r()) - 46), { timeout: 10_000 })
+      .toBeLessThanOrEqual(1);
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.locator('[data-readout]')).toContainText('r 60', { timeout: 5000 });
+    await expect
+      .poll(async () => Math.abs((await r()) - 60), { timeout: 10_000 })
+      .toBeLessThanOrEqual(1);
   });
 
   test('rapid task chips leave only the last run in the log', async ({ page }) => {
@@ -160,4 +178,25 @@ test.describe('resilience', () => {
       for (const node of nodes) expect(ids).toContain(node);
     }
   });
+});
+
+test('the name is the centre: the largest type in the hero, and it reruns the intro', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/en/');
+  await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
+  const core = page.locator('[data-core]');
+  await expect(core).toHaveText(/Daniel\s*Cardona/i);
+  await expect(page.locator('.hero')).not.toContainText(/orchestrator/i);
+  const size = (sel: string) =>
+    page
+      .locator(sel)
+      .first()
+      .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+  expect(await size('[data-core]')).toBeGreaterThan(2 * (await size('a.lbl')) - 4);
+  await page.locator('button[data-task="rag"]').click();
+  await expect(page.locator('#orch-log li').last()).toContainText('2/2 agents', { timeout: 8000 });
+  await core.click();
+  await expect(page.locator('#orch-log li').last()).toContainText('6/6 agents', { timeout: 8000 });
 });

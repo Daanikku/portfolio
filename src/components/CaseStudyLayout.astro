@@ -1,15 +1,18 @@
 ---
+import { toolId } from '../data/stack';
 import { type Locale, localizePath, t } from '../i18n';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import type { LocalizedEntry } from '../lib/content';
 import AsciiTitle from './AsciiTitle.astro';
 import SessionStep from './SessionStep.astro';
+import ToolChips from './ToolChips.astro';
 import UntranslatedNotice from './UntranslatedNotice.astro';
 
 type Props = { locale: Locale; item: LocalizedEntry<'projects'> };
 const { locale, item } = Astro.props;
 const { data } = item.entry;
 const links = (['repo', 'demo', 'post'] as const).filter((k) => data.links[k]);
+const tools = data.stack.map((v) => ({ id: toolId(v), label: v }));
 ---
 
 <BaseLayout
@@ -22,23 +25,32 @@ const links = (['repo', 'demo', 'post'] as const).filter((k) => data.links[k]);
     <header class="case-head" data-session>
       <SessionStep
         prompt={`open projects/${item.key}`}
-        tool={{ name: 'Read', args: `projects/${item.locale}/${item.key}.mdx`, result: data.summary }}
+        tool={{ name: 'Read', args: `projects/${item.locale}/${item.key}.mdx` }}
         node="projects"
       />
       <div>
         <p class="label" data-step>
-          {t(locale, 'case.label')} · <a href={localizePath('/projects', locale)}>{t(locale, 'case.back')}</a>
+          {t(locale, 'case.label')} <a href={localizePath('/projects', locale)}>← {t(locale, 'case.back')}</a>
         </p>
         <AsciiTitle as="h1" text={data.title} size="page" />
       </div>
       <p class="lede" data-step>{data.summary}</p>
       <div data-step>
-        <p class="meta">
-          <span>{data.date.getUTCFullYear()}</span>
-          {data.metric && <span class="m">{data.metric.label} {data.metric.value}</span>}
-          <span>{t(locale, 'case.stack')}: {data.stack.join(' · ')}</span>
-          {links.map((k) => <a href={data.links[k]}>/{t(locale, `case.${k}`)} ↗</a>)}
-        </p>
+        <div class="meta">
+          {
+            data.metric && (
+              <p class="metric">
+                <b>{data.metric.value}</b>
+                <small>{data.metric.label}</small>
+              </p>
+            )
+          }
+          <ToolChips locale={locale} tools={tools} />
+          <p class="when">
+            <span>{data.date.getUTCFullYear()}</span>
+            {links.map((k) => <a href={data.links[k]}>/{t(locale, `case.${k}`)} ↗</a>)}
+          </p>
+        </div>
         {item.isFallback && <UntranslatedNotice locale={locale} />}
       </div>
     </header>
