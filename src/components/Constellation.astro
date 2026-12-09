@@ -7,7 +7,7 @@ import { RESULTS, SECTIONS, TASKS, TOKENS } from '../data/constellation';
 import { AREAS, toolId, toolsIn } from '../data/stack';
 import { type Locale, localizePath, t } from '../i18n';
 import { getProjects, getWriting } from '../lib/content';
-import { site } from '../site';
+import { cvPath, site } from '../site';
 import ToolChips from './ToolChips.astro';
 import type { TaskKey } from './types';
 
@@ -67,7 +67,7 @@ const config = {
     <ol>
       {
         SECTIONS.map((s, i) => (
-          <li>
+          <li id={s.id === 'contact' ? 'contact' : undefined}>
             <a class="lbl" href={s.href(locale)} data-c={s.id} aria-controls={`p-${s.id}`}>
               {t(locale, `hero.sec.${s.id}`)} <small>0{i + 1}</small>
             </a>
@@ -165,6 +165,12 @@ const config = {
                   <span>linkedin</span>
                   <a href={site.linkedin} rel="me">
                     linkedin
+                  </a>
+                </li>
+                <li>
+                  <span>cv</span>
+                  <a href={cvPath(locale)} download>
+                    cv.pdf
                   </a>
                 </li>
               </ul>

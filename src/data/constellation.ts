@@ -3,6 +3,7 @@
 // the orchestrator can route.
 import type { SectionId, TaskKey } from '../components/types';
 import { type Locale, localizePath } from '../i18n';
+import { site } from '../site';
 
 export type Section = { id: SectionId; n: number; href: (l: Locale) => string };
 
@@ -12,7 +13,7 @@ export const SECTIONS: Section[] = [
   { id: 'projects', n: 22, href: (l) => localizePath('/projects', l) },
   { id: 'stack', n: 20, href: (l) => `${localizePath('/about', l)}#stack` },
   { id: 'writing', n: 12, href: (l) => localizePath('/writing', l) },
-  { id: 'contact', n: 11, href: () => '#contact' },
+  { id: 'contact', n: 11, href: () => `mailto:${site.email}` },
 ];
 
 /** Real words that surface on the stars of a hovered constellation. */

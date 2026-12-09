@@ -614,6 +614,16 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   setRunning();
   run('intro');
 
+  // The home has no footer: `#contact` (the header link, a shared URL) opens the contact panel.
+  // The hash is cleared so the same link works again.
+  const fromHash = () => {
+    if (location.hash !== '#contact') return;
+    open(ids.indexOf('contact'));
+    history.replaceState(null, '', location.pathname + location.search);
+  };
+  on(window, 'hashchange', fromHash);
+  fromHash();
+
   return {
     run,
     fire,

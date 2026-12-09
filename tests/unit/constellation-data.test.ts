@@ -37,7 +37,7 @@ describe('constellation data', () => {
     expect(href('projects')).toBe('/es/projects/');
     expect(href('stack')).toBe('/es/about/#stack');
     expect(href('writing')).toBe('/es/writing/');
-    expect(href('contact')).toBe('#contact');
+    expect(href('contact')).toBe('mailto:hello@example.com');
   });
 
   it('has four to six hover tokens per constellation', () => {
