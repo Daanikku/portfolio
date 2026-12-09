@@ -133,7 +133,6 @@ test('/graph reruns the orchestrator in the hero', async ({ page }) => {
   await page.goto('/en/');
   const orch = page.locator('#orch');
   await expect(orch).toHaveAttribute('data-state', 'done', { timeout: 8000 });
-  const before = await orch.locator('[data-st]').textContent();
   // the rerun happens in place: no navigation
   await page.evaluate(() => {
     (window as unknown as { stay: number }).stay = 1;
@@ -143,8 +142,7 @@ test('/graph reruns the orchestrator in the hero', async ({ page }) => {
   await box.press('Enter');
   await expect(orch).toHaveAttribute('data-state', 'running');
   await expect(orch).toHaveAttribute('data-state', 'done', { timeout: 8000 });
-  await expect(page.locator('#orch-log li').first()).toContainText('introduce yourself');
-  expect(await page.locator('#orch-log li').last().textContent()).toContain('6/6 agents');
-  expect(before).toBe('done');
+  await expect(page.locator('a.lbl[data-done]')).toHaveCount(6);
+  await expect(page.locator('[data-task="intro"]')).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => (window as unknown as { stay?: number }).stay)).toBe(1);
 });

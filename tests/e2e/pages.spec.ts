@@ -258,16 +258,38 @@ for (const [width, height] of [
   [1440, 760],
   [1280, 720],
 ]) {
-  test(`the orchestrator card clears the header at ${width}×${height}`, async ({ page }) => {
+  test(`the task chips sit bottom left, above the dock, at ${width}×${height}`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/es/');
-    const [header, copy] = await page.evaluate(() => [
-      document.querySelector('header.bar')?.getBoundingClientRect().bottom ?? 0,
-      document.querySelector('#orch')?.getBoundingClientRect().top ?? 0,
-    ]);
-    expect(copy).toBeGreaterThan(header + 16);
+    await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+    const [bottom, left, dockTop, pad] = await page.evaluate(() => {
+      const tasks = document.querySelector('.tasks') as HTMLElement;
+      const r = tasks.getBoundingClientRect();
+      const dock = document.querySelector('[data-dock] form')?.getBoundingClientRect().top ?? 0;
+      return [r.bottom, r.left, dock, Number.parseFloat(getComputedStyle(tasks).left)];
+    });
+    expect(bottom).toBeLessThanOrEqual(dockTop - 8);
+    expect(Math.abs(left - pad)).toBeLessThanOrEqual(1);
   });
 }
+
+test('the name sits at the horizontal centre of the home', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/en/');
+  await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+  await expect
+    .poll(
+      () =>
+        page.locator('[data-core]').evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return Math.abs(r.left + r.width / 2 - window.innerWidth / 2);
+        }),
+      { timeout: 8000 },
+    )
+    .toBeLessThanOrEqual(1440 * 0.02);
+});
 
 test('banner lines leave room for descenders before the next line', async ({ page }) => {
   // the long sample title wraps to two banner lines

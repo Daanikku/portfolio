@@ -11,8 +11,6 @@ export type Config = {
   results: Record<SectionId, { tok: number; ms: number }>;
   /** Tool ids some project uses; hovering one in the stack panel lights `projects`. */
   projectTools: string[];
-  tasks: Record<TaskKey, string>;
-  text: { plan: string; agents: string; done: string };
 };
 
 export type Constellation = {
@@ -217,10 +215,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   // the fixed prompt dock covers the bottom of the hero: lift the scene by half its height
   const dock = () =>
     Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-h')) || 0;
-  const homeOffset = (): [number, number] =>
-    W / H < 1
-      ? [0, (W < 768 ? -H * 0.06 : H * 0.12) + dock() / 2]
-      : [-W * (W < 1280 ? 0.17 : 0.1), dock() / 2];
+  // the name sits at the centre; on portrait screens the task chips take the bottom, so lift it
+  const homeOffset = (): [number, number] => [
+    0,
+    (W / H < 1 ? H * (W < 768 ? 0.04 : 0.12) : 0) + dock() / 2,
+  ];
 
   function resize() {
     W = hero.clientWidth;
@@ -272,8 +271,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   const sizeRo = new ResizeObserver(measure);
   sizeRo.observe(core);
   const orch = $<HTMLElement>('#orch');
-  const log = $<HTMLOListElement>('#orch-log');
-  const st = $<HTMLElement>('[data-st]');
 
   const ac = new AbortController();
   const on = <E extends Event>(el: EventTarget, type: string, fn: (e: E) => void) =>
@@ -386,46 +383,23 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   type Job = { i: number; start: number; dur: number; done: boolean };
   const jobs: Job[] = [];
   let clock = 0;
-  let runNo = 410;
   let cancel = () => {};
-  const line = (cls: string, html: string) => {
-    const li = document.createElement('li');
-    li.className = cls;
-    li.innerHTML = html;
-    log.appendChild(li);
-    return li;
-  };
-  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-  const sent: Partial<Record<SectionId, HTMLLIElement>> = {};
-
   function handle(e: RunEvent) {
-    if (e.kind === 'plan') {
-      line('plan', `${config.text.plan} → ${e.route.map((id) => `<em>${id}</em>`).join(', ')}`);
-    } else if (e.kind === 'dispatch') {
+    if (e.kind === 'plan') return;
+    if (e.kind === 'dispatch') {
       const i = ids.indexOf(e.id);
       route[i] = 1;
-      sent[e.id] = line('go', `<span>↗</span><span>${e.id}</span><span>…</span><span></span>`);
       if (!reduce) jobs.push({ i, start: clock, dur: config.results[e.id].ms / 1000, done: false });
     } else if (e.kind === 'return') {
       const i = ids.indexOf(e.id);
       litGoal[i] = 1;
       route[i] = 0.45;
-      const li = sent[e.id];
-      if (li) {
-        li.className = 'ok';
-        li.innerHTML = `<span>✓</span><span>${e.id}</span><span>${(e.ms / 1000).toFixed(2)}s</span><span>${e.tok} tok</span>`;
-      }
       labels[i]?.setAttribute('data-done', '');
       const job = jobs.find((j) => j.i === i && !j.done);
       if (job) job.done = true;
       document.dispatchEvent(new CustomEvent('agent:tokens', { detail: e.tok }));
     } else {
       orch.dataset.state = 'done';
-      st.textContent = config.text.done;
-      line(
-        'sum',
-        `${esc(config.text.done)} · ${e.agents}/${e.agents} ${esc(config.text.agents)} · ${e.tok.toLocaleString('en')} tok · ${(e.ms / 1000).toFixed(1)}s`,
-      );
     }
   }
 
@@ -434,10 +408,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     jobs.length = 0;
     for (const b of root.querySelectorAll<HTMLButtonElement>('[data-task]'))
       b.setAttribute('aria-pressed', String(b.dataset.task === task));
-    log.textContent = '';
-    runNo++;
     orch.dataset.state = 'running';
-    st.textContent = `run #${runNo}`;
     for (const l of labels) l.removeAttribute('data-done');
     const events = planRun(task);
     const plan = events[0];
@@ -445,7 +416,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       litGoal[i] = plan?.kind === 'plan' && plan.route.includes(id) ? 0.28 : 0.12;
       route[i] = 0;
     });
-    line('plan', `› ${esc(config.tasks[task])}`);
     cancel = scheduleRun(events, handle, { instant: reduce });
   }
   // the centre: hover lights every spoke, a click reruns the introduction

@@ -27,35 +27,29 @@ const config = {
   sections: SECTIONS.map((s) => s.id),
   results: RESULTS,
   projectTools,
-  tasks: Object.fromEntries(tasks.map((k) => [k, t(locale, `hero.task.${k}`)])),
-  text: {
-    plan: t(locale, 'hero.log.plan'),
-    agents: t(locale, 'hero.log.agents'),
-    done: t(locale, 'hero.state.done'),
-  },
 };
 ---
 
 <div class="cn" data-constellation data-config={JSON.stringify(config)}>
   <canvas id="gl" class="js-only" aria-hidden="true"></canvas>
 
-  <aside class="orch" id="orch" data-state="idle" aria-label={t(locale, 'hero.orch')}>
-    <header>
-      <b>{t(locale, 'hero.orch')}</b><span class="st" data-st>{t(locale, 'hero.state.idle')}</span>
-    </header>
-    <p class="sys"><i>system:</i> {t(locale, 'hero.system')}</p>
-    <ol class="js-only" id="orch-log" aria-live="polite"></ol>
-    <div class="tasks js-only" role="group" aria-label={t(locale, 'hero.route')}>
-      <p>› {t(locale, 'hero.route')}</p>
-      {
-        tasks.map((k) => (
-          <button type="button" data-task={k} aria-pressed={k === 'intro' ? 'true' : 'false'}>
-            {t(locale, `hero.task.${k}`)}
-          </button>
-        ))
-      }
-    </div>
-  </aside>
+  {/* the run's tasks, bottom left; data-state (idle | running | done) is the run's state hook */}
+  <div
+    class="tasks js-only"
+    id="orch"
+    data-state="idle"
+    role="group"
+    aria-label={t(locale, 'hero.route')}
+  >
+    <p>› {t(locale, 'hero.route')}</p>
+    {
+      tasks.map((k) => (
+        <button type="button" data-task={k} aria-pressed={k === 'intro' ? 'true' : 'false'}>
+          {t(locale, `hero.task.${k}`)}
+        </button>
+      ))
+    }
+  </div>
 
   {/* the centre of the map: the name is the biggest type in the hero; a click reruns the intro */}
   <button class="core js-only" type="button" data-core aria-label={t(locale, 'hero.core.run')}>
