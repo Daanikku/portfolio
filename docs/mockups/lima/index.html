@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Naranja → lima: variantes</title>
+<style>
+  :root { --bg:#07080b; --surface:#0c0e12; --fg:#e9edf2; --muted:#9aa3b0; --border:#1b1f27; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 "JetBrains Mono", ui-monospace, monospace; }
+  .wrap { max-width:1480px; margin:0 auto; padding:40px 32px 80px; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  p.lead { color:var(--muted); margin:0 0 28px; max-width:80ch; }
+  nav { display:flex; gap:8px; flex-wrap:wrap; position:sticky; top:0; background:var(--bg); padding:12px 0; z-index:2; border-bottom:1px solid var(--border); }
+  nav button { font:inherit; color:var(--fg); background:var(--surface); border:1px solid var(--border); padding:10px 14px; cursor:pointer; min-height:44px; }
+  nav button[aria-pressed="true"] { border-color:var(--c); color:var(--c); }
+  .variant { display:none; padding-top:24px; }
+  .variant.on { display:block; }
+  .swatches { display:flex; gap:16px; flex-wrap:wrap; margin:0 0 20px; }
+  .sw { display:flex; align-items:center; gap:10px; background:var(--surface); border:1px solid var(--border); padding:10px 14px; }
+  .sw i { width:28px; height:28px; display:block; }
+  .sw small { color:var(--muted); display:block; }
+  .note { color:var(--muted); margin:0 0 20px; max-width:90ch; }
+  .shots { display:grid; gap:20px; }
+  .shots figure { margin:0; }
+  .shots img { width:100%; display:block; border:1px solid var(--border); }
+  .shots h3 { font-size:13px; color:var(--muted); font-weight:400; margin:0 0 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Naranja → lima</h1>
+  <p class="lead">Capturas del sitio real (1440×900) con los tokens sustituidos. Hoy hay dos naranjas: <code>--accent</code> ámbar (diamantes, enlaces, botón, barra ctx, “open to work”) y <code>--signal</code> naranja señal (chip activo y líneas de despacho en la constelación). Cada variante cambia los dos.</p>
+
+  <nav>
+    <button data-v="actual" style="--c:#ffb547">Actual · naranja</button>
+    <button data-v="a" style="--c:#c8f051" aria-pressed="true">A · Lima clásico</button>
+    <button data-v="b" style="--c:#d4ff3f">B · Lima ácido + verde</button>
+    <button data-v="c" style="--c:#b5e655">C · Lima suave + limón</button>
+  </nav>
+
+  <section class="variant" id="actual">
+    <div class="swatches">
+      <div class="sw"><i style="background:#ffb547"></i><div>--accent #ffb547<small>15.7:1 sobre bg</small></div></div>
+      <div class="sw"><i style="background:#ff4f1f"></i><div>--signal #ff4f1f<small>chip activo, despacho</small></div></div>
+    </div>
+    <div class="shots">
+      <figure><h3>home tras “introduce yourself”</h3><img src="actual-home-run.png" alt="Home actual en naranja con un chip activo" /></figure>
+      <figure><h3>home en reposo</h3><img src="actual-home.png" alt="Home actual en naranja" /></figure>
+      <figure><h3>caso de estudio</h3><img src="actual-proyecto.png" alt="Página de proyecto actual en naranja" /></figure>
+    </div>
+  </section>
+
+  <section class="variant on" id="a">
+    <div class="swatches">
+      <div class="sw"><i style="background:#c8f051"></i><div>--accent #c8f051<small>15.3:1 sobre bg · tinta 15.0:1</small></div></div>
+      <div class="sw"><i style="background:#e6ff2e"></i><div>--signal #e6ff2e<small>17.8:1 sobre bg</small></div></div>
+    </div>
+    <p class="note">El lima que ya aparecía en una versión anterior de DECISION.md (y en el pulso de “open to work”). Señal un poco más amarilla y brillante. Es la opción más sobria, pero acento y señal quedan cerca entre sí.</p>
+    <div class="shots">
+      <figure><h3>home tras “introduce yourself”</h3><img src="a-home-run.png" alt="Variante A con un chip activo" /></figure>
+      <figure><h3>home en reposo</h3><img src="a-home.png" alt="Variante A en reposo" /></figure>
+      <figure><h3>caso de estudio</h3><img src="a-proyecto.png" alt="Variante A, página de proyecto" /></figure>
+    </div>
+  </section>
+
+  <section class="variant" id="b">
+    <div class="swatches">
+      <div class="sw"><i style="background:#d4ff3f"></i><div>--accent #d4ff3f<small>17.3:1 sobre bg · tinta 17.0:1</small></div></div>
+      <div class="sw"><i style="background:#5cf25a"></i><div>--signal #5cf25a<small>13.6:1 sobre bg</small></div></div>
+    </div>
+    <p class="note">Lima más eléctrico, con una señal verde que se distingue claramente del acento (como el ámbar y el naranja de hoy). Las líneas de despacho se leen verdes, tipo terminal.</p>
+    <div class="shots">
+      <figure><h3>home tras “introduce yourself”</h3><img src="b-home-run.png" alt="Variante B con un chip activo" /></figure>
+      <figure><h3>home en reposo</h3><img src="b-home.png" alt="Variante B en reposo" /></figure>
+      <figure><h3>caso de estudio</h3><img src="b-proyecto.png" alt="Variante B, página de proyecto" /></figure>
+    </div>
+  </section>
+
+  <section class="variant" id="c">
+    <div class="swatches">
+      <div class="sw"><i style="background:#b5e655"></i><div>--accent #b5e655<small>13.7:1 sobre bg · tinta 13.5:1</small></div></div>
+      <div class="sw"><i style="background:#f2ff5c"></i><div>--signal #f2ff5c<small>18.3:1 sobre bg</small></div></div>
+    </div>
+    <p class="note">Acento más apagado (menos “neón”) y señal limón amarilla que destaca sobre él. Lo más cercano en temperatura al ámbar actual.</p>
+    <div class="shots">
+      <figure><h3>home tras “introduce yourself”</h3><img src="c-home-run.png" alt="Variante C con un chip activo" /></figure>
+      <figure><h3>home en reposo</h3><img src="c-home.png" alt="Variante C en reposo" /></figure>
+      <figure><h3>caso de estudio</h3><img src="c-proyecto.png" alt="Variante C, página de proyecto" /></figure>
+    </div>
+  </section>
+</div>
+<script>
+  const btns = document.querySelectorAll('nav button');
+  btns.forEach((b) => b.addEventListener('click', () => {
+    btns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll('.variant').forEach((s) => s.classList.toggle('on', s.id === b.dataset.v));
+  }));
+</script>
+</body>
+</html>

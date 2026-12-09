@@ -46,16 +46,16 @@
   --dim: #7a8392;
   --border: #1b1f27;
   --grey: #4a515d;
-  --accent: #ffb547;
-  --accent-fill: #ffb547;
+  --accent: #c8f051;
+  --accent-fill: #c8f051;
   --on-accent: #0a0b0e;
-  --signal: #ff4f1f;
+  --signal: #e6ff2e;
   --bad: #ff6b6b;
   /* diff line tints */
   --del-bg: #ff6b6b1a;
   --del-fg: #ffa3a3;
-  --add-bg: #ffb5471a;
-  --add-fg: #ffd08a;
+  --add-bg: #c8f0511a;
+  --add-fg: #dcf590;
   --dot: #ffffff22;
   --pad: 32px;
   /* type scale: four steps; banners, .index .t and .stat b are display type outside it */

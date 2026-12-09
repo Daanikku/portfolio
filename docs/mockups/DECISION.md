@@ -35,10 +35,10 @@
 | `--dim` | `#7a8392` | etiquetas (el peor caso de texto; ≥ 4.5:1 sobre `--surface`) |
 | `--border` | `#1b1f27` | líneas |
 | `--grey` | `#4a515d` | decorativo, nunca texto |
-| `--accent` | `#ffb547` | ámbar: seleccionado, activo, texto de acento |
-| `--accent-fill` | `#ffb547` | botón primario |
-| `--on-accent` | `#0a0b0e` | tinta sobre ámbar |
-| `--signal` | `#ff4f1f` | naranja señal: despacho, corrida, chip activo |
+| `--accent` | `#c8f051` | lima: seleccionado, activo, texto de acento |
+| `--accent-fill` | `#c8f051` | botón primario |
+| `--on-accent` | `#0a0b0e` | tinta sobre lima |
+| `--signal` | `#e6ff2e` | lima señal (más amarillo): despacho, corrida, chip activo |
 | `--bad` | `#ff6b6b` | deltas negativos, líneas borradas |
 
 - Todo texto cumple ≥ 4.5:1 sobre `--bg` y `--surface`. Lo comprueba un test unitario.

@@ -44,14 +44,14 @@ const POINTS_VS = `
     gl_Position = projectionMatrix * mv;
   }`;
 const POINTS_FS = `
-  uniform sampler2D uAtlas; uniform vec3 uCold, uAmber;
+  uniform sampler2D uAtlas; uniform vec3 uCold, uAccent;
   varying float vGlyph, vAlpha, vHi;
   void main(){
     float c = mod(vGlyph, 8.), r = floor(vGlyph / 8.);
     vec2 uv = vec2((c + gl_PointCoord.x) / 8., 1. - (r + gl_PointCoord.y) / 8.);
     float a = texture2D(uAtlas, uv).a * vAlpha;
     if (a < .015) discard;
-    gl_FragColor = vec4(mix(uCold, uAmber, vHi), a);
+    gl_FragColor = vec4(mix(uCold, uAccent, vHi), a);
   }`;
 const LINES_VS = `
   attribute float aGroup, aAlpha; uniform float uHover, uActive, uReveal; uniform float uLit[6];
@@ -67,8 +67,8 @@ const LINES_VS = `
     gl_Position = projectionMatrix * mv;
   }`;
 const LINES_FS = `
-  uniform vec3 uCold, uAmber; varying float vA, vHi;
-  void main(){ gl_FragColor = vec4(mix(uCold * .8, uAmber, vHi), vA); }`;
+  uniform vec3 uCold, uAccent; varying float vA, vHi;
+  void main(){ gl_FragColor = vec4(mix(uCold * .8, uAccent, vHi), vA); }`;
 const SPOKES_VS = `
   attribute float aGroup, aT; uniform float uRoute[6], uActive, uCore; varying float vA, vT;
   void main(){
@@ -144,8 +144,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     uReveal: { value: reduce ? 1 : 0 },
     uAtlas: { value: atlas },
     uCold: { value: new THREE.Color('#dfe6ef') },
-    uAmber: { value: new THREE.Color(css('--accent') || '#ffb547') },
-    uSig: { value: new THREE.Color(css('--signal') || '#ff4f1f') },
+    uAccent: { value: new THREE.Color(css('--accent') || '#c8f051') },
+    uSig: { value: new THREE.Color(css('--signal') || '#e6ff2e') },
     uLit: { value: ids.map((): number => (reduce ? 1 : 0)) },
     uRoute: { value: ids.map((): number => 0) },
   };
