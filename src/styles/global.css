@@ -592,6 +592,18 @@ body.home {
 .layer .sys:focus-visible {
   outline: none;
 }
+/* a category of a crowded galaxy: a hollow square for a group, its count after the name */
+.layer .sys.cat::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: transparent;
+  border: 1.5px solid var(--accent);
+}
+.layer .sys.cat small {
+  font-size: 11px;
+  color: var(--dim);
+}
 @media (max-width: 640px) {
   .layer .sys {
     padding: 7px 12px 7px 9px;
@@ -615,6 +627,18 @@ body.home {
   color: var(--fg);
   background: radial-gradient(closest-side, var(--bg) 55%, transparent);
   text-shadow: 0 0 24px var(--bg);
+}
+/* the open category, under the galaxy's name */
+.layer .gcore small {
+  position: absolute;
+  top: calc(100% - 10px);
+  left: 0;
+  right: 0;
+  font: 12px / 1 var(--font-mono);
+  letter-spacing: 0;
+  text-transform: none;
+  text-align: center;
+  color: var(--accent);
 }
 .layer .planet {
   font: 11px / 1 var(--font-mono);
@@ -703,6 +727,26 @@ body.home {
 }
 .cpanel .areas {
   margin: 0 0 24px;
+}
+/* the category open in the galaxy: a lime bar on its row */
+.cpanel .areas > div {
+  padding-left: 10px;
+  box-shadow: inset 2px 0 0 transparent;
+  transition:
+    background 0.3s,
+    box-shadow 0.3s;
+}
+.cpanel .areas > div.on {
+  background: var(--add-bg);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.cpanel .areas > div.on dt {
+  color: var(--add-fg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cpanel .areas > div {
+    transition: none;
+  }
 }
 .cpanel .proj.tool-hit {
   border-color: var(--accent);

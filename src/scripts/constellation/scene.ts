@@ -9,11 +9,14 @@ import type { Arm } from '../../data/constellation';
 import {
   ARM_WIND,
   buildGalaxy,
+  categoriesOf,
   chordPairs,
   filament,
+  type GalaxyCategory,
   type GalaxySystem,
   GLYPHS,
   galaxyCenters,
+  grouped,
   type Orbit,
   type OrbitKind,
   orbitFor,
@@ -36,7 +39,8 @@ export type Config = {
   /** Tool id → its label. */
   tools: Record<string, string>;
   hrefs: Record<SectionId, string>;
-  copy: { open: string; kinds: Record<OrbitKind, string> };
+  /** `cats`: the panel's back button while a category of a crowded galaxy is open. */
+  copy: { open: string; cats: string; kinds: Record<OrbitKind, string> };
 };
 
 export type Constellation = {
@@ -67,6 +71,7 @@ const GALAXY_VS = `
   attribute float aArm, aU, aGlyph, aPhase, aSize, aCode;
   attribute vec3 aJit;
   uniform float uTime, uR, uArms, uThick, uReveal, uSwirl, uLit, uHi, uPx, uPulse, uNear, uFar, uGlyph;
+  uniform float uArmSel, uArmDim;
   uniform vec3 uFocus;
   varying float vA, vNear, vHot, vRed, vGlyph;
   void main(){
@@ -90,10 +95,13 @@ const GALAXY_VS = `
     float dist = max(-mv.z, .1);
     float rev = smoothstep(u - .06, u + .02, uReveal * 1.08);
     float tw = .72 + .28 * sin(uTime * 1.3 + aPhase);
-    float pulse = uPulse * smoothstep(.035, 0., abs(fract(uTime * .2 + aArm * .37) - u));
+    // an open category lights its arm and dims the others (uArmDim 0 → 1)
+    float on = 1. - step(.5, abs(aArm - uArmSel));
+    float pulse = uPulse * mix(1., on, uArmDim) * smoothstep(.035, 0., abs(fract(uTime * .2 + aArm * .37) - u));
     vNear = aCode * max(uGlyph, smoothstep(uNear * 2., uNear, dist));
     gl_PointSize = min(aSize * uPx * (300. / dist) * (1. + vNear * 2.4) * (1. + pulse * .8), 72. * uPx);
     vA = rev * tw * mix(.4, 1., uLit) * (1. - uSwirl * .55) * (1. + uHi * .5) * clamp(1.5 - dist / uFar, .08, 1.);
+    vA *= mix(1., mix(.25, 1.5, on), uArmDim);
     vHot = pulse; vGlyph = aGlyph;
     gl_Position = projectionMatrix * mv;
   }`;
@@ -220,6 +228,9 @@ type Detail = {
   pts: THREE.Points;
   systems: (GalaxySystem & { pos: THREE.Vector3 })[];
   arms: Arm[];
+  /** A crowded galaxy shows its arms as categories first (`grouped` in layout.ts). */
+  grouped: boolean;
+  cats: (GalaxyCategory & { pos: THREE.Vector3 })[];
 };
 
 export function startConstellation(root: HTMLElement, config: Config): Constellation {
@@ -332,6 +343,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         uNear: { value: o.near },
         uFar: { value: o.far },
         uGlyph: { value: 1 },
+        uArmSel: { value: -1 },
+        uArmDim: { value: 0 },
       }),
     );
   }
@@ -509,11 +522,12 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       codeSize: [0.9, 1.5],
     });
     const systems = systemsOf(arms).map((s) => ({ ...s, pos: new THREE.Vector3() }));
-    const d = { pts, systems, arms };
+    const cats = categoriesOf(arms).map((c) => ({ ...c, pos: new THREE.Vector3() }));
+    const d = { pts, systems, arms, grouped: grouped(arms), cats };
     details.set(i, d);
     return d;
   }
-  const place3 = (s: GalaxySystem, out: THREE.Vector3, D: Detail) =>
+  const place3 = (s: { a: number; u: number }, out: THREE.Vector3, D: Detail) =>
     out.set(...spiral(s.a, Math.max(1, D.arms.length), s.u, DET_R, galTime));
 
   // ---------------------------------------------------------------- level 2 · star system
@@ -707,8 +721,16 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   };
 
   // ---------------------------------------------------------------- state machine {lv, sec, sys}
-  type State = { lv: 0 | 1 | 2; sec: number; sys: (GalaxySystem & { pos: THREE.Vector3 }) | null };
-  let state: State = { lv: 0, sec: -1, sys: null };
+  /** `arm`: the open category of a crowded galaxy, -1 while its categories show. */
+  type State = {
+    lv: 0 | 1 | 2;
+    sec: number;
+    sys: (GalaxySystem & { pos: THREE.Vector3 }) | null;
+    arm: number;
+  };
+  let state: State = { lv: 0, sec: -1, sys: null, arm: -1 };
+  /** 0: a crowded galaxy shows its categories; 1: the open one's systems along its arm. */
+  let catMix = 0;
   type Anim = {
     f: (p: number) => void;
     dur: number;
@@ -804,7 +826,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     D.pts.visible = true;
     set(D.pts, 'uSwirl', 0);
     for (const s of D.systems) place3(s, s.pos, D);
-    state = { lv: 1, sec: i, sys: null };
+    state = { lv: 1, sec: i, sys: null, arm: -1 };
+    catMix = 0;
+    set(D.pts, 'uArmDim', 0);
+    set(D.pts, 'uArmSel', -1);
+    for (const c of D.cats) place3(c, c.pos, D);
     buildLayer(1);
     play(warpF(i, stash), 1.5, 0, 1, () => {
       shared.uWarp.value = 0;
@@ -819,7 +845,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     fillSystemPanel(i, sys, orbit);
     closePanel(panels[i] as HTMLElement);
     r0 = rig.r;
-    state = { lv: 2, sec: i, sys };
+    state = { lv: 2, sec: i, sys, arm: state.arm };
     buildLayer(2);
     play(swirlF(i, sys.pos.clone(), r0), 1.9, 0, 1, () => {
       (panels[i] as HTMLElement).hidden = true;
@@ -827,12 +853,40 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       openPanel(spanel);
     });
   }
+  /** A category ⇄ its systems, inside the galaxy: no camera move, only the arms and chips. */
+  const catF = (i: number) => (p: number) => {
+    catMix = p;
+    set(detail(i).pts, 'uArmDim', ease(p));
+  };
+  function enterCategory(a: number) {
+    if (anim || state.lv !== 1 || state.arm === a) return;
+    const i = state.sec;
+    const D = detail(i);
+    if (!D.grouped) return;
+    touched();
+    state = { ...state, arm: a };
+    set(D.pts, 'uArmSel', a);
+    syncArm();
+    play(catF(i), 0.7, 0, 1, () => {
+      const first = tags.find((t) => t.kind === 'sys' && t.s?.a === a);
+      first?.el.focus({ preventScroll: true });
+    });
+  }
+  function leaveCategory(then?: () => void) {
+    const { sec: i, arm: a } = state;
+    play(catF(i), 0.5, 1, 0, () => {
+      state = { ...state, arm: -1 };
+      syncArm();
+      tags.find((t) => t.kind === 'cat' && t.c?.a === a)?.el.focus({ preventScroll: true });
+      then?.();
+    });
+  }
   function back(then?: () => void) {
     if (anim) return;
     if (state.lv === 2) {
       const { sec: i, sys } = state;
       closePanel(spanel);
-      state = { lv: 1, sec: i, sys: null };
+      state = { lv: 1, sec: i, sys: null, arm: state.arm };
       buildLayer(1);
       play(
         swirlF(i, (sys as GalaxySystem & { pos: THREE.Vector3 }).pos.clone(), r0),
@@ -851,10 +905,12 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           then?.();
         },
       );
+    } else if (state.lv === 1 && state.arm >= 0) {
+      leaveCategory(then);
     } else if (state.lv === 1) {
       const i = state.sec;
       closePanel(panels[i] as HTMLElement);
-      state = { lv: 0, sec: -1, sys: null };
+      state = { lv: 0, sec: -1, sys: null, arm: -1 };
       buildLayer(0);
       play(warpF(i, stash), 1.3, 1, 0, () => {
         shared.uWarp.value = 0;
@@ -869,12 +925,17 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   // the systems layer: system buttons and arm names in a galaxy, planet names in a system
   type Tag = {
     el: HTMLElement;
-    kind: 'arm' | 'sys' | 'gcore' | 'planet';
+    kind: 'arm' | 'sys' | 'cat' | 'gcore' | 'planet';
     a?: number;
     s?: Detail['systems'][number];
+    /** a system's place on its arm (`k` of `n`): the order it appears in from its category */
+    k?: number;
+    n?: number;
+    c?: Detail['cats'][number];
     p?: Planet;
   };
   let tags: Tag[] = [];
+  let crumb: HTMLElement | null = null;
   function buildLayer(lv: 0 | 1 | 2) {
     layer.replaceChildren();
     tags = [];
@@ -884,15 +945,37 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       const gc = document.createElement('div');
       gc.className = 'gcore';
       gc.textContent = config.names[state.sec] ?? ids[state.sec] ?? '';
+      crumb = document.createElement('small');
+      gc.append(crumb);
       layer.append(gc);
       tags.push({ el: gc, kind: 'gcore' });
-      D.arms.forEach((arm, a) => {
-        const el = document.createElement('div');
-        el.className = 'arm';
-        el.textContent = `// ${arm.name}`;
-        layer.append(el);
-        tags.push({ el, kind: 'arm', a });
-      });
+      // a crowded galaxy names its arms on category chips; the others name them at the tips
+      if (D.grouped)
+        for (const c of D.cats) {
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'sys cat';
+          el.dataset.cat = c.name;
+          el.textContent = c.name;
+          const n = document.createElement('small');
+          n.textContent = String(c.count);
+          el.append(n);
+          on(el, 'click', () => enterCategory(c.a));
+          on(el, 'mouseenter', () => (catHover = c.name));
+          on(el, 'mouseleave', () => (catHover = ''));
+          on(el, 'focus', () => (catHover = c.name));
+          on(el, 'blur', () => (catHover = ''));
+          layer.append(el);
+          tags.push({ el, kind: 'cat', c });
+        }
+      else
+        D.arms.forEach((arm, a) => {
+          const el = document.createElement('div');
+          el.className = 'arm';
+          el.textContent = `// ${arm.name}`;
+          layer.append(el);
+          tags.push({ el, kind: 'arm', a });
+        });
       for (const s of D.systems) {
         const el = document.createElement('button');
         el.type = 'button';
@@ -905,8 +988,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         on(el, 'focus', () => (sysHover = s.label));
         on(el, 'blur', () => (sysHover = ''));
         layer.append(el);
-        tags.push({ el, kind: 'sys', s });
+        const mates = D.systems.filter((x) => x.a === s.a);
+        tags.push({ el, kind: 'sys', s, k: mates.indexOf(s), n: mates.length });
       }
+      syncArm();
     } else {
       for (const p of planets) {
         const el = document.createElement('div');
@@ -941,10 +1026,35 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     go.href = config.hrefs[id];
     go.textContent = `${config.copy.open} ./${id} →`;
   }
+  /** The open category, everywhere but the scene: the hero's data-arm, the core's crumb, the
+   * panel's back button and its row for that category, and which chips take focus. */
+  function syncArm() {
+    const D = state.sec > -1 ? detail(state.sec) : null;
+    const open = D && state.arm >= 0 ? (D.arms[state.arm]?.name ?? '') : '';
+    hero.dataset.arm = open;
+    if (crumb) crumb.textContent = open ? `/ ${open}` : '';
+    const panel = panels[state.sec];
+    if (panel) {
+      for (const b of panel.querySelectorAll<HTMLElement>('[data-back]')) {
+        b.dataset.label ??= b.textContent?.trim() ?? '';
+        b.textContent = open ? config.copy.cats : (b.dataset.label as string);
+      }
+      for (const el of panel.querySelectorAll<HTMLElement>('[data-arm]'))
+        el.classList.toggle('on', el.dataset.arm === open);
+    }
+    for (const t of tags) {
+      if (t.kind === 'cat' && t.c) {
+        t.el.inert = state.arm >= 0;
+        t.el.setAttribute('aria-expanded', String(t.c.a === state.arm));
+      } else if (t.kind === 'sys' && t.s && D?.grouped) t.el.inert = t.s.a !== state.arm;
+    }
+  }
   // ---------------------------------------------------------------- labels, panels, keys
   let keyHover = -1;
   let sysHover = '';
   let canvasSys = '';
+  let catHover = '';
+  let canvasCat = '';
   labels.forEach((l, i) => {
     on(l, 'mouseenter', () => {
       keyHover = i;
@@ -963,8 +1073,12 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   const projectsAt = ids.indexOf('projects');
   on(document, 'tool:hover', (e: CustomEvent<string | null>) => {
     if (state.lv === 1) {
-      const s = detail(state.sec).systems.find((x) => x.id && x.id === e.detail);
-      sysHover = s?.label ?? '';
+      const D = detail(state.sec);
+      const s = D.systems.find((x) => x.id && x.id === e.detail);
+      // a tool of a closed category lights its category's chip
+      const closed = !!s && D.grouped && s.a !== state.arm;
+      sysHover = s && !closed ? s.label : '';
+      catHover = s && closed ? (D.cats[s.a]?.name ?? '') : '';
     } else
       keyHover =
         e.detail && Object.values(config.uses).some((u) => u.includes(e.detail as string))
@@ -1011,7 +1125,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     dragging = false;
     if (moved >= 6 || anim) return;
     if (state.lv === 0 && hover > -1) enterGalaxy(hover);
-    else if (state.lv === 1 && canvasSys) {
+    else if (state.lv === 1 && canvasCat) {
+      const c = detail(state.sec).cats.find((x) => x.name === canvasCat);
+      if (c) enterCategory(c.a);
+    } else if (state.lv === 1 && canvasSys) {
       const s = detail(state.sec).systems.find((x) => x.label === canvasSys);
       if (s) enterSystem(s);
     }
@@ -1250,7 +1367,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       const D = detail(state.sec);
       set(D.pts, 'uTime', galTime);
       const forward = !anim || (anim.to === 1 && state.lv === 1);
-      if (forward && state.lv === 1) for (const s of D.systems) place3(s, s.pos, D);
+      if (forward && state.lv === 1) {
+        for (const s of D.systems) place3(s, s.pos, D);
+        for (const c of D.cats) place3(c, c.pos, D);
+      }
       const reveal = get(D.pts, 'uReveal');
       const swirl = get(D.pts, 'uSwirl');
       const fade = 1 - Math.min(1, swirl * 3);
@@ -1260,6 +1380,22 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         if (t.kind === 'gcore') {
           put(t.el, ORIGIN, 'translate(-50%, -50%)');
           o *= sm(0.3, 0.8, reveal);
+          if (crumb) crumb.style.opacity = catMix.toFixed(3);
+        } else if (t.kind === 'cat' && t.c) {
+          // the categories fold towards the core as the open one's systems unfold
+          tmp.copy(t.c.pos).lerp(ORIGIN, ease(catMix) * 0.6);
+          put(t.el, tmp, 'translate(-15px, -50%)');
+          o *= sm(t.c.u - 0.05, t.c.u + 0.05, reveal * 1.08) * (1 - sm(0, 0.6, catMix));
+          t.el.classList.toggle('hot', (catHover || canvasCat) === t.c.name);
+        } else if (t.s && D.grouped) {
+          // a system of a crowded galaxy leaves its category's chip, one after another
+          const c = D.cats[t.s.a];
+          const f = (t.k ?? 0) / Math.max(1, (t.n ?? 1) - 1);
+          const q = t.s.a === state.arm && c ? sm(0.25 + f * 0.3, 0.65 + f * 0.3, catMix) : 0;
+          if (c) tmp.lerpVectors(c.pos, t.s.pos, easeOut(q));
+          put(t.el, tmp, 'translate(-15px, -50%)');
+          o *= q;
+          t.el.classList.toggle('hot', (sysHover || canvasSys) === t.s.label);
         } else if (t.kind === 'arm') {
           tmp.set(...spiral(t.a as number, Math.max(1, D.arms.length), 1.1, DET_R, galTime));
           put(t.el, tmp, 'translate(-50%, -50%)');
@@ -1270,20 +1406,33 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           t.el.classList.toggle('hot', (sysHover || canvasSys) === t.s.label);
         }
         t.el.style.opacity = o.toFixed(3);
+        if (o < 0.001) t.el.style.visibility = 'hidden';
         t.el.style.pointerEvents = o > 0.5 && !anim ? '' : 'none';
       }
       // a system under the pointer on the canvas (its button has its own hover)
       canvasSys = '';
+      canvasCat = '';
       if (state.lv === 1 && !anim && !dragging) {
         let sd = 26;
-        for (const s of D.systems) {
-          const sp = project(s.pos);
-          const d = Math.hypot(sp.x - pointer.x, sp.y - pointer.y);
-          if (d < sd) {
-            sd = d;
-            canvasSys = s.label;
+        if (D.grouped && state.arm < 0)
+          for (const c of D.cats) {
+            const sp = project(c.pos);
+            const d = Math.hypot(sp.x - pointer.x, sp.y - pointer.y);
+            if (d < sd) {
+              sd = d;
+              canvasCat = c.name;
+            }
           }
-        }
+        else
+          for (const s of D.systems) {
+            if (D.grouped && s.a !== state.arm) continue;
+            const sp = project(s.pos);
+            const d = Math.hypot(sp.x - pointer.x, sp.y - pointer.y);
+            if (d < sd) {
+              sd = d;
+              canvasSys = s.label;
+            }
+          }
       }
     }
     if (systemGroup.visible) {
@@ -1296,7 +1445,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         t.el.style.opacity = sm(0.6, 1, s).toFixed(3);
       }
     }
-    canvas.style.cursor = dragging ? 'grabbing' : hover > -1 || canvasSys ? 'pointer' : 'grab';
+    canvas.style.cursor = dragging
+      ? 'grabbing'
+      : hover > -1 || canvasSys || canvasCat
+        ? 'pointer'
+        : 'grab';
 
     const r = rig.r.toFixed(0);
     if (root.dataset.r !== r) root.dataset.r = r;

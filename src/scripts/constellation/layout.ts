@@ -143,6 +143,23 @@ export function systemsOf(arms: Arm[]): GalaxySystem[] {
   );
 }
 
+/** A galaxy with more systems than this, on two arms or more, shows its arms as categories. */
+export const GROUP_LIMIT = 6;
+/** How far out on its arm a category sits, from the core (0) to the tip (1). */
+export const CAT_U = 0.58;
+
+/** Whether a galaxy is crowded enough to show its arms as categories first. */
+export function grouped(arms: Arm[], limit = GROUP_LIMIT): boolean {
+  return arms.length >= 2 && arms.reduce((n, arm) => n + arm.items.length, 0) > limit;
+}
+
+export type GalaxyCategory = { name: string; a: number; u: number; count: number };
+
+/** One category per arm, halfway out on it, with the number of systems it holds. */
+export function categoriesOf(arms: Arm[]): GalaxyCategory[] {
+  return arms.map(({ name, items }, a) => ({ name, a, u: CAT_U, count: items.length }));
+}
+
 /** A filament from the origin to `c`: a quadratic curve bowed sideways and up, `segs` long. */
 export function filament(c: Vec, segs: number): Vec[] {
   const len = Math.hypot(...c);

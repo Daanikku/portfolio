@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Arm } from '../../src/data/constellation';
 import {
   buildGalaxy,
+  CAT_U,
+  categoriesOf,
   chordPairs,
   filament,
   GLYPHS,
   galaxyCenters,
+  grouped,
   orbitFor,
   SHELL_R,
   spiral,
@@ -150,5 +153,36 @@ describe('orbitFor', () => {
     const o = orbitFor('about', sys[2] as (typeof sys)[number], sys, uses, label);
     expect(o).toHaveLength(4);
     expect(o.every((x) => x.kind === 'item')).toBe(true);
+  });
+});
+
+describe('categories', () => {
+  const many = (n: number) => Array.from({ length: n }, (_, k) => ({ label: `t${k}` }));
+  it('groups a galaxy with more than six systems on two arms or more', () => {
+    expect(
+      grouped([
+        { name: 'a', items: many(4) },
+        { name: 'b', items: many(3) },
+      ]),
+    ).toBe(true);
+  });
+  it('leaves a galaxy of six systems or fewer as it is', () => {
+    expect(grouped(arms)).toBe(false);
+    expect(
+      grouped([
+        { name: 'a', items: many(3) },
+        { name: 'b', items: many(3) },
+      ]),
+    ).toBe(false);
+  });
+  it('never groups a single arm, however full', () => {
+    expect(grouped([{ name: 'a', items: many(9) }])).toBe(false);
+  });
+  it('makes one category per arm, halfway out, with its count', () => {
+    expect(categoriesOf(arms)).toEqual([
+      { name: 'retrieval', a: 0, u: CAT_U, count: 2 },
+      { name: 'llms', a: 1, u: CAT_U, count: 1 },
+      { name: 'code', a: 2, u: CAT_U, count: 2 },
+    ]);
   });
 });

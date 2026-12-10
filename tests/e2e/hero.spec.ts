@@ -74,8 +74,16 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   await page.locator('a.lbl[data-c="stack"]').click({ force: true });
   await expect(page.locator('#p-stack')).toBeVisible();
   await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
+  // a crowded galaxy shows its categories first; a category unfolds its systems in place
+  await expect(page.locator('.layer .cat')).toHaveCount(5);
   const sys = page.locator('.layer .sys[data-sys="pgvector"]');
   await expect(sys).toBeAttached();
+  await expect(sys).toBeHidden();
+  await page.locator('.layer .cat[data-cat="retrieval"]').click({ force: true });
+  await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'retrieval');
+  await expect(page.locator('#p-stack [data-arm="retrieval"]')).toHaveClass(/\bon\b/);
+  await expect(sys).toBeVisible();
+  await expect(sys).toBeFocused();
   await sys.click({ force: true });
   const panel = page.locator('#p-system');
   await expect(panel).toBeVisible();
@@ -86,9 +94,24 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(page.locator('#p-stack')).toBeVisible();
+  await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'retrieval');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.hero')).toHaveAttribute('data-arm', '');
+  await expect(sys).toBeHidden();
+  await expect(page.locator('.layer .cat[data-cat="retrieval"]')).toBeFocused();
+  await expect(page.locator('#p-stack')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#p-stack')).toBeHidden();
   await expect(page.locator('.hero')).toHaveAttribute('data-lv', '0');
+});
+
+test('a galaxy of six systems or fewer shows them without categories', async ({ page }) => {
+  await page.goto('/en/');
+  await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+  await page.locator('a.lbl[data-c="about"]').click({ force: true });
+  await expect(page.locator('#p-about')).toBeVisible();
+  await expect(page.locator('.layer .cat')).toHaveCount(0);
+  await expect(page.locator('.layer .sys').first()).toBeVisible();
 });
 
 test('each galaxy label carries its section bullet', async ({ page }) => {
