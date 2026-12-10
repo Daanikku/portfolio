@@ -37,8 +37,12 @@ function init(dock: HTMLElement) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const root = document.documentElement;
 
-  // Keep page content (incl. the footer) clear of the fixed dock.
-  const syncHeight = () => root.style.setProperty('--dock-h', `${dock.offsetHeight}px`);
+  // Keep page content (incl. the footer) clear of the fixed dock, unless the CSS says the dock
+  // sits in a row of its own (`--dock-reserve: 0`, the wide home) and reserves no band.
+  const syncHeight = () => {
+    const reserve = getComputedStyle(dock).getPropertyValue('--dock-reserve').trim() !== '0';
+    root.style.setProperty('--dock-h', `${reserve ? dock.offsetHeight : 0}px`);
+  };
   new ResizeObserver(syncHeight).observe(dock);
 
   // ---- combobox ----

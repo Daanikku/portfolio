@@ -253,25 +253,40 @@ test('the block characters come from the self-hosted JetBrains Mono', async ({ p
   expect(faces.some((r) => /U\+2580-259F/i.test(r))).toBe(true);
 });
 
-for (const [width, height] of [
-  [1440, 900],
-  [1440, 760],
-  [1280, 720],
-]) {
-  test(`the task chips sit bottom left, above the dock, at ${width}×${height}`, async ({
+// From 1320px wide the card sits in the corner and the dock beside it on the same floor;
+// narrower, the dock spans the bottom and the card stacks above it.
+for (const [width, height, beside] of [
+  [1440, 900, true],
+  [1440, 760, true],
+  [1366, 768, true],
+  [1280, 720, false],
+] as const) {
+  test(`the task chips sit bottom left, ${beside ? 'beside' : 'above'} the dock, at ${width}×${height}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/es/');
     await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
-    const [bottom, left, dockTop, pad] = await page.evaluate(() => {
-      const tasks = document.querySelector('.tasks') as HTMLElement;
-      const r = tasks.getBoundingClientRect();
-      const dock = document.querySelector('[data-dock] form')?.getBoundingClientRect().top ?? 0;
-      return [r.bottom, r.left, dock, Number.parseFloat(getComputedStyle(tasks).left)];
+    const { tasks, dock, pad } = await page.evaluate(() => {
+      const el = document.querySelector('.tasks') as HTMLElement;
+      const form = document.querySelector('[data-dock] form') as HTMLElement;
+      return {
+        tasks: el.getBoundingClientRect().toJSON(),
+        dock: form.getBoundingClientRect().toJSON(),
+        pad: Number.parseFloat(getComputedStyle(el).left),
+      };
     });
-    expect(bottom).toBeLessThanOrEqual(dockTop - 8);
-    expect(Math.abs(left - pad)).toBeLessThanOrEqual(1);
+    expect(Math.abs(tasks.left - pad)).toBeLessThanOrEqual(1);
+    if (beside) {
+      expect(tasks.right).toBeLessThanOrEqual(dock.left - 8);
+      expect(Math.abs(tasks.bottom - dock.bottom)).toBeLessThanOrEqual(1);
+      // the corner card rests near the floor, no longer lifted over a dock band
+      expect(height - tasks.bottom).toBeLessThanOrEqual(32);
+      // the dock ends 16px short of the 440px section panel, the same length as in a galaxy
+      expect(Math.abs(width - dock.right - 456)).toBeLessThanOrEqual(1);
+    } else {
+      expect(tasks.bottom).toBeLessThanOrEqual(dock.top - 8);
+    }
   });
 }
 

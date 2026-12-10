@@ -1783,7 +1783,7 @@ footer.site .row2 a:hover {
   align-items: center;
   border: 1px solid var(--border);
   background: var(--surface);
-  padding: 11px 16px;
+  padding: 8px 14px;
   max-width: 1100px;
   margin: 0 auto;
 }
@@ -1839,6 +1839,7 @@ footer.site .row2 a:hover {
   color: var(--fg);
   font-weight: 500;
   min-width: 9ch;
+  white-space: nowrap;
 }
 .dock [role="option"] span {
   overflow: hidden;
@@ -1859,4 +1860,49 @@ footer.site .row2 a:hover {
   color: var(--muted);
   font-size: var(--fs-sm);
   min-height: 1.2em;
+}
+/* On a wide home with WebGL (the no-gl link list keeps the band) the dock leaves its band and
+   joins the bottom row: the who/routes card in the corner, the dock beside it on the same floor.
+   --dock-reserve: 0 tells prompt-dock.ts not to reserve a band (--dock-h), so the scene and the
+   panels use the full height. */
+@media (min-width: 1320px) and (min-height: 640px) {
+  :root:not(.no-gl) .home {
+    --corner-w: 420px;
+    --corner-gap: 16px;
+    --corner-floor: 24px;
+  }
+  :root:not(.no-gl) .home .hero {
+    --hero-bottom: var(--corner-floor);
+  }
+  .js:not(.no-gl) .home .tasks {
+    width: var(--corner-w);
+    max-width: none;
+  }
+  /* the bar runs from the card to just short of the 440px section panel, in every view, so its
+     length never changes when a galaxy opens; the hint keeps the floor's right corner */
+  :root:not(.no-gl) .home .dock {
+    --dock-reserve: 0;
+    left: calc(var(--pad) + var(--corner-w) + var(--corner-gap));
+    right: calc(440px + var(--corner-gap));
+    bottom: var(--corner-floor);
+    padding: 0;
+    background: none;
+  }
+  :root:not(.no-gl) .home .dock .input {
+    max-width: none;
+    font-size: var(--fs-xs);
+  }
+  :root:not(.no-gl) .home .dock .kbd {
+    font-size: 11px;
+  }
+  /* the reply floats just above the bar, so the bar's floor stays level with the card's */
+  :root:not(.no-gl) .home .dock .reply {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 6px);
+    margin: 0;
+    padding-left: 14px;
+    font-size: var(--fs-xs);
+  }
 }
