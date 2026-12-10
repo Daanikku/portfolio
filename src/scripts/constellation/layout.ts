@@ -1,7 +1,7 @@
-// Pure field generation for the hero constellation, ported from
-// docs/mockups/h-orchestrated-constellation.html. No DOM, no three.js: the scene feeds these
-// typed arrays straight into BufferAttributes.
-import { SECTIONS } from '../../data/constellation';
+// Pure geometry for the hero's universe (docs/mockups/i-universe.html). No DOM, no three.js:
+// the scene feeds these numbers and typed arrays straight into BufferAttributes, and the galaxy
+// vertex shader runs the same spiral as `spiral` below.
+import type { Arm } from '../../data/constellation';
 
 export const GLYPHS: readonly string[] = [
   '{}',
@@ -43,142 +43,181 @@ export const GLYPHS: readonly string[] = [
   'Δ',
   '∂',
   'π',
+  '→',
 ];
-const ANCHOR = GLYPHS.indexOf('</>');
-/** Group ids below 0: background (-1), chords between centres (-2). The centre has no star:
- * the name (`.core` in Constellation.astro) sits on the origin, where the spokes meet. */
-export const GROUP = { background: -1, chord: -2 } as const;
 
-type Vec = [number, number, number];
+export type Vec = [number, number, number];
 
-export type Field = {
-  positions: Float32Array;
-  glyphs: Float32Array;
-  groups: Float32Array;
-  sizes: Float32Array;
-  phases: Float32Array;
-  lines: { positions: Float32Array; groups: Float32Array; alpha: Float32Array };
-  centers: Vec[];
-  /** Per section; `members[i][0]` is the centre. */
-  members: Vec[][];
-};
+/** How far each arm winds from the core to its tip, in radians. */
+export const ARM_WIND = 2.9;
+/** Radius of the shell the galaxies sit on, around the name at the origin. */
+export const SHELL_R = 68;
 
-const dist = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-
-export function buildField(opts: { seed: number; background: number; webs: number }): Field {
-  let seed = opts.seed;
-  const rnd = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
+export function rng(seed: number): () => number {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
   };
-  const rs = (a: number, b: number) => a + rnd() * (b - a);
-  const glyph = () => Math.floor(rnd() * (GLYPHS.length - 1));
+}
 
-  const pos: number[] = [];
-  const gly: number[] = [];
-  const grp: number[] = [];
-  const size: number[] = [];
-  const phase: number[] = [];
-  const lpos: number[] = [];
-  const lgrp: number[] = [];
-  const lalpha: number[] = [];
-  const centers: Vec[] = [];
-  const members: Vec[][] = [];
-  const star = (p: Vec, g: number, group: number, s: number, ph: number) => {
-    pos.push(...p);
-    gly.push(g);
-    grp.push(group);
-    size.push(s);
-    phase.push(ph);
-  };
-  const line = (a: Vec, b: Vec, group: number, alpha: number) => {
-    lpos.push(...a, ...b);
-    lgrp.push(group, group);
-    lalpha.push(alpha, alpha);
-  };
+/**
+ * A point on arm `arm` of `arms`, `u` from the core (0) to the tip (1), on a disc of radius `R`
+ * in the xz plane. Inner stars turn faster (`t` is seconds), a poetic differential rotation.
+ */
+export function spiral(arm: number, arms: number, u: number, R: number, t: number): Vec {
+  const th = (arm * Math.PI * 2) / arms + u * ARM_WIND + t * 0.06 * (1.5 - u);
+  const r = R * (0.05 + 0.95 * u);
+  return [Math.cos(th) * r, 0, Math.sin(th) * r];
+}
 
-  SECTIONS.forEach((section, i) => {
-    // golden-angle spread on a shell flattened in y
-    const k = (i + 0.5) / SECTIONS.length;
-    const y = 1 - 2 * k;
+/** One centre per galaxy: a golden-angle spread on a shell, flattened to 0.6 in y. */
+export function galaxyCenters(n: number, radius = SHELL_R): Vec[] {
+  return Array.from({ length: n }, (_, i) => {
+    const y = 1 - (2 * (i + 0.5)) / n;
     const r = Math.sqrt(1 - y * y);
     const th = i * 2.39996 + 0.6;
-    const ctr: Vec = [Math.cos(th) * r * 62, y * 0.62 * 62, Math.sin(th) * r * 62];
-    centers.push(ctr);
-    const pts: Vec[] = [ctr];
-    star(ctr, ANCHOR, i, 24, rs(0, 6.28));
-    for (let j = 1; j < section.n; j++) {
-      const p: Vec = [
-        ctr[0] + rs(-1, 1) * rs(6, 13),
-        ctr[1] + rs(-1, 1) * rs(4, 10),
-        ctr[2] + rs(-1, 1) * rs(4, 9),
-      ];
-      pts.push(p);
-      star(p, glyph(), i, rs(13, 17), rs(0, 6.28));
-    }
-    members.push(pts);
-    // Prim's minimum spanning tree, then two chords
-    const tree = [0];
-    const out = pts.map((_, j) => j).slice(1);
-    while (out.length) {
-      let best: [number, number, number] = [0, 0, Number.POSITIVE_INFINITY];
-      for (const a of tree)
-        for (const b of out) {
-          const d = dist(pts[a] as Vec, pts[b] as Vec);
-          if (d < best[2]) best = [a, b, d];
-        }
-      line(pts[best[0]] as Vec, pts[best[1]] as Vec, i, 0.55);
-      tree.push(best[1]);
-      out.splice(out.indexOf(best[1]), 1);
-    }
-    for (let e = 0; e < 2; e++) {
-      const a = pts[Math.floor(rnd() * pts.length)] as Vec;
-      const b = pts[Math.floor(rnd() * pts.length)] as Vec;
-      line(a, b, i, 0.55);
-    }
+    return [Math.cos(th) * r * radius, y * 0.6 * radius, Math.sin(th) * r * radius] as Vec;
   });
+}
 
-  const bg: Vec[] = [];
-  for (let i = 0; i < opts.background; i++) {
-    const rad = rs(30, 240);
-    const u = rs(-1, 1);
-    const t = rs(0, Math.PI * 2);
-    const s = Math.sqrt(1 - u * u);
-    const p: Vec = [rad * s * Math.cos(t), rad * u, rad * s * Math.sin(t)];
-    bg.push(p);
-    star(p, glyph(), GROUP.background, rs(4.5, 8.5), rs(0, 6.28));
-  }
-  // a sparse web through the field: each sampled star links to its nearest sampled neighbour
-  for (let i = 0; i < opts.webs && bg.length > 1; i++) {
-    const a = bg[Math.floor(rnd() * bg.length)] as Vec;
-    let best: Vec | null = null;
-    let bd = Number.POSITIVE_INFINITY;
-    for (let t = 0; t < 120; t++) {
-      const b = bg[Math.floor(rnd() * bg.length)] as Vec;
-      const d = dist(a, b);
-      if (d > 1 && d < bd) {
-        bd = d;
-        best = b;
-      }
-    }
-    if (best && bd < 28) line(a, best, GROUP.background, 0.14);
-  }
-  centers.forEach((c, i) => {
-    line(c, centers[(i + 1) % centers.length] as Vec, GROUP.chord, 0.1);
-  });
+export type GalaxyField = {
+  arm: Float32Array;
+  u: Float32Array;
+  jitter: Float32Array;
+  glyph: Float32Array;
+  phase: Float32Array;
+  size: Float32Array;
+  /** 1 for a star drawn as a code glyph, 0 for a point of dust. */
+  code: Float32Array;
+};
 
-  return {
-    positions: new Float32Array(pos),
-    glyphs: new Float32Array(gly),
-    groups: new Float32Array(grp),
-    sizes: new Float32Array(size),
-    phases: new Float32Array(phase),
-    lines: {
-      positions: new Float32Array(lpos),
-      groups: new Float32Array(lgrp),
-      alpha: new Float32Array(lalpha),
-    },
-    centers,
-    members,
+/** The stars of one galaxy: mostly code glyphs, a little dust, a bulge around the core. */
+export function buildGalaxy(opts: {
+  seed: number;
+  n: number;
+  arms: number;
+  codeRate: number;
+  codeSize: [number, number];
+}): GalaxyField {
+  const rnd = rng(opts.seed);
+  const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+  const f: GalaxyField = {
+    arm: new Float32Array(opts.n),
+    u: new Float32Array(opts.n),
+    jitter: new Float32Array(opts.n * 3),
+    glyph: new Float32Array(opts.n),
+    phase: new Float32Array(opts.n),
+    size: new Float32Array(opts.n),
+    code: new Float32Array(opts.n),
   };
+  const [lo, hi] = opts.codeSize;
+  for (let j = 0; j < opts.n; j++) {
+    const core = j < opts.n * 0.14;
+    const code = rnd() < opts.codeRate;
+    f.arm[j] = j % opts.arms;
+    f.u[j] = core ? rnd() * 0.12 : rnd() ** 0.8;
+    f.jitter[j * 3] = gauss() * (core ? 3 : 1);
+    f.jitter[j * 3 + 1] = gauss() * (core ? 1.6 : 1);
+    f.jitter[j * 3 + 2] = gauss() * (core ? 3 : 1);
+    f.glyph[j] = Math.floor(rnd() * GLYPHS.length);
+    f.phase[j] = rnd() * Math.PI * 2;
+    f.size[j] = code ? lo + rnd() * (hi - lo) : 1 + rnd() * 1.6;
+    f.code[j] = code ? 1 : 0;
+  }
+  return f;
+}
+
+export type GalaxySystem = { label: string; id?: string; arm: string; a: number; u: number };
+
+/** The star systems of a galaxy: each arm's items spread from near the core to near the tip. */
+export function systemsOf(arms: Arm[]): GalaxySystem[] {
+  return arms.flatMap(({ name, items }, a) =>
+    items.map((it, k) => ({
+      label: it.label,
+      ...(it.id ? { id: it.id } : {}),
+      arm: name,
+      a,
+      u: 0.2 + ((k + 1) / (items.length + 1)) * 0.72,
+    })),
+  );
+}
+
+/**
+ * The lines that wire a galaxy together, as index pairs into `systems` (-1 is the core): the
+ * core to each arm's first system, each system to the next on its arm, and each arm's last
+ * system to the next arm's first.
+ */
+export function linkPairs(systems: GalaxySystem[], arms: number): [number, number][] {
+  const pairs: [number, number][] = [];
+  for (let a = 0; a < arms; a++) {
+    const on = systems.flatMap((s, k) => (s.a === a ? [k] : []));
+    if (!on.length) continue;
+    pairs.push([-1, on[0] as number]);
+    for (let k = 1; k < on.length; k++) pairs.push([on[k - 1] as number, on[k] as number]);
+    if (arms > 2 || a === 0) {
+      const next = systems.findIndex((s) => s.a === (a + 1) % arms);
+      if (next > -1 && next !== on[on.length - 1]) pairs.push([on[on.length - 1] as number, next]);
+    }
+  }
+  return pairs;
+}
+
+/** A filament from the origin to `c`: a quadratic curve bowed sideways and up, `segs` long. */
+export function filament(c: Vec, segs: number): Vec[] {
+  const len = Math.hypot(...c);
+  // sideways: c × up, normalised
+  const sx = -c[2];
+  const sz = c[0];
+  const sl = Math.hypot(sx, sz) || 1;
+  const k = (len * 0.28) / sl;
+  const m: Vec = [c[0] * 0.5 + sx * k, c[1] * 0.5 + 9, c[2] * 0.5 + sz * k];
+  return Array.from({ length: segs + 1 }, (_, j) => {
+    // the origin's weight, (1 - t)², multiplies zero
+    const t = j / segs;
+    const b = 2 * (1 - t) * t;
+    const d = t * t;
+    return [b * m[0] + d * c[0], b * m[1] + d * c[1], b * m[2] + d * c[2]] as Vec;
+  });
+}
+
+/** Chords between galaxies: a ring through them in order, plus the three across. */
+export function chordPairs(n: number): [number, number][] {
+  const ring = Array.from({ length: n }, (_, i) => [i, (i + 1) % n] as [number, number]);
+  const across = Array.from(
+    { length: Math.floor(n / 2) },
+    (_, i) => [i, i + n / 2] as [number, number],
+  );
+  return n % 2 === 0 ? [...ring, ...across] : ring;
+}
+
+export type OrbitKind = 'project' | 'tool' | 'item';
+export type Orbit = { label: string; kind: OrbitKind };
+
+/**
+ * What orbits a system: for a tool, the projects that use it, then its neighbours on the same
+ * arm; for a project, its tools; otherwise the other systems of its galaxy, same arm first.
+ * `uses` maps a project id to the tool ids in its stack. At most four.
+ */
+export function orbitFor(
+  section: string,
+  sys: GalaxySystem,
+  systems: GalaxySystem[],
+  uses: Record<string, string[]>,
+  toolLabel: (id: string) => string,
+): Orbit[] {
+  const sib = systems
+    .filter((s) => s.label !== sys.label)
+    .sort((a, b) => Number(b.arm === sys.arm) - Number(a.arm === sys.arm));
+  let out: Orbit[];
+  if (section === 'stack' && sys.id) {
+    const projects = Object.keys(uses).filter((p) => uses[p]?.includes(sys.id as string));
+    out = [
+      ...projects.map((p) => ({ label: p, kind: 'project' as const })),
+      ...sib.map((s) => ({ label: s.label, kind: 'tool' as const })),
+    ];
+  } else if (section === 'projects' && sys.id && uses[sys.id]) {
+    out = (uses[sys.id] as string[]).map((t) => ({ label: toolLabel(t), kind: 'tool' as const }));
+  } else out = sib.map((s) => ({ label: s.label, kind: 'item' as const }));
+  return out.slice(0, 4);
 }

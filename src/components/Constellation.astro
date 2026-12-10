@@ -1,15 +1,16 @@
 ---
-// The home hero's orchestrated constellation (docs/mockups/DECISION.md, "Inicio v2").
+// The home hero's universe (docs/mockups/i-universe.html): one galaxy per section around the
+// name, each galaxy's arms and star systems, and what orbits each system.
 // Works without JS: the nav is a list of links to the real pages. The script turns it into a
 // three.js scene (src/scripts/constellation), loaded after first paint.
 import { about } from '../data/about';
-import { RESULTS, SECTIONS, TASKS, TOKENS } from '../data/constellation';
-import { AREAS, toolId, toolsIn } from '../data/stack';
+import { ARMS, type Arm, RESULTS, SECTIONS, TASKS, TOKENS } from '../data/constellation';
+import { AREAS, TOOLS, toolId, toolsIn } from '../data/stack';
 import { type Locale, localizePath, t } from '../i18n';
 import { getProjects, getWriting } from '../lib/content';
 import { cvPath, site } from '../site';
 import ToolChips from './ToolChips.astro';
-import type { TaskKey } from './types';
+import type { SectionId, TaskKey } from './types';
 
 type Props = { locale: Locale };
 const { locale } = Astro.props;
@@ -21,27 +22,68 @@ const notes = (await getWriting(locale)).slice(0, 3);
 const copy = about[locale];
 const tasks = Object.keys(TASKS) as TaskKey[];
 const toolsOf = (stack: string[]) => stack.map(toolId);
-const projectTools = [...new Set(all.flatMap((p) => toolsOf(p.entry.data.stack)))];
 
+// the galaxies' arms: the site's own data where it has it, the sample arms otherwise
+const writing = await getWriting(locale);
+const galaxies: Record<SectionId, Arm[]> = {
+  about: ARMS.about,
+  experience: copy.experience.map(([role, years]) => ({ name: years, items: [{ label: role }] })),
+  projects: all.length
+    ? all.slice(0, 4).map(({ key, entry }) => ({
+        name: key,
+        items: [
+          { label: key, id: key },
+          ...(entry.data.metric
+            ? [{ label: `${entry.data.metric.label} ${entry.data.metric.value}` }]
+            : []),
+        ],
+      }))
+    : ARMS.projects,
+  stack: AREAS.map((a) => ({
+    name: a,
+    items: toolsIn(a).map((t) => ({ label: t.label, id: t.id })),
+  })),
+  writing: writing.length
+    ? [{ name: 'notes', items: writing.slice(0, 4).map(({ key }) => ({ label: key })) }]
+    : ARMS.writing,
+  contact: ARMS.contact,
+};
 const config = {
   sections: SECTIONS.map((s) => s.id),
+  marks: SECTIONS.map((s) => s.mark),
   results: RESULTS,
-  projectTools,
+  galaxies,
+  uses: Object.fromEntries(all.map((p) => [p.key, toolsOf(p.entry.data.stack)])),
+  tools: Object.fromEntries(TOOLS.map((t) => [t.id, t.label])),
+  hrefs: Object.fromEntries(SECTIONS.map((s) => [s.id, s.href(locale)])),
+  copy: {
+    open: t(locale, 'hero.open'),
+    kinds: {
+      project: t(locale, 'hero.kind.project'),
+      tool: t(locale, 'hero.kind.tool'),
+      item: t(locale, 'hero.kind.item'),
+    },
+  },
 };
 ---
 
 <div class="cn" data-constellation data-config={JSON.stringify(config)}>
   <canvas id="gl" class="js-only" aria-hidden="true"></canvas>
+  <div class="flash js-only" data-flash aria-hidden="true"></div>
 
-  {/* the run's tasks, bottom left; data-state (idle | running | done) is the run's state hook */}
-  <div
-    class="tasks js-only"
-    id="orch"
-    data-state="idle"
-    role="group"
-    aria-label={t(locale, 'hero.route')}
-  >
-    <p>› {t(locale, 'hero.route')}</p>
+  {/* where you are, as a prompt: `daniel@universe:~/stack $`; each step is a way back */}
+  <nav class="path js-only" aria-label={t(locale, 'hero.where')}>
+    <span class="u">{site.handle}@universe</span>:<span class="crumbs" data-crumbs>~</span><span class="cur">$</span><i class="caret" aria-hidden="true"></i>
+  </nav>
+  <p class="cmd js-only" data-cmd aria-hidden="true"></p>
+
+  {/* bottom left: who, then the routes; data-state (idle | running | done) is the run's hook */}
+  <div class="tasks js-only" id="orch" data-state="idle" role="group" aria-labelledby="route-h">
+    <div class="id">
+      <b>{site.name}</b>
+      <small>{t(locale, 'hero.role')}</small>
+    </div>
+    <p id="route-h">{t(locale, 'hero.route')}</p>
     {
       tasks.map((k) => (
         <button type="button" data-task={k} aria-pressed={k === 'intro' ? 'true' : 'false'}>
@@ -60,10 +102,10 @@ const config = {
   <nav id="systems" aria-label={t(locale, 'hero.sections')}>
     <ol>
       {
-        SECTIONS.map((s, i) => (
+        SECTIONS.map((s) => (
           <li id={s.id === 'contact' ? 'contact' : undefined}>
             <a class="lbl" href={s.href(locale)} data-c={s.id} aria-controls={`p-${s.id}`}>
-              {t(locale, `hero.sec.${s.id}`)} <small>0{i + 1}</small>
+              <i class="mk" aria-hidden="true">{s.mark}</i>{t(locale, `hero.sec.${s.id}`)}<span class="sl" aria-hidden="true">/</span>
             </a>
             <span class="lbl-x js-only" aria-hidden="true">
               {TOKENS[s.id].slice(0, 3).map((w) => (
@@ -75,6 +117,9 @@ const config = {
       }
     </ol>
   </nav>
+
+  {/* inside a galaxy: its systems (buttons) and arms; inside a system: what orbits it */}
+  <div class="layer js-only" data-layer></div>
 
   <div class="cpanels js-only">
     {
@@ -90,7 +135,7 @@ const config = {
           <button class="back" type="button" data-back>
             {t(locale, 'hero.back')}
           </button>
-          <p class="sys">// {s.id}.cluster</p>
+          <p class="sys">$ ls ./{s.id}</p>
           <h2 id={`h-${s.id}`}>{t(locale, `hero.sec.${s.id}`)}</h2>
           {s.id === 'about' && copy.bio.map((p) => <p>{p}</p>)}
           {s.id === 'experience' && (
@@ -176,6 +221,23 @@ const config = {
         </section>
       ))
     }
+    <section
+      class="cpanel spanel"
+      id="p-system"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="h-system"
+      hidden
+    >
+      <button class="back" type="button" data-back>
+        {t(locale, 'hero.back.galaxy')}
+      </button>
+      <p class="sys" data-sys-cmd></p>
+      <h2 id="h-system"></h2>
+      <p class="k">{t(locale, 'hero.orbit')}</p>
+      <ul class="rows" data-orbit></ul>
+      <a class="go" data-sys-go href={SECTIONS[0]?.href(locale)}></a>
+    </section>
   </div>
 </div>
 

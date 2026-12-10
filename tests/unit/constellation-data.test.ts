@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { about } from '../../src/data/about';
-import { RESULTS, SECTIONS, TASKS, TOKENS } from '../../src/data/constellation';
+import { ARMS, RESULTS, SECTIONS, TASKS, TOKENS } from '../../src/data/constellation';
 import { AREAS, TOOLS, toolId } from '../../src/data/stack';
+import { GLYPHS } from '../../src/scripts/constellation/layout';
 
 const ids = ['about', 'experience', 'projects', 'stack', 'writing', 'contact'] as const;
 
 describe('constellation data', () => {
-  it('lists the six sections in order with their member counts', () => {
+  it('lists the six sections in order, each with its own bullet from the glyph atlas', () => {
     expect(SECTIONS.map((s) => s.id)).toEqual([...ids]);
-    expect(SECTIONS.map((s) => s.n)).toEqual([14, 16, 22, 20, 12, 11]);
+    expect(SECTIONS.map((s) => s.mark)).toEqual(['@', 'Δ', '</>', '{}', '//', '→']);
+    for (const s of SECTIONS) expect(GLYPHS).toContain(s.mark);
+  });
+
+  it('gives every sample galaxy at least two arms, none empty', () => {
+    for (const arms of Object.values(ARMS)) {
+      expect(arms.length).toBeGreaterThanOrEqual(2);
+      for (const a of arms) expect(a.items.length).toBeGreaterThan(0);
+    }
   });
 
   it('gives every agent its token count and latency', () => {
@@ -25,9 +34,9 @@ describe('constellation data', () => {
 
   it('routes each task to its agents', () => {
     expect(TASKS.intro).toEqual([...ids]);
-    expect(TASKS.rag).toEqual(['projects', 'stack']);
-    expect(TASKS.stack).toEqual(['stack', 'experience']);
-    expect(TASKS.contact).toEqual(['contact', 'about']);
+    expect(TASKS.me).toEqual(['about', 'contact']);
+    expect(TASKS.knowledge).toEqual(['experience', 'about', 'stack']);
+    expect(TASKS.work).toEqual(['projects', 'stack']);
   });
 
   it('links each constellation to its real page', () => {

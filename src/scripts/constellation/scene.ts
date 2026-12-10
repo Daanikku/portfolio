@@ -1,16 +1,41 @@
-// The hero's three.js scene, ported from docs/mockups/h-orchestrated-constellation.html.
-// Glyph stars, one constellation per section, the orchestrator at the origin, dispatch packets,
-// a draggable orbit camera, projected HTML labels and the section panels.
+// The hero's universe (three.js), ported from docs/mockups/i-universe.html.
+// Three levels: the universe (one galaxy per section around the name), a galaxy (its arms and
+// star systems) and a star system (what orbits it). Universe → galaxy is a warp jump; galaxy →
+// system is a gravity well. The orchestrator's run sends light along the filaments to the
+// galaxies on the chosen route. The HTML labels are the navigation; the panels hold the content.
 import * as THREE from 'three';
 import type { SectionId, TaskKey } from '../../components/types';
-import { buildField, GLYPHS } from './layout';
+import type { Arm } from '../../data/constellation';
+import {
+  ARM_WIND,
+  buildGalaxy,
+  chordPairs,
+  filament,
+  type GalaxySystem,
+  GLYPHS,
+  galaxyCenters,
+  linkPairs,
+  type Orbit,
+  type OrbitKind,
+  orbitFor,
+  rng,
+  spiral,
+  systemsOf,
+} from './layout';
 import { planRun, type RunEvent, scheduleRun } from './run';
 
 export type Config = {
   sections: SectionId[];
+  /** Each section's bullet glyph, in `sections` order. */
+  marks: string[];
   results: Record<SectionId, { tok: number; ms: number }>;
-  /** Tool ids some project uses; hovering one in the stack panel lights `projects`. */
-  projectTools: string[];
+  galaxies: Record<SectionId, Arm[]>;
+  /** Project id → the tool ids in its stack (the links between projects and tools). */
+  uses: Record<string, string[]>;
+  /** Tool id → its label. */
+  tools: Record<string, string>;
+  hrefs: Record<SectionId, string>;
+  copy: { open: string; kinds: Record<OrbitKind, string> };
 };
 
 export type Constellation = {
@@ -21,72 +46,143 @@ export type Constellation = {
 
 const ATLAS_N = 8;
 const ATLAS_CELL = 128;
-const PACKETS = 3;
 const HOME_R = 165;
+const GAL_R = 13;
+const DET_R = 40;
+const SEG = 48;
+const TAU = Math.PI * 2;
 
-const POINTS_VS = `
-  attribute float aGlyph, aGroup, aSize, aPhase;
-  uniform float uTime, uPx, uHover, uActive, uReveal;
-  uniform float uLit[6];
-  varying float vGlyph, vAlpha, vHi;
+// ================================================================ shaders
+const FRAG_COMMON = `
+  uniform sampler2D uAtlas;
+  float glyphA(float g, vec2 pc){
+    float c = mod(g, 8.), r = floor(g / 8.);
+    return texture2D(uAtlas, vec2((c + pc.x) / 8., 1. - (r + pc.y) / 8.)).a;
+  }
+  float dotA(vec2 pc){ float d = smoothstep(.5, 0., length(pc - .5)); return d * d; }`;
+
+/** A spiral galaxy; `uGlyph` 1 draws code stars as glyphs from any distance. */
+const GALAXY_VS = `
+  attribute float aArm, aU, aGlyph, aPhase, aSize, aCode;
+  attribute vec3 aJit;
+  uniform float uTime, uR, uArms, uThick, uReveal, uSwirl, uLit, uHi, uPx, uPulse, uNear, uFar, uGlyph;
+  uniform vec3 uFocus;
+  varying float vA, vNear, vHot, vRed, vGlyph;
   void main(){
-    vec4 mv = modelViewMatrix * vec4(position, 1.);
-    float d = -mv.z;
-    float hi = (aGroup > -.5 && (abs(aGroup - uHover) < .5 || abs(aGroup - uActive) < .5)) ? 1. : 0.;
-    float tw = .78 + .22 * sin(uTime * 1.1 + aPhase);
-    float rev = smoothstep(aPhase / 6.3 * .7, aPhase / 6.3 * .7 + .3, uReveal);
-    gl_PointSize = min(aSize * uPx * (300. / d) * (1. + .25 * hi), 70. * uPx);
-    float a = clamp(1.35 - d / 280., .07, 1.) * tw * rev;
-    if (aGroup < -.5) a *= .5;
-    if (aGroup > -.5) a *= mix(.28, 1., uLit[int(aGroup + .5)]);
-    if (uActive > -.5 && hi < .5) a *= .3;
-    vAlpha = a; vHi = hi; vGlyph = aGlyph;
+    float u = aU;
+    float th = aArm * 6.28318 / uArms + u * ${ARM_WIND.toFixed(2)} + uTime * .06 * (1.5 - u);
+    float r = uR * (.05 + .95 * u);
+    vec3 p = vec3(cos(th) * r, 0., sin(th) * r);
+    p += aJit * vec3(uR * (.03 + .13 * u), uR * uThick * (1. - .85 * u), uR * (.03 + .13 * u));
+    vRed = 0.;
+    if (uSwirl > 0.) {
+      vec3 v = p - uFocus;
+      float d = length(v.xz);
+      float a = uSwirl * 6. / (1. + d / (uR * .25));
+      float c = cos(a), s = sin(a);
+      v.xz = mat2(c, -s, s, c) * v.xz;
+      v *= 1. - uSwirl * .985;
+      p = uFocus + v;
+      vRed = smoothstep(.05, .7, uSwirl) * smoothstep(uR * .15, uR * .9, d);
+    }
+    vec4 mv = modelViewMatrix * vec4(p, 1.);
+    float dist = max(-mv.z, .1);
+    float rev = smoothstep(u - .06, u + .02, uReveal * 1.08);
+    float tw = .72 + .28 * sin(uTime * 1.3 + aPhase);
+    float pulse = uPulse * smoothstep(.035, 0., abs(fract(uTime * .2 + aArm * .37) - u));
+    vNear = aCode * max(uGlyph, smoothstep(uNear * 2., uNear, dist));
+    gl_PointSize = min(aSize * uPx * (300. / dist) * (1. + vNear * 2.4) * (1. + pulse * .8), 72. * uPx);
+    vA = rev * tw * mix(.4, 1., uLit) * (1. - uSwirl * .55) * (1. + uHi * .5) * clamp(1.5 - dist / uFar, .08, 1.);
+    vHot = pulse; vGlyph = aGlyph;
     gl_Position = projectionMatrix * mv;
   }`;
-const POINTS_FS = `
-  uniform sampler2D uAtlas; uniform vec3 uCold, uAccent;
-  varying float vGlyph, vAlpha, vHi;
+const GALAXY_FS = `
+  ${FRAG_COMMON}
+  uniform vec3 uCold, uAcc, uSig, uRed; uniform float uHi;
+  varying float vA, vNear, vHot, vRed, vGlyph;
   void main(){
-    float c = mod(vGlyph, 8.), r = floor(vGlyph / 8.);
-    vec2 uv = vec2((c + gl_PointCoord.x) / 8., 1. - (r + gl_PointCoord.y) / 8.);
-    float a = texture2D(uAtlas, uv).a * vAlpha;
-    if (a < .015) discard;
-    gl_FragColor = vec4(mix(uCold, uAccent, vHi), a);
+    float a = mix(dotA(gl_PointCoord), glyphA(vGlyph, gl_PointCoord) * .8, vNear) * vA;
+    if (a < .01) discard;
+    vec3 col = mix(uCold, uAcc, uHi);
+    col = mix(col, uAcc, vNear * step(.8, fract(vGlyph * .37)) * .85);
+    col = mix(col, uSig, vHot);
+    col = mix(col, uRed, vRed);
+    gl_FragColor = vec4(col, a);
   }`;
-const LINES_VS = `
-  attribute float aGroup, aAlpha; uniform float uHover, uActive, uReveal; uniform float uLit[6];
-  varying float vA, vHi;
+
+/** Plain sprites: the background field, the binary ring, bullets, system stars and planets. */
+const SPRITE_VS = `
+  attribute float aGlyph, aSize, aCode, aPhase, aCol;
+  uniform float uTime, uPx, uFar, uAlpha, uWarp;
+  varying float vA, vNear, vGlyph, vCol;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position, 1.);
-    float hi = (aGroup > -.5 && (abs(aGroup - uHover) < .5 || abs(aGroup - uActive) < .5)) ? 1. : 0.;
-    float a = aAlpha * clamp(1.3 - (-mv.z) / 300., .1, 1.) * smoothstep(.5, 1., uReveal);
-    if (aGroup > -.5) a *= mix(.3, 1., uLit[int(aGroup + .5)]);
-    if (hi > .5) a = .85;
-    if (uActive > -.5 && hi < .5) a *= .25;
-    vA = a; vHi = hi;
+    float dist = max(-mv.z, .1);
+    vNear = aCode;
+    gl_PointSize = min(aSize * uPx * (300. / dist), 90. * uPx);
+    vA = uAlpha * (.78 + .22 * sin(uTime * 1.1 + aPhase)) * clamp(1.5 - dist / uFar, .1, 1.) * (1. - uWarp * .6);
+    vGlyph = aGlyph; vCol = aCol;
     gl_Position = projectionMatrix * mv;
   }`;
-const LINES_FS = `
-  uniform vec3 uCold, uAccent; varying float vA, vHi;
-  void main(){ gl_FragColor = vec4(mix(uCold * .8, uAccent, vHi), vA); }`;
-const SPOKES_VS = `
-  attribute float aGroup, aT; uniform float uRoute[6], uActive, uCore; varying float vA, vT;
+const SPRITE_FS = `
+  ${FRAG_COMMON}
+  uniform vec3 uCold, uAcc, uSig;
+  varying float vA, vNear, vGlyph, vCol;
   void main(){
-    float r = max(uRoute[int(aGroup + .5)], .75 * uCore);
-    vA = .07 + .55 * r; if (uActive > -.5) vA *= .2; vT = aT;
+    float a = mix(dotA(gl_PointCoord), glyphA(vGlyph, gl_PointCoord), vNear) * vA;
+    if (a < .01) discard;
+    vec3 col = vCol < .5 ? uCold : vCol < 1.5 ? uAcc : uSig;
+    gl_FragColor = vec4(col, a);
+  }`;
+
+/** Warp streaks: each tail is pushed down the view axis, so it projects as a ray. */
+const STREAK_VS = `
+  attribute float aEnd; uniform float uWarp; varying float vA, vEnd;
+  void main(){
+    vec4 mv = modelViewMatrix * vec4(position, 1.);
+    mv.z -= aEnd * uWarp * uWarp * 260.;
+    vA = uWarp * (1. - aEnd * .9); vEnd = aEnd;
+    gl_Position = projectionMatrix * mv;
+  }`;
+const STREAK_FS = `
+  uniform vec3 uCold, uSig; varying float vA, vEnd;
+  void main(){ gl_FragColor = vec4(mix(uSig, uCold, vEnd), vA * .75); }`;
+
+/** Filaments from the name to each galaxy (dashed, a packet of light per run) and chords. */
+const FIL_VS = `
+  attribute float aT, aG;
+  uniform float uPk[6], uLit[6], uRoute[6], uCore;
+  varying float vA, vHot, vT, vDash;
+  void main(){
+    vT = aT;
+    if (aG > 5.5) { vA = .1; vHot = 0.; vDash = 70.; }
+    else {
+      int g = int(aG + .5);
+      float pk = uPk[g];
+      float glow = pk < 0. ? 0. : smoothstep(.09, 0., abs(aT - pk)) * step(aT, pk + .01);
+      vA = (.1 + .2 * uLit[g] + .25 * uCore) * mix(.3, 1., uRoute[g]) + .9 * glow;
+      vHot = glow; vDash = 40.;
+    }
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
   }`;
-const SPOKES_FS = `
-  uniform vec3 uSig, uCold; varying float vA, vT;
-  void main(){ gl_FragColor = vec4(mix(uCold, uSig, step(.02, vA - .07)), vA * (1. - .6 * vT)); }`;
-const PACKETS_VS = `
-  attribute float aA; uniform float uPx; varying float vA;
-  void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vA = aA;
-    gl_PointSize = 9. * uPx * (300. / -mv.z); gl_Position = projectionMatrix * mv; }`;
-const PACKETS_FS = `
-  uniform vec3 uSig; varying float vA;
-  void main(){ float d = length(gl_PointCoord - .5); float a = smoothstep(.5, 0., d) * vA; if (a < .01) discard;
-    gl_FragColor = vec4(uSig + .35 * smoothstep(.2, 0., d), a); }`;
+const FIL_FS = `
+  uniform vec3 uCold, uSig; varying float vA, vHot, vT, vDash;
+  void main(){
+    float on = step(.42, fract(vT * vDash));
+    gl_FragColor = vec4(mix(uCold * .75, uSig, vHot), vA * max(on, vHot));
+  }`;
+
+const LINE_VS = `void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+const LINE_FS = `uniform float uAlpha; uniform vec3 uCol; void main(){ gl_FragColor = vec4(uCol, uAlpha); }`;
+
+// ================================================================ helpers
+const sm = (a: number, b: number, t: number) => {
+  const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
+  return x * x * (3 - 2 * x);
+};
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+const easeBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 
 function glyphAtlas(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -112,115 +208,469 @@ function glyphAtlas(): THREE.CanvasTexture {
 const css = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
+function geo(attrs: Record<string, [ArrayLike<number>, number]>): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  for (const [k, [arr, n]] of Object.entries(attrs))
+    g.setAttribute(k, new THREE.Float32BufferAttribute(Array.from(arr), n));
+  return g;
+}
+
+type Detail = {
+  pts: THREE.Points;
+  core: THREE.Points;
+  links: THREE.LineSegments;
+  systems: (GalaxySystem & { pos: THREE.Vector3 })[];
+  pairs: [number, number][];
+  arms: Arm[];
+};
+
 export function startConstellation(root: HTMLElement, config: Config): Constellation {
   const hero = (root.closest('.hero') as HTMLElement | null) ?? root;
   const canvas = root.querySelector('canvas') as HTMLCanvasElement;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ids = config.sections;
   const $ = <T extends Element>(sel: string) => root.querySelector(sel) as T;
+  const mobile = () => hero.clientWidth < 768;
 
-  // ---------------------------------------------------------------- renderer + field
+  // ---------------------------------------------------------------- renderer
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setClearColor(new THREE.Color(css('--bg') || '#07080b'), 1);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 2000);
-  const mobile = () => hero.clientWidth < 768;
-  const field = buildField({
-    seed: 7,
-    background: mobile() ? 650 : 1400,
-    webs: mobile() ? 90 : 180,
-  });
-  const centers = field.centers.map((c) => new THREE.Vector3(...c));
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 3000);
   const atlas = glyphAtlas();
+  const small = mobile();
 
-  const uniforms = {
+  const shared = {
     uTime: { value: 0 },
     uPx: { value: renderer.getPixelRatio() },
-    uHover: { value: -9 },
-    uActive: { value: -9 },
-    /** 0–1: the name at the centre is hovered (every spoke lights). */
-    uCore: { value: 0 },
-    uReveal: { value: reduce ? 1 : 0 },
     uAtlas: { value: atlas },
-    uCold: { value: new THREE.Color('#dfe6ef') },
-    uAccent: { value: new THREE.Color(css('--accent') || '#c8f051') },
+    uWarp: { value: 0 },
+    uCold: { value: new THREE.Color('#d6dfeb') },
+    uAcc: { value: new THREE.Color(css('--accent') || '#c8f051') },
     uSig: { value: new THREE.Color(css('--signal') || '#e6ff2e') },
-    uLit: { value: ids.map((): number => (reduce ? 1 : 0)) },
-    uRoute: { value: ids.map((): number => 0) },
+    uRed: { value: new THREE.Color(css('--bad') || '#ff6b6b') },
   };
-  const material = (vertexShader: string, fragmentShader: string) =>
-    new THREE.ShaderMaterial({
-      uniforms,
+  const materials: THREE.Material[] = [];
+  const mat = (
+    vertexShader: string,
+    fragmentShader: string,
+    uniforms: Record<string, THREE.IUniform>,
+  ) => {
+    const m = new THREE.ShaderMaterial({
+      uniforms: { ...shared, ...uniforms },
       vertexShader,
       fragmentShader,
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
+    materials.push(m);
+    return m;
+  };
+  const lineMat = (alpha: number) =>
+    mat(LINE_VS, LINE_FS, { uAlpha: { value: alpha }, uCol: { value: shared.uAcc.value } });
+  const sprite = (
+    pts: number[],
+    glyph: number[],
+    size: number[],
+    code: number[],
+    col: number[],
+    uniforms: { far?: number; alpha?: number } = {},
+  ) =>
+    new THREE.Points(
+      geo({
+        position: [pts, 3],
+        aGlyph: [glyph, 1],
+        aSize: [size, 1],
+        aCode: [code, 1],
+        aPhase: [glyph.map((_, i) => i * 1.7), 1],
+        aCol: [col, 1],
+      }),
+      mat(SPRITE_VS, SPRITE_FS, {
+        uFar: { value: uniforms.far ?? 1e4 },
+        uAlpha: { value: uniforms.alpha ?? 1 },
+      }),
+    );
+  const glyphOf = (g: string) => Math.max(0, GLYPHS.indexOf(g));
 
-  const pg = new THREE.BufferGeometry();
-  pg.setAttribute('position', new THREE.BufferAttribute(field.positions, 3));
-  pg.setAttribute('aGlyph', new THREE.BufferAttribute(field.glyphs, 1));
-  pg.setAttribute('aGroup', new THREE.BufferAttribute(field.groups, 1));
-  pg.setAttribute('aSize', new THREE.BufferAttribute(field.sizes, 1));
-  pg.setAttribute('aPhase', new THREE.BufferAttribute(field.phases, 1));
-  scene.add(new THREE.Points(pg, material(POINTS_VS, POINTS_FS)));
+  function galaxyPoints(o: {
+    seed: number;
+    n: number;
+    arms: number;
+    R: number;
+    thick: number;
+    near: number;
+    far: number;
+    pulse: boolean;
+    codeRate: number;
+    codeSize: [number, number];
+  }) {
+    const f = buildGalaxy(o);
+    const g = geo({
+      position: [new Float32Array(o.n * 3), 3],
+      aArm: [f.arm, 1],
+      aU: [f.u, 1],
+      aJit: [f.jitter, 3],
+      aGlyph: [f.glyph, 1],
+      aPhase: [f.phase, 1],
+      aSize: [f.size, 1],
+      aCode: [f.code, 1],
+    });
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), o.R * 2);
+    return new THREE.Points(
+      g,
+      mat(GALAXY_VS, GALAXY_FS, {
+        uTime: { value: 0 },
+        uR: { value: o.R },
+        uArms: { value: o.arms },
+        uThick: { value: o.thick },
+        uReveal: { value: 1 },
+        uSwirl: { value: 0 },
+        uFocus: { value: new THREE.Vector3() },
+        uLit: { value: 1 },
+        uHi: { value: 0 },
+        uPulse: { value: o.pulse ? 1 : 0 },
+        uNear: { value: o.near },
+        uFar: { value: o.far },
+        uGlyph: { value: 1 },
+      }),
+    );
+  }
+  type U = Record<string, THREE.IUniform>;
+  const uni = (o: THREE.Points | THREE.LineSegments) =>
+    (o.material as THREE.ShaderMaterial).uniforms as U;
+  const set = (o: THREE.Points | THREE.LineSegments, k: string, v: unknown) => {
+    (uni(o)[k] as THREE.IUniform).value = v;
+  };
+  const get = (o: THREE.Points | THREE.LineSegments, k: string) =>
+    (uni(o)[k] as THREE.IUniform).value as number;
 
-  const lg = new THREE.BufferGeometry();
-  lg.setAttribute('position', new THREE.BufferAttribute(field.lines.positions, 3));
-  lg.setAttribute('aGroup', new THREE.BufferAttribute(field.lines.groups, 1));
-  lg.setAttribute('aAlpha', new THREE.BufferAttribute(field.lines.alpha, 1));
-  scene.add(new THREE.LineSegments(lg, material(LINES_VS, LINES_FS)));
+  // ---------------------------------------------------------------- background (every level)
+  {
+    const rnd = rng(3);
+    const n = small ? 550 : 1100;
+    const p: number[] = [];
+    const glyph: number[] = [];
+    const size: number[] = [];
+    const code: number[] = [];
+    const streak: number[] = [];
+    const end: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const u = rnd() * 2 - 1;
+      const t = rnd() * TAU;
+      const s = Math.sqrt(1 - u * u);
+      const r = 120 + rnd() * 580;
+      const v = [r * s * Math.cos(t), r * u, r * s * Math.sin(t)];
+      const c = rnd() < 0.5;
+      p.push(...v);
+      glyph.push(Math.floor(rnd() * GLYPHS.length));
+      size.push(c ? 6 + rnd() * 5 : 1.4 + rnd() * 1.6);
+      code.push(c ? 1 : 0);
+      if (i % 2 === 0) {
+        streak.push(...v, ...v);
+        end.push(0, 1);
+      }
+    }
+    scene.add(
+      sprite(
+        p,
+        glyph,
+        size,
+        code,
+        glyph.map(() => 0),
+        { far: 900, alpha: 0.42 },
+      ),
+    );
+    scene.add(
+      new THREE.LineSegments(
+        geo({ position: [streak, 3], aEnd: [end, 1] }),
+        mat(STREAK_VS, STREAK_FS, {}),
+      ),
+    );
+  }
 
-  const spokes: number[] = [];
-  const spokeGroup: number[] = [];
-  const spokeT: number[] = [];
-  centers.forEach((c, i) => {
-    spokes.push(0, 0, 0, c.x, c.y, c.z);
-    spokeGroup.push(i, i);
-    spokeT.push(0, 1);
+  // ---------------------------------------------------------------- level 0 · universe
+  const universe = new THREE.Group();
+  scene.add(universe);
+  const centers = galaxyCenters(ids.length).map((c) => new THREE.Vector3(...c));
+  const tilt = rng(11);
+  const galaxies = ids.map((id, i) => {
+    const g = new THREE.Group();
+    g.position.copy(centers[i] as THREE.Vector3);
+    g.rotation.set((tilt() - 0.5) * 1.1, tilt() * TAU, (tilt() - 0.5) * 1.1);
+    const pts = galaxyPoints({
+      seed: 20 + i,
+      n: small ? 60 : 90,
+      arms: 2,
+      R: GAL_R,
+      thick: 0.14,
+      near: 7,
+      far: 340,
+      pulse: false,
+      codeRate: 0.8,
+      codeSize: [1.8, 2.6],
+    });
+    set(pts, 'uLit', reduce ? 1 : 0.2);
+    const m = config.marks[i] ?? '*';
+    const mark = sprite([0, 0, 0], [glyphOf(m)], [m.length > 2 ? 9 : 7], [1], [1]);
+    g.add(pts, mark);
+    universe.add(g);
+    return { id, i, group: g, pts };
   });
-  const sg = new THREE.BufferGeometry();
-  sg.setAttribute('position', new THREE.Float32BufferAttribute(spokes, 3));
-  sg.setAttribute('aGroup', new THREE.Float32BufferAttribute(spokeGroup, 1));
-  sg.setAttribute('aT', new THREE.Float32BufferAttribute(spokeT, 1));
-  scene.add(new THREE.LineSegments(sg, material(SPOKES_VS, SPOKES_FS)));
 
-  const pkPos = new Float32Array(ids.length * PACKETS * 3);
-  const pkAlpha = new Float32Array(ids.length * PACKETS);
-  const pkGeo = new THREE.BufferGeometry();
-  pkGeo.setAttribute('position', new THREE.BufferAttribute(pkPos, 3));
-  pkGeo.setAttribute('aA', new THREE.BufferAttribute(pkAlpha, 1));
-  scene.add(new THREE.Points(pkGeo, material(PACKETS_VS, PACKETS_FS)));
+  // the binary ring around the name
+  const ring = (() => {
+    const rnd = rng(5);
+    const p: number[] = [];
+    const glyph: number[] = [];
+    const size: number[] = [];
+    const col: number[] = [];
+    for (let j = 0; j < (small ? 110 : 200); j++) {
+      const t = rnd() * TAU;
+      const r = 5.5 + rnd() * 3 + rnd() ** 3 * 4;
+      p.push(Math.cos(t) * r, (rnd() - 0.5) * 0.5, Math.sin(t) * r);
+      glyph.push(glyphOf(rnd() < 0.5 ? '0' : '1'));
+      size.push(3.4 + rnd() * 2);
+      col.push(rnd() < 0.35 ? 2 : 0);
+    }
+    const o = sprite(
+      p,
+      glyph,
+      size,
+      glyph.map(() => 1),
+      col,
+      { alpha: 0.75 },
+    );
+    o.rotation.set(0.55, 0, 0.25);
+    return o;
+  })();
+  universe.add(ring);
+
+  // filaments from the name to each galaxy, then the chords between galaxies
+  const fil = { p: [] as number[], t: [] as number[], g: [] as number[] };
+  centers.forEach((c, i) => {
+    const pts = filament([c.x, c.y, c.z], SEG).map((v) => new THREE.Vector3(...v));
+    for (let j = 0; j < SEG; j++) {
+      fil.p.push(
+        ...(pts[j] as THREE.Vector3).toArray(),
+        ...(pts[j + 1] as THREE.Vector3).toArray(),
+      );
+      fil.t.push(j / SEG, (j + 1) / SEG);
+      fil.g.push(i, i);
+    }
+  });
+  for (const [a, b] of chordPairs(ids.length)) {
+    const A = centers[a] as THREE.Vector3;
+    const B = centers[b] as THREE.Vector3;
+    for (let j = 0; j < 24; j++) {
+      fil.p.push(
+        ...A.clone()
+          .lerp(B, j / 24)
+          .toArray(),
+        ...A.clone()
+          .lerp(B, (j + 1) / 24)
+          .toArray(),
+      );
+      fil.t.push(j / 24, (j + 1) / 24);
+      fil.g.push(6, 6);
+    }
+  }
+  const filaments = new THREE.LineSegments(
+    geo({ position: [fil.p, 3], aT: [fil.t, 1], aG: [fil.g, 1] }),
+    mat(FIL_VS, FIL_FS, {
+      uPk: { value: ids.map(() => -1) },
+      uLit: { value: ids.map(() => (reduce ? 1 : 0.2)) },
+      uRoute: { value: ids.map(() => 1) },
+      uCore: { value: 0 },
+    }),
+  );
+  universe.add(filaments);
+
+  // ---------------------------------------------------------------- level 1 · galaxy (lazy)
+  const galaxyGroup = new THREE.Group();
+  galaxyGroup.visible = false;
+  scene.add(galaxyGroup);
+  const details = new Map<number, Detail>();
+  let galTime = 0;
+  function detail(i: number): Detail {
+    const have = details.get(i);
+    if (have) return have;
+    const arms = config.galaxies[ids[i] as SectionId] ?? [];
+    const count = Math.max(1, arms.length);
+    const pts = galaxyPoints({
+      seed: 40 + i,
+      n: small ? 700 : 1400,
+      arms: count,
+      R: DET_R,
+      thick: 0.07,
+      near: 42,
+      far: 300,
+      pulse: true,
+      codeRate: 0.58,
+      codeSize: [0.9, 1.5],
+    });
+    const systems = systemsOf(arms).map((s) => ({ ...s, pos: new THREE.Vector3() }));
+    const pairs = linkPairs(systems, count);
+    const links = new THREE.LineSegments(
+      geo({ position: [new Float32Array(pairs.length * 6), 3] }),
+      lineMat(0),
+    );
+    links.frustumCulled = false;
+    const m = config.marks[i] ?? '*';
+    const core = sprite([0, 0, 0], [glyphOf(m)], [m.length > 2 ? 12 : 9], [1], [1]);
+    const d = { pts, core, links, systems, pairs, arms };
+    details.set(i, d);
+    return d;
+  }
+  const place3 = (s: GalaxySystem, out: THREE.Vector3, D: Detail) =>
+    out.set(...spiral(s.a, Math.max(1, D.arms.length), s.u, DET_R, galTime));
+
+  // ---------------------------------------------------------------- level 2 · star system
+  const systemGroup = new THREE.Group();
+  systemGroup.visible = false;
+  scene.add(systemGroup);
+  type Planet = Orbit & {
+    r: number;
+    tilt: THREE.Euler;
+    phase: number;
+    speed: number;
+    pos: THREE.Vector3;
+  };
+  let planets: Planet[] = [];
+  let planetPts: THREE.Points | null = null;
+  let spokes: THREE.LineSegments | null = null;
+  function buildSystem(i: number, sys: GalaxySystem) {
+    for (const c of [...systemGroup.children]) {
+      systemGroup.remove(c);
+      if (
+        c instanceof THREE.Points ||
+        c instanceof THREE.LineSegments ||
+        c instanceof THREE.LineLoop
+      )
+        c.geometry.dispose();
+    }
+    const D = detail(i);
+    const orbit = orbitFor(
+      ids[i] as string,
+      sys,
+      D.systems,
+      config.uses,
+      (t) => config.tools[t] ?? t,
+    );
+    const rnd = rng(sys.label.length * 31 + i);
+    systemGroup.add(sprite([0, 0, 0, 0, 0, 0], [glyphOf('</>'), 0], [9, 30], [1, 0], [1, 1]));
+    const belt = { p: [] as number[], g: [] as number[], s: [] as number[], c: [] as number[] };
+    for (let j = 0; j < 160; j++) {
+      const t = rnd() * TAU;
+      const r = 2.6 + rnd() * 2;
+      belt.p.push(Math.cos(t) * r, (rnd() - 0.5) * 0.36, Math.sin(t) * r);
+      belt.g.push(Math.floor(rnd() * GLYPHS.length));
+      belt.s.push(rnd() < 0.55 ? 1.6 + rnd() * 0.8 : 0.5 + rnd() * 0.7);
+      belt.c.push(rnd() < 0.3 ? 1 : 0);
+    }
+    systemGroup.add(
+      sprite(
+        belt.p,
+        belt.g,
+        belt.s,
+        belt.g.map(() => 1),
+        belt.c,
+        { far: 400, alpha: 0.6 },
+      ),
+    );
+    planets = orbit.map((o, j) => {
+      const r = 6.5 + j * 3.3;
+      const tl = new THREE.Euler(rnd() - 0.5, rnd() * TAU, (rnd() - 0.5) * 0.7);
+      const ring = new THREE.EllipseCurve(0, 0, r, r)
+        .getPoints(96)
+        .map((p) => new THREE.Vector3(p.x, 0, p.y).applyEuler(tl));
+      const loop = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(ring),
+        lineMat(0.16),
+      );
+      (uni(loop as unknown as THREE.LineSegments).uCol as THREE.IUniform).value = new THREE.Color(
+        '#9aa3b0',
+      );
+      systemGroup.add(loop);
+      return {
+        ...o,
+        r,
+        tilt: tl,
+        phase: rnd() * TAU,
+        speed: 1.6 / (r / 7) ** 1.5,
+        pos: new THREE.Vector3(),
+      };
+    });
+    planetPts = sprite(
+      planets.flatMap(() => [0, 0, 0]),
+      planets.map(() => 0),
+      planets.map(() => 4.5),
+      planets.map(() => 0),
+      planets.map(() => 0),
+    );
+    planetPts.frustumCulled = false;
+    spokes = new THREE.LineSegments(
+      geo({ position: [new Float32Array(planets.length * 6), 3] }),
+      lineMat(0.35),
+    );
+    spokes.frustumCulled = false;
+    systemGroup.add(planetPts, spokes);
+    return orbit;
+  }
+  function tickSystem(t: number) {
+    if (!planetPts || !spokes) return;
+    const a = planetPts.geometry.attributes.position as THREE.BufferAttribute;
+    const s = spokes.geometry.attributes.position as THREE.BufferAttribute;
+    planets.forEach((p, j) => {
+      const ang = p.phase + t * p.speed * 0.35;
+      p.pos.set(Math.cos(ang) * p.r, 0, Math.sin(ang) * p.r).applyEuler(p.tilt);
+      a.setXYZ(j, p.pos.x, p.pos.y, p.pos.z);
+      s.setXYZ(j * 2 + 1, p.pos.x, p.pos.y, p.pos.z);
+    });
+    a.needsUpdate = true;
+    s.needsUpdate = true;
+  }
 
   // ---------------------------------------------------------------- camera rig
   let W = 0;
   let H = 0;
-  const home = { r: HOME_R };
   const rig = {
-    theta: 0.6,
-    phi: 1.25,
+    target: new THREE.Vector3(),
     r: reduce ? HOME_R : 420,
+    th: 0.6,
+    ph: 1.25,
     vt: 0,
     vp: 0,
-    target: new THREE.Vector3(),
     ox: 0,
     oy: 0,
   };
-  const goal = { r: HOME_R, target: new THREE.Vector3(), ox: 0, oy: 0 };
-  let active = -1;
-  let hover = -1;
-  let keyHover = -1;
-  // the fixed prompt dock covers the bottom of the hero: lift the scene by half its height
+  const goal = { r: HOME_R, ox: 0, oy: 0 };
+  const home = { r: HOME_R };
+  const galView = () => (mobile() ? 170 : 95);
+  const sysView = () => (mobile() ? 60 : 36);
+  const R_LIMITS = (): [number, number][] => [
+    [home.r * 0.6, home.r * 1.7],
+    [galView() * 0.55, galView() * 1.8],
+    [sysView() * 0.5, sysView() * 2],
+  ];
   const dock = () =>
     Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-h')) || 0;
-  // the name sits at the centre; on portrait screens the task chips take the bottom, so lift it
   const homeOffset = (): [number, number] => [
     0,
     (W / H < 1 ? H * (W < 768 ? 0.04 : 0.12) : 0) + dock() / 2,
   ];
-
+  /** Where the camera rests: the panel sits on the right (a sheet at the bottom on a phone). */
+  function aim() {
+    if (state.lv === 0) {
+      [goal.ox, goal.oy] = homeOffset();
+      if (!anim) goal.r = home.r;
+    } else {
+      goal.ox = mobile() ? 0 : Math.min(440, W) / 2;
+      goal.oy = mobile() ? H * 0.22 : dock() / 2;
+      if (!anim) goal.r = state.lv === 1 ? galView() : sysView();
+    }
+  }
   function resize() {
     W = hero.clientWidth;
     H = hero.clientHeight;
@@ -228,41 +678,31 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
     home.r = W / H < 1 ? HOME_R / (W / H) ** 0.8 : HOME_R;
-    if (active < 0) {
-      [goal.ox, goal.oy] = homeOffset();
-      goal.r = home.r;
-    } else panelGoal();
+    aim();
   }
-  const ro = new ResizeObserver(resize);
-  ro.observe(hero);
-  resize();
-
-  /** Camera goal while a panel is open; recomputed on resize so a rotation refits it. */
-  function panelGoal() {
-    goal.r = mobile() ? 60 : 46;
-    goal.ox = mobile() ? 0 : Math.min(440, W) / 2;
-    goal.oy = mobile() ? -H * 0.18 : 0;
-  }
-
   function placeCamera() {
     const t = rig.target;
-    const s = Math.sin(rig.phi);
+    const s = Math.sin(rig.ph);
     camera.position.set(
-      t.x + rig.r * s * Math.cos(rig.theta),
-      t.y + rig.r * Math.cos(rig.phi),
-      t.z + rig.r * s * Math.sin(rig.theta),
+      t.x + rig.r * s * Math.cos(rig.th),
+      t.y + rig.r * Math.cos(rig.ph),
+      t.z + rig.r * s * Math.sin(rig.th),
     );
     camera.lookAt(t);
     camera.setViewOffset(W, H, rig.ox, rig.oy, W, H);
   }
 
-  // ---------------------------------------------------------------- DOM: labels and panels
+  // ---------------------------------------------------------------- DOM
   const labels = ids.map((id) => $<HTMLAnchorElement>(`a.lbl[data-c="${id}"]`));
   const items = labels.map((l) => l.parentElement as HTMLElement);
   const panels = ids.map((id) => document.getElementById(`p-${id}`) as HTMLElement);
+  const spanel = document.getElementById('p-system') as HTMLElement;
   const core = $<HTMLButtonElement>('[data-core]');
-  let coreHot = 0;
-  // Box sizes for the label/name overlap test, measured on resize (never per frame).
+  const orch = $<HTMLElement>('#orch');
+  const layer = $<HTMLElement>('[data-layer]');
+  const crumbs = $<HTMLElement>('[data-crumbs]');
+  const cmdEl = $<HTMLElement>('[data-cmd]');
+  const flash = $<HTMLElement>('[data-flash]');
   const sizes = { core: [0, 0], labels: [] as number[][] };
   const measure = () => {
     sizes.core = [core.offsetWidth, core.offsetHeight];
@@ -270,16 +710,297 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   };
   const sizeRo = new ResizeObserver(measure);
   sizeRo.observe(core);
-  const orch = $<HTMLElement>('#orch');
 
   const ac = new AbortController();
   const on = <E extends Event>(el: EventTarget, type: string, fn: (e: E) => void) =>
     el.addEventListener(type, fn as EventListener, { signal: ac.signal });
-
-  /** The hint goes once the visitor has done what it says. */
   const touched = () => {
     hero.dataset.touched = 'true';
   };
+
+  // ---------------------------------------------------------------- state machine {lv, sec, sys}
+  type State = { lv: 0 | 1 | 2; sec: number; sys: (GalaxySystem & { pos: THREE.Vector3 }) | null };
+  let state: State = { lv: 0, sec: -1, sys: null };
+  type Anim = {
+    f: (p: number) => void;
+    dur: number;
+    from: number;
+    to: number;
+    t: number;
+    done?: () => void;
+  };
+  let anim: Anim | null = null;
+  let shown: 0 | 1 | 2 = 0;
+  let stash = { th: rig.th, ph: rig.ph, r: home.r };
+  let r0 = 0;
+  const ORIGIN = new THREE.Vector3();
+
+  function play(f: (p: number) => void, dur: number, from: number, to: number, done?: () => void) {
+    if (reduce) {
+      f(to);
+      done?.();
+      return;
+    }
+    anim = { f, dur, from, to, t: 0, done };
+  }
+  function show(lv: 0 | 1 | 2) {
+    shown = lv;
+    universe.visible = lv === 0;
+    galaxyGroup.visible = lv >= 1;
+    hero.dataset.lv = String(lv);
+    hero.classList.toggle('is-open', lv > 0);
+  }
+  let cmdTimer = 0;
+  function cmd(text: string) {
+    cmdEl.textContent = text;
+    cmdEl.classList.add('on');
+    clearTimeout(cmdTimer);
+    cmdTimer = window.setTimeout(() => cmdEl.classList.remove('on'), reduce ? 900 : 1300);
+  }
+
+  /** Universe ⇄ galaxy, the warp jump; the cut between levels hides in the flash at p = .5. */
+  const warpF = (i: number, s: typeof stash) => (p: number) => {
+    const D = detail(i);
+    const c = centers[i] as THREE.Vector3;
+    if (p < 0.5) {
+      const q = p / 0.5;
+      show(0);
+      rig.th = s.th;
+      rig.ph = s.ph;
+      rig.target.lerpVectors(ORIGIN, c, ease(q));
+      rig.r = s.r + (2.5 - s.r) * q ** 2.4;
+      shared.uWarp.value = q * q;
+      set(D.pts, 'uReveal', 0);
+    } else {
+      const q = (p - 0.5) / 0.5;
+      show(1);
+      if (!anim || anim.to === 1) rig.ph = 1.02;
+      rig.target.set(0, 0, 0);
+      rig.r = 260 + (galView() - 260) * easeOut(q);
+      shared.uWarp.value = 1 - sm(0, 0.7, q);
+      set(D.pts, 'uReveal', sm(0.05, 1, q));
+    }
+    flash.style.opacity = String(Math.max(0, 1 - Math.abs(p - 0.5) / 0.07) * 0.85);
+  };
+  /** Galaxy ⇄ system, the gravity well: the galaxy spirals into the system, which blooms. */
+  const swirlF = (i: number, F: THREE.Vector3, from: number) => (p: number) => {
+    const D = detail(i);
+    set(D.pts, 'uSwirl', ease(sm(0, 0.72, p)));
+    (uni(D.pts).uFocus as THREE.IUniform).value.copy(F);
+    rig.target.lerpVectors(ORIGIN, F, ease(sm(0, 0.8, p)));
+    rig.r = from + (sysView() - from) * ease(p);
+    systemGroup.position.copy(F);
+    systemGroup.scale.setScalar(Math.max(0.001, easeBack(sm(0.48, 1, p))));
+    systemGroup.visible = p > 0.45;
+    D.pts.visible = p < 0.999;
+    D.core.visible = p < 0.5;
+    show(p > 0.6 ? 2 : 1);
+  };
+
+  function openPanel(el: HTMLElement) {
+    el.hidden = false;
+    requestAnimationFrame(() => el.classList.add('open'));
+    el.querySelector<HTMLElement>('[data-back]')?.focus({ preventScroll: true });
+  }
+  function closePanel(el: HTMLElement, now = false) {
+    el.classList.remove('open');
+    if (now) el.hidden = true;
+  }
+
+  function enterGalaxy(i: number) {
+    if (anim || i < 0) return;
+    if (state.lv === 2) return;
+    if (state.lv === 1) {
+      if (state.sec === i) return;
+      // another galaxy from inside one: go home first, then jump
+      back(() => enterGalaxy(i));
+      return;
+    }
+    touched();
+    stash = { th: rig.th, ph: rig.ph, r: rig.r };
+    const D = detail(i);
+    galaxyGroup.clear();
+    galaxyGroup.add(D.pts, D.links, D.core);
+    D.pts.visible = true;
+    D.core.visible = true;
+    set(D.pts, 'uSwirl', 0);
+    for (const s of D.systems) place3(s, s.pos, D);
+    state = { lv: 1, sec: i, sys: null };
+    cmd(`$ cd ./${ids[i]}`);
+    buildLayer(1);
+    sync();
+    play(warpF(i, stash), 1.5, 0, 1, () => {
+      shared.uWarp.value = 0;
+      aim();
+      openPanel(panels[i] as HTMLElement);
+      sync();
+    });
+  }
+  function enterSystem(sys: GalaxySystem & { pos: THREE.Vector3 }) {
+    if (anim || state.lv !== 1) return;
+    const i = state.sec;
+    const orbit = buildSystem(i, sys);
+    fillSystemPanel(i, sys, orbit);
+    closePanel(panels[i] as HTMLElement);
+    r0 = rig.r;
+    state = { lv: 2, sec: i, sys };
+    cmd(`$ cd ./${sys.label}`);
+    buildLayer(2);
+    sync();
+    play(swirlF(i, sys.pos.clone(), r0), 1.9, 0, 1, () => {
+      (panels[i] as HTMLElement).hidden = true;
+      aim();
+      openPanel(spanel);
+      sync();
+    });
+  }
+  function back(then?: () => void) {
+    if (anim) return;
+    if (state.lv === 2) {
+      const { sec: i, sys } = state;
+      cmd('$ cd ..');
+      closePanel(spanel);
+      state = { lv: 1, sec: i, sys: null };
+      buildLayer(1);
+      play(
+        swirlF(i, (sys as GalaxySystem & { pos: THREE.Vector3 }).pos.clone(), r0),
+        1.5,
+        1,
+        0,
+        () => {
+          systemGroup.visible = false;
+          spanel.hidden = true;
+          aim();
+          openPanel(panels[i] as HTMLElement);
+          const btn = [...layer.querySelectorAll<HTMLElement>('[data-sys]')].find(
+            (b) => b.dataset.sys === sys?.label,
+          );
+          btn?.focus({ preventScroll: true });
+          sync();
+          then?.();
+        },
+      );
+      sync();
+    } else if (state.lv === 1) {
+      const i = state.sec;
+      cmd('$ cd ..');
+      closePanel(panels[i] as HTMLElement);
+      state = { lv: 0, sec: -1, sys: null };
+      buildLayer(0);
+      play(warpF(i, stash), 1.3, 1, 0, () => {
+        shared.uWarp.value = 0;
+        aim();
+        labels[i]?.focus({ preventScroll: true });
+        (panels[i] as HTMLElement).hidden = true;
+        sync();
+        then?.();
+      });
+      sync();
+    }
+  }
+
+  // the systems layer: system buttons and arm names in a galaxy, planet names in a system
+  type Tag = {
+    el: HTMLElement;
+    kind: 'arm' | 'sys' | 'gcore' | 'planet';
+    a?: number;
+    s?: Detail['systems'][number];
+    p?: Planet;
+  };
+  let tags: Tag[] = [];
+  function buildLayer(lv: 0 | 1 | 2) {
+    layer.replaceChildren();
+    tags = [];
+    if (lv === 0 || state.sec < 0) return;
+    const D = detail(state.sec);
+    if (lv === 1) {
+      const gc = document.createElement('div');
+      gc.className = 'gcore';
+      gc.textContent = `~/${ids[state.sec]}`;
+      layer.append(gc);
+      tags.push({ el: gc, kind: 'gcore' });
+      D.arms.forEach((arm, a) => {
+        const el = document.createElement('div');
+        el.className = 'arm';
+        el.textContent = `// ${arm.name}`;
+        layer.append(el);
+        tags.push({ el, kind: 'arm', a });
+      });
+      for (const s of D.systems) {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'sys';
+        el.dataset.sys = s.label;
+        el.textContent = s.label;
+        on(el, 'click', () => enterSystem(s));
+        on(el, 'mouseenter', () => (sysHover = s.label));
+        on(el, 'mouseleave', () => (sysHover = ''));
+        on(el, 'focus', () => (sysHover = s.label));
+        on(el, 'blur', () => (sysHover = ''));
+        layer.append(el);
+        tags.push({ el, kind: 'sys', s });
+      }
+    } else {
+      for (const p of planets) {
+        const el = document.createElement('div');
+        el.className = 'planet';
+        el.textContent = p.label;
+        const k = document.createElement('small');
+        k.textContent = ` // ${config.copy.kinds[p.kind]}`;
+        el.append(k);
+        layer.append(el);
+        tags.push({ el, kind: 'planet', p });
+      }
+    }
+  }
+  function fillSystemPanel(i: number, sys: GalaxySystem, orbit: Orbit[]) {
+    const id = ids[i] as SectionId;
+    (spanel.querySelector('[data-sys-cmd]') as HTMLElement).textContent =
+      `$ cat ./${sys.label} --links`;
+    (spanel.querySelector('h2') as HTMLElement).textContent = sys.label;
+    const list = spanel.querySelector('[data-orbit]') as HTMLElement;
+    list.replaceChildren(
+      ...orbit.map((o) => {
+        const li = document.createElement('li');
+        const a = document.createElement('span');
+        a.textContent = o.label;
+        const b = document.createElement('span');
+        b.textContent = config.copy.kinds[o.kind];
+        li.append(a, b);
+        return li;
+      }),
+    );
+    const go = spanel.querySelector('[data-sys-go]') as HTMLAnchorElement;
+    go.href = config.hrefs[id];
+    go.textContent = `${config.copy.open} ./${id} →`;
+  }
+  /** The prompt in the corner: `daniel@universe:~/stack/pgvector $`, each step a way back. */
+  function sync() {
+    const parts: [string, (() => void) | null][] = [
+      ['~', state.lv ? () => (state.lv === 2 ? back(() => back()) : back()) : null],
+    ];
+    if (state.sec > -1)
+      parts.push([ids[state.sec] as string, state.lv === 2 ? () => back() : null]);
+    if (state.sys) parts.push([state.sys.label, null]);
+    crumbs.replaceChildren();
+    parts.forEach(([name, fn], k) => {
+      if (k) crumbs.append('/');
+      const last = k === parts.length - 1;
+      const el = document.createElement(last || !fn ? 'span' : 'button');
+      el.textContent = name;
+      if (last) el.setAttribute('aria-current', 'location');
+      else if (fn && el instanceof HTMLButtonElement) {
+        el.type = 'button';
+        on(el, 'click', fn);
+      }
+      crumbs.append(el);
+    });
+  }
+
+  // ---------------------------------------------------------------- labels, panels, keys
+  let keyHover = -1;
+  let sysHover = '';
+  let canvasSys = '';
   labels.forEach((l, i) => {
     on(l, 'mouseenter', () => {
       keyHover = i;
@@ -291,59 +1012,32 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     on(l, 'click', (e: MouseEvent) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return;
       e.preventDefault();
-      open(i);
+      enterGalaxy(i);
     });
   });
-  // A tool chip in the stack panel lights the projects that use it.
+  // A tool chip in the stack panel lights its system (inside the galaxy) or the projects galaxy.
   const projectsAt = ids.indexOf('projects');
   on(document, 'tool:hover', (e: CustomEvent<string | null>) => {
-    keyHover = e.detail && config.projectTools.includes(e.detail) ? projectsAt : -1;
+    if (state.lv === 1) {
+      const s = detail(state.sec).systems.find((x) => x.id && x.id === e.detail);
+      sysHover = s?.label ?? '';
+    } else
+      keyHover =
+        e.detail && Object.values(config.uses).some((u) => u.includes(e.detail as string))
+          ? projectsAt
+          : -1;
   });
-  for (const b of root.querySelectorAll('[data-back]')) on(b, 'click', () => close());
+  for (const b of root.querySelectorAll('[data-back]')) on(b, 'click', () => back());
   on(document, 'keydown', (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && active > -1) close();
+    if (e.key === 'Escape' && state.lv > 0) back();
   });
-
-  let closeTimer = 0;
-  function open(i: number) {
-    if (i < 0) return;
-    clearTimeout(closeTimer);
-    panels.forEach((p, k) => {
-      if (k !== i) {
-        p.classList.remove('open');
-        p.hidden = true;
-      }
-    });
-    active = i;
-    uniforms.uActive.value = i;
-    const panel = panels[i] as HTMLElement;
-    panel.hidden = false;
-    requestAnimationFrame(() => panel.classList.add('open'));
-    hero.classList.add('is-open');
-    goal.target.copy(centers[i] as THREE.Vector3);
-    panelGoal();
-    panel.querySelector<HTMLElement>('[data-back]')?.focus({ preventScroll: true });
-  }
-  function close() {
-    if (active < 0) return;
-    const i = active;
-    const panel = panels[i] as HTMLElement;
-    panel.classList.remove('open');
-    closeTimer = window.setTimeout(() => (panel.hidden = true), reduce ? 0 : 550);
-    hero.classList.remove('is-open');
-    active = -1;
-    uniforms.uActive.value = -9;
-    goal.target.set(0, 0, 0);
-    goal.r = home.r;
-    [goal.ox, goal.oy] = homeOffset();
-    labels[i]?.focus({ preventScroll: true });
-  }
 
   // ---------------------------------------------------------------- pointer
   let dragging = false;
   let moved = 0;
   let last: [number, number] = [0, 0];
   let pointer = { x: -1e4, y: -1e4 };
+  let hover = -1;
   const local = (e: PointerEvent) => {
     const r = hero.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -361,48 +1055,55 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     const dx = e.clientX - last[0];
     const dy = e.clientY - last[1];
     moved += Math.abs(dx) + Math.abs(dy);
+    if (anim) return;
     rig.vt = dx * 0.0042;
     rig.vp = -dy * 0.0042;
-    rig.theta += rig.vt;
-    rig.phi = THREE.MathUtils.clamp(rig.phi + rig.vp, 0.35, 2.75);
+    rig.th += rig.vt;
+    rig.ph = THREE.MathUtils.clamp(rig.ph + rig.vp, 0.35, 2.75);
     last = [e.clientX, e.clientY];
   });
   const endDrag = () => {
     if (!dragging) return;
     dragging = false;
-    if (moved < 6 && hover > -1) open(hover);
+    if (moved >= 6 || anim) return;
+    if (state.lv === 0 && hover > -1) enterGalaxy(hover);
+    else if (state.lv === 1 && canvasSys) {
+      const s = detail(state.sec).systems.find((x) => x.label === canvasSys);
+      if (s) enterSystem(s);
+    }
   };
   on(canvas, 'pointerup', endDrag);
   on(canvas, 'pointercancel', endDrag);
   on(canvas, 'pointerleave', () => (pointer = { x: -1e4, y: -1e4 }));
+  on(canvas, 'wheel', (e: WheelEvent) => {
+    if (anim) return;
+    e.preventDefault();
+    const [lo, hi] = R_LIMITS()[state.lv] as [number, number];
+    goal.r = THREE.MathUtils.clamp(goal.r * (1 + Math.sign(e.deltaY) * 0.08), lo, hi);
+  });
 
   // ---------------------------------------------------------------- the run
-  const lit = ids.map((): number => (reduce ? 1 : 0));
+  const lit = ids.map((): number => (reduce ? 1 : 0.2));
   const litGoal = [...lit];
-  const route = ids.map((): number => 0);
+  const route = ids.map((): number => 1);
+  const routeGoal = [...route];
   type Job = { i: number; start: number; dur: number; done: boolean };
   const jobs: Job[] = [];
   let clock = 0;
   let cancel = () => {};
   function handle(e: RunEvent) {
     if (e.kind === 'plan') return;
+    const i = e.kind === 'done' ? -1 : ids.indexOf(e.id);
     if (e.kind === 'dispatch') {
-      const i = ids.indexOf(e.id);
-      route[i] = 1;
       if (!reduce) jobs.push({ i, start: clock, dur: config.results[e.id].ms / 1000, done: false });
     } else if (e.kind === 'return') {
-      const i = ids.indexOf(e.id);
       litGoal[i] = 1;
-      route[i] = 0.45;
       labels[i]?.setAttribute('data-done', '');
       const job = jobs.find((j) => j.i === i && !j.done);
       if (job) job.done = true;
       document.dispatchEvent(new CustomEvent('agent:tokens', { detail: e.tok }));
-    } else {
-      orch.dataset.state = 'done';
-    }
+    } else orch.dataset.state = 'done';
   }
-
   function run(task: TaskKey) {
     cancel();
     jobs.length = 0;
@@ -412,13 +1113,15 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     for (const l of labels) l.removeAttribute('data-done');
     const events = planRun(task);
     const plan = events[0];
+    const onRoute = (id: SectionId) => plan?.kind === 'plan' && plan.route.includes(id);
     ids.forEach((id, i) => {
-      litGoal[i] = plan?.kind === 'plan' && plan.route.includes(id) ? 0.28 : 0.12;
-      route[i] = 0;
+      litGoal[i] = onRoute(id) ? 0.3 : 0.1;
+      routeGoal[i] = onRoute(id) ? 1 : 0;
+      labels[i]?.classList.toggle('off', !onRoute(id));
     });
     cancel = scheduleRun(events, handle, { instant: reduce });
   }
-  // the centre: hover lights every spoke, a click reruns the introduction
+  let coreHot = 0;
   on(core, 'mouseenter', () => {
     coreHot = 1;
     touched();
@@ -432,63 +1135,70 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       touched();
       run(b.dataset.task as TaskKey);
     });
-
-  /** One packet to a constellation, lighting it (section steps elsewhere on the page). */
+  /** One packet to a galaxy, lighting it (section steps elsewhere on the page). */
   function fire(id: SectionId) {
     const i = ids.indexOf(id);
     if (i < 0) return;
-    route[i] = 1;
-    if (reduce) {
-      litGoal[i] = 1;
-      route[i] = 0.45;
-    } else jobs.push({ i, start: clock, dur: 0.8, done: false });
+    if (reduce) litGoal[i] = 1;
+    else jobs.push({ i, start: clock, dur: 0.8, done: false });
   }
-
   function tickRun(dt: number) {
     clock += dt;
-    const pa = pkGeo.attributes.position as THREE.BufferAttribute;
-    const aa = pkGeo.attributes.aA as THREE.BufferAttribute;
-    pkAlpha.fill(0);
+    const pk = get(filaments, 'uPk') as unknown as number[];
+    pk.fill(-1);
     for (const j of jobs) {
       const p = (clock - j.start) / j.dur;
       if (p >= 1) {
         if (!j.done) {
           j.done = true;
           litGoal[j.i] = Math.max(litGoal[j.i] as number, 1);
-          route[j.i] = 0.45;
         }
         continue;
       }
-      const c = centers[j.i] as THREE.Vector3;
-      for (let k = 0; k < PACKETS; k++) {
-        const t = Math.min(1, Math.max(0, p - k * 0.08));
-        const o = j.i * PACKETS + k;
-        pkPos[o * 3] = c.x * t;
-        pkPos[o * 3 + 1] = c.y * t;
-        pkPos[o * 3 + 2] = c.z * t;
-        pkAlpha[o] = t > 0 ? 1 - k * 0.3 : 0;
-      }
+      pk[j.i] = Math.max(pk[j.i] as number, ease(Math.max(0, p)));
     }
-    for (let i = jobs.length - 1; i >= 0; i--)
-      if (jobs[i]?.done && clock - (jobs[i] as Job).start > 3) jobs.splice(i, 1);
-    pa.needsUpdate = true;
-    aa.needsUpdate = true;
-    const k = Math.min(1, dt * (reduce ? 99 : 4));
+    for (let k = jobs.length - 1; k >= 0; k--)
+      if (jobs[k]?.done && clock - (jobs[k] as Job).start > 3) jobs.splice(k, 1);
+    const k = Math.min(1, dt * (reduce ? 99 : 3));
+    const litU = get(filaments, 'uLit') as unknown as number[];
+    const routeU = get(filaments, 'uRoute') as unknown as number[];
     ids.forEach((_, i) => {
+      // a lit galaxy settles back to a steady glow
+      if ((litGoal[i] as number) >= 1 && (lit[i] as number) > 0.95) litGoal[i] = 0.65;
       lit[i] = (lit[i] as number) + ((litGoal[i] as number) - (lit[i] as number)) * k;
-      uniforms.uLit.value[i] = lit[i] as number;
-      const r = uniforms.uRoute.value[i] as number;
-      uniforms.uRoute.value[i] = r + ((route[i] as number) - r) * Math.min(1, dt * 5);
+      route[i] = (route[i] as number) + ((routeGoal[i] as number) - (route[i] as number)) * k;
+      litU[i] = lit[i] as number;
+      routeU[i] = route[i] as number;
+      const g = galaxies[i];
+      if (g) {
+        set(g.pts, 'uLit', lit[i]);
+        set(
+          g.pts,
+          'uHi',
+          get(g.pts, 'uHi') + ((hover === i ? 1 : 0) - get(g.pts, 'uHi')) * Math.min(1, dt * 8),
+        );
+      }
     });
+    set(
+      filaments,
+      'uCore',
+      get(filaments, 'uCore') + (coreHot - get(filaments, 'uCore')) * Math.min(1, dt * 8),
+    );
   }
 
   // ---------------------------------------------------------------- loop
   const v = new THREE.Vector3();
   const right = new THREE.Vector3();
-  const origin = new THREE.Vector3();
+  const tmp = new THREE.Vector3();
   const project = (p: THREE.Vector3) => {
     v.copy(p).project(camera);
     return { x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H, behind: v.z > 1 };
+  };
+  const put = (el: HTMLElement, p: THREE.Vector3, extra: string) => {
+    const s = project(p);
+    const out = s.behind || s.x < -80 || s.x > W + 80 || s.y < -40 || s.y > H + 40;
+    el.style.visibility = out ? 'hidden' : '';
+    el.style.transform = `translate(${s.x}px, ${s.y}px) ${extra}`;
   };
   let visible = true;
   let onScreen = true;
@@ -511,85 +1221,170 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     visible = document.visibilityState === 'visible';
     setRunning();
   });
+  const ro = new ResizeObserver(resize);
+  ro.observe(hero);
+  resize();
 
   function frame(now: number) {
     raf = 0;
-    const dt = Math.min((now - t0) / 1000, 0.05);
+    const raw = (now - t0) / 1000;
+    const dt = Math.min(raw, 0.05);
     t0 = now;
-    uniforms.uTime.value += reduce ? 0 : dt;
-    uniforms.uReveal.value = Math.min(1, uniforms.uReveal.value + dt * 0.55);
-    if (!dragging) {
-      rig.theta += rig.vt;
-      rig.phi = THREE.MathUtils.clamp(rig.phi + rig.vp, 0.35, 2.75);
-      rig.vt *= 0.94;
-      rig.vp *= 0.94;
-      if (!reduce && active < 0 && Math.abs(rig.vt) < 0.0004) rig.theta += dt * 0.035;
+    if (!reduce) shared.uTime.value += dt;
+    const time = shared.uTime.value;
+
+    if (anim) {
+      anim.t = Math.min(1, anim.t + Math.min(0.25, raw) / anim.dur);
+      anim.f(anim.from + (anim.to - anim.from) * anim.t);
+      if (anim.t >= 1) {
+        const d = anim.done;
+        anim = null;
+        goal.r = rig.r;
+        d?.();
+        aim();
+      }
+    } else {
+      if (!dragging) {
+        rig.th += rig.vt;
+        rig.ph = THREE.MathUtils.clamp(rig.ph + rig.vp, 0.35, 2.75);
+        rig.vt *= 0.94;
+        rig.vp *= 0.94;
+        if (!reduce && Math.abs(rig.vt) < 0.0004)
+          rig.th += dt * (state.lv === 0 ? 0.03 : state.lv === 1 ? 0.012 : 0.03);
+      }
+      const k = reduce ? 1 : 1 - 0.025 ** dt;
+      rig.r += (goal.r - rig.r) * k * (rig.r > 300 ? 0.55 : 1);
+      if (state.lv === 1 && !reduce) galTime += dt;
     }
-    const k = reduce ? 1 : 1 - 0.025 ** dt;
-    rig.r += (goal.r - rig.r) * k * (rig.r > 300 ? 0.55 : 1);
-    rig.target.lerp(goal.target, k);
+    const k = reduce ? 1 : 1 - 0.03 ** dt;
     rig.ox += (goal.ox - rig.ox) * k;
     rig.oy += (goal.oy - rig.oy) * k;
     placeCamera();
+    ring.rotation.y = time * 0.35;
+    for (const g of galaxies) set(g.pts, 'uTime', time + g.i * 37);
     tickRun(dt);
 
+    // ---- universe labels, hover and the name
     right.setFromMatrixColumn(camera.matrixWorld, 0);
     let best = -1;
     let bd = Number.POSITIVE_INFINITY;
     const proj = centers.map((c, i) => {
       const p = project(c);
-      const edge = project(v.copy(c).addScaledVector(right, 12));
-      const rad = Math.max(56, Math.hypot(edge.x - p.x, edge.y - p.y));
+      const edge = project(tmp.copy(c).addScaledVector(right, GAL_R));
+      const rad = Math.max(48, Math.hypot(edge.x - p.x, edge.y - p.y));
       const d = Math.hypot(p.x - pointer.x, p.y - pointer.y);
-      if (!p.behind && d < rad && d < bd) {
+      if (shown === 0 && !p.behind && d < rad && d < bd) {
         bd = d;
         best = i;
       }
       return { ...p, rad, depth: camera.position.distanceTo(c) };
     });
-    hover = keyHover > -1 ? keyHover : dragging ? -1 : best;
-    canvas.style.cursor = dragging ? 'grabbing' : hover > -1 ? 'pointer' : 'grab';
-    uniforms.uHover.value = hover > -1 ? hover : -9;
-
-    // the name owns the centre: a label projected onto it steps back
-    const pc = project(origin);
+    hover = state.lv !== 0 || anim ? -1 : keyHover > -1 ? keyHover : dragging ? -1 : best;
+    const pc = project(ORIGIN);
     const [cw, ch] = sizes.core as [number, number];
+    const warp = shared.uWarp.value;
     proj.forEach((p, i) => {
       const s = THREE.MathUtils.clamp(190 / p.depth, mobile() ? 0.85 : 0.62, 1.7);
-      const o = p.behind ? 0 : THREE.MathUtils.clamp(1.6 - p.depth / 230, 0.25, 1);
+      const o = p.behind ? 0 : THREE.MathUtils.clamp(1.6 - p.depth / 230, 0.25, 1) * (1 - warp * 2);
       const item = items[i] as HTMLElement;
       const label = labels[i] as HTMLElement;
-      item.style.transform = `translate(${p.x}px, ${p.y - p.rad * 0.75 - 10}px)`;
-      label.style.setProperty('--s', s.toFixed(3));
-      label.style.setProperty('--o', o.toFixed(3));
-      label.classList.toggle('hot', hover === i || active === i);
-      label.classList.toggle('off', active > -1 && active !== i);
-      const [lw = 0, lh = 0] = sizes.labels[i] ?? [];
       const ly = p.y - p.rad * 0.75 - 10;
-      const under =
-        Math.abs(p.x - pc.x) < (cw + lw * s) / 2 && Math.abs(ly - pc.y) < (ch + lh * s) / 2;
-      label.classList.toggle('under', under);
+      item.style.transform = `translate(${p.x}px, ${ly}px)`;
+      label.style.setProperty('--s', s.toFixed(3));
+      label.style.setProperty('--o', Math.max(0, o).toFixed(3));
+      label.classList.toggle('hot', hover === i);
+      const [lw = 0, lh = 0] = sizes.labels[i] ?? [];
+      label.classList.toggle(
+        'under',
+        Math.abs(p.x - pc.x) < (cw + lw * s) / 2 && Math.abs(ly - pc.y) < (ch + lh * s) / 2,
+      );
     });
-
     core.style.transform = `translate(${pc.x}px, ${pc.y}px) translate(-50%, -50%)`;
-    uniforms.uCore.value += (coreHot - uniforms.uCore.value) * Math.min(1, dt * (reduce ? 99 : 8));
+
+    // ---- galaxy: systems follow their arms; links, tags
+    if (state.sec > -1 && galaxyGroup.visible) {
+      const D = detail(state.sec);
+      set(D.pts, 'uTime', galTime);
+      const forward = !anim || (anim.to === 1 && state.lv === 1);
+      if (forward && state.lv === 1) for (const s of D.systems) place3(s, s.pos, D);
+      const reveal = get(D.pts, 'uReveal');
+      const swirl = get(D.pts, 'uSwirl');
+      const pos = D.links.geometry.attributes.position as THREE.BufferAttribute;
+      D.pairs.forEach(([a, b], j) => {
+        const A = a < 0 ? ORIGIN : (D.systems[a] as Detail['systems'][number]).pos;
+        const B = (D.systems[b] as Detail['systems'][number]).pos;
+        pos.setXYZ(j * 2, A.x, A.y, A.z);
+        pos.setXYZ(j * 2 + 1, B.x, B.y, B.z);
+      });
+      pos.needsUpdate = true;
+      set(D.links, 'uAlpha', 0.32 * sm(0.55, 1, reveal) * (1 - Math.min(1, swirl * 2.5)));
+      const fade = 1 - Math.min(1, swirl * 3);
+      for (const t of tags) {
+        if (t.kind === 'planet') continue;
+        let o = fade;
+        if (t.kind === 'gcore') {
+          put(t.el, ORIGIN, 'translate(-50%, 26px)');
+          o *= sm(0.3, 0.8, reveal);
+        } else if (t.kind === 'arm') {
+          tmp.set(...spiral(t.a as number, Math.max(1, D.arms.length), 1.1, DET_R, galTime));
+          put(t.el, tmp, 'translate(-50%, -50%)');
+          o *= sm(0.8, 1, reveal);
+        } else if (t.s) {
+          put(t.el, t.s.pos, 'translate(-9px, -50%)');
+          o *= sm(t.s.u - 0.05, t.s.u + 0.05, reveal * 1.08);
+          t.el.classList.toggle('hot', (sysHover || canvasSys) === t.s.label);
+        }
+        t.el.style.opacity = o.toFixed(3);
+        t.el.style.pointerEvents = o > 0.5 && !anim ? '' : 'none';
+      }
+      // a system under the pointer on the canvas (its button has its own hover)
+      canvasSys = '';
+      if (state.lv === 1 && !anim && !dragging) {
+        let sd = 26;
+        for (const s of D.systems) {
+          const sp = project(s.pos);
+          const d = Math.hypot(sp.x - pointer.x, sp.y - pointer.y);
+          if (d < sd) {
+            sd = d;
+            canvasSys = s.label;
+          }
+        }
+      }
+    }
+    if (systemGroup.visible) {
+      tickSystem(time);
+      const s = systemGroup.scale.x;
+      for (const t of tags) {
+        if (t.kind !== 'planet' || !t.p) continue;
+        tmp.copy(t.p.pos).multiplyScalar(s).add(systemGroup.position);
+        put(t.el, tmp, 'translate(10px, -50%)');
+        t.el.style.opacity = sm(0.6, 1, s).toFixed(3);
+      }
+    }
+    canvas.style.cursor = dragging ? 'grabbing' : hover > -1 || canvasSys ? 'pointer' : 'grab';
+
     const r = rig.r.toFixed(0);
     if (root.dataset.r !== r) root.dataset.r = r;
-
     renderer.render(scene, camera);
     if (running()) raf = requestAnimationFrame(frame);
   }
 
   hero.dataset.ready = 'true';
+  show(0);
+  sync();
   setRunning();
   run('intro');
 
-  // The home has no footer: `#contact` (the header link, a shared URL) opens the contact panel.
+  // The home has no footer: `#contact` (the header link, a shared URL) opens the contact galaxy.
   // The hash is cleared so the same link works again.
   const fromHash = () => {
     if (location.hash !== '#contact') return;
-    open(ids.indexOf('contact'));
     history.replaceState(null, '', location.pathname + location.search);
+    const i = ids.indexOf('contact');
+    if (state.sec === i) return;
+    if (state.lv === 2) back(() => back(() => enterGalaxy(i)));
+    else if (state.lv === 1) back(() => enterGalaxy(i));
+    else enterGalaxy(i);
   };
   on(window, 'hashchange', fromHash);
   fromHash();
@@ -604,6 +1399,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       ro.disconnect();
       sizeRo.disconnect();
       cancelAnimationFrame(raf);
+      for (const m of materials) m.dispose();
       renderer.dispose();
       atlas.dispose();
     },

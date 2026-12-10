@@ -1,3 +1,19 @@
+# Inicio v3 — universo (2026-12-09)
+
+**Elegido:** `i-universe.html`. Reemplaza el hero de "Inicio v2"; tokens, fuentes y dock no cambian.
+
+- Tres niveles: universo (una galaxia por sección alrededor del nombre), galaxia (brazos = grupos, sistemas = elementos, más el panel de la sección) y sistema (lo que orbita, en `#p-system`).
+- Universo → galaxia: salto warp (estelas, destello lima). Galaxia → sistema: pozo gravitacional (la galaxia cae en espiral). Esc sube un nivel.
+- Universo de código: casi todo son glifos, poco polvo. Anillo binario alrededor del nombre, filamentos punteados y cuerdas entre galaxias.
+- El nombre va en el centro en dos líneas, sin símbolo. Abajo a la izquierda, una tarjeta con nombre y rol sobre `$ route --to`.
+- Rutas: todo, sobre mí (about, contact), conocimiento (experience, about, stack), proyectos (projects, stack). Las galaxias fuera de la ruta se atenúan.
+- Cada sección tiene su viñeta: about `@`, experience `Δ`, projects `</>`, stack `{}`, writing `//`, contact `→`.
+- Las secciones no muestran tok/ms.
+- Prompt arriba a la izquierda: `daniel@universe:~/stack/pgvector $`.
+- Capturas del hero anterior: `referencia-constelacion/`.
+
+---
+
 # Inicio v2 — decisión (2026-12-01)
 
 **Elegido:** Mockup H, "Constelación orquestada" (`h-orchestrated-constellation.html`), **sin** el bloque inferior izquierdo (kicker, titular, línea "Latest"). Sustituye el hero de E. Lo que sigue de E (más abajo) vale para el resto del sitio, salvo lo que esta sección cambia.

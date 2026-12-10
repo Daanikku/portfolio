@@ -25,7 +25,7 @@ export type ConfigDiffProps = { file: string; lines: { op: ' ' | '-' | '+'; text
 
 export type Stat = { value: string; label: string };
 
-/** A section of the site; each is a constellation (an agent) in the home hero. */
+/** A section of the site; each is a galaxy (an agent) in the home hero's universe. */
 export type SectionId = 'about' | 'experience' | 'projects' | 'stack' | 'writing' | 'contact';
-/** A task the hero's orchestrator can route to a subset of sections. */
-export type TaskKey = 'intro' | 'rag' | 'stack' | 'contact';
+/** A route the hero's orchestrator can run: what the visitor came for. */
+export type TaskKey = 'intro' | 'me' | 'knowledge' | 'work';

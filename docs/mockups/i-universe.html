@@ -1,0 +1,952 @@
+<!doctype html>
+<html lang="es" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I — Universo · Daniel Cardona</title>
+<meta name="description" content="Mockup: el home como universo. Galaxias por sección, sistemas por elemento; salto warp hacia las galaxias y pozo gravitacional hacia los sistemas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.replace('no-js','js')</script>
+<style>
+:root{
+  --bg:#07080b; --surface:#0c0e12; --surface-2:#12151b; --fg:#e9edf2; --muted:#9aa3b0; --dim:#7a8392;
+  --border:#1b1f27; --grey:#4a515d; --accent:#c8f051; --signal:#e6ff2e; --bad:#ff6b6b; --on-accent:#0a0b0e;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  --display:"Instrument Sans",system-ui,sans-serif;
+  --pad:clamp(16px,2.6vw,36px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.55 var(--mono);overflow:hidden}
+a{color:inherit}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+canvas#gl.drag{cursor:grabbing}
+canvas#gl.hot{cursor:pointer}
+#flash{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,#f4ffd6 0,#c8f051 38%,#07080b 100%)}
+
+/* ---------- chrome ---------- */
+.hud{position:fixed;inset:0 0 auto 0;z-index:20;display:flex;justify-content:space-between;align-items:flex-start;padding:var(--pad);pointer-events:none}
+.hud>*{pointer-events:auto}
+.who{display:flex;align-items:center;flex-wrap:wrap;font:13px/1 var(--mono);color:var(--dim)}
+.who .u{color:var(--accent)}
+.who .cur{color:var(--fg);margin:0 0 0 6px}
+.caret{display:inline-block;width:8px;height:15px;background:var(--accent);margin-left:6px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.crumb{display:inline-flex;align-items:center;font:inherit;color:var(--dim)}
+.crumb button{background:none;border:0;padding:12px 1px;cursor:pointer;color:var(--muted);transition:color .2s}
+.crumb button:hover{color:var(--accent)}
+.crumb span[aria-current]{color:var(--fg);padding:12px 1px}
+/* the centre: Daniel, the orchestrator everything is wired to */
+.core{pointer-events:none;align-items:center;text-align:center;gap:6px;padding:0}
+.core b{font:700 clamp(18px,1.9vw,26px)/1 var(--display);font-stretch:78%;letter-spacing:.06em;text-transform:uppercase;color:var(--fg)}
+.core.name{gap:2px}
+.core.name b{font-size:clamp(22px,2.2vw,32px);line-height:.95}
+.core small{font:11px/1 var(--mono);color:var(--signal)}
+#cmd{position:fixed;left:50%;top:62%;z-index:5;transform:translateX(-50%);margin:0;font:15px/1 var(--mono);color:var(--accent);
+  pointer-events:none;white-space:nowrap;opacity:0;transition:opacity .25s}
+#cmd.on{opacity:1}
+.id{padding:14px 14px 12px;border-bottom:1px solid var(--border)}
+.id b{display:block;font:600 15px/1 var(--display);font-stretch:85%;letter-spacing:.16em;text-transform:uppercase;color:var(--fg)}
+.id small{display:block;margin-top:7px;font:12px/1.3 var(--mono);color:var(--muted)}
+.tasks{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px 14px}
+.tasks span{width:100%;color:var(--dim)}
+.tasks button{background:none;border:1px solid var(--border);padding:9px 10px;cursor:pointer;font-size:12px;transition:border-color .2s,color .2s,transform .15s}
+.tasks button:hover{border-color:var(--signal);color:var(--signal);transform:translateY(-1px)}
+.tasks button:active{transform:translateY(1px)}
+.tasks button[aria-pressed="true"]{background:var(--signal);border-color:var(--signal);color:var(--on-accent)}
+.lbl.off{opacity:.28!important}
+#back{white-space:nowrap;background:var(--surface);border:1px solid var(--border);padding:11px 14px;cursor:pointer;font-size:12px;transition:border-color .2s,color .2s,transform .15s}
+#back:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+#back:active{transform:translateY(1px)}
+#back kbd{font:inherit;color:var(--dim);margin-left:6px}
+
+#title{position:fixed;left:var(--pad);top:calc(var(--pad) + 74px);z-index:10;pointer-events:none;margin:0;
+  font:700 clamp(40px,6.4vw,96px)/.9 var(--display);font-stretch:76%;text-transform:uppercase;letter-spacing:-.005em;
+  opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s}
+#title.on{opacity:1;transform:none}
+#title small{display:block;margin-top:12px;font:12px/1 var(--mono);letter-spacing:.04em;text-transform:none;color:var(--accent)}
+
+.card{background:#0c0e12e6;border:1px solid var(--border);backdrop-filter:blur(10px)}
+#log{position:fixed;left:var(--pad);bottom:var(--pad);z-index:12;width:min(400px,calc(100vw - 2*var(--pad)));font-size:12px;color:var(--muted);transition:opacity .4s}
+
+#panel{position:fixed;right:var(--pad);bottom:var(--pad);z-index:12;width:min(340px,calc(100vw - 2*var(--pad)));padding:18px 20px 20px;
+  opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .45s,transform .45s}
+#panel.on{opacity:1;transform:none;pointer-events:auto}
+#panel .k{font-size:11px;color:var(--dim);letter-spacing:.04em;margin:0 0 6px}
+#panel h2{font:700 30px/1 var(--display);font-stretch:78%;text-transform:uppercase;margin:0 0 10px}
+#panel p{margin:0 0 12px;color:var(--muted);font-size:12px}
+#panel ul{list-style:none;margin:0 0 16px;padding:0;font-size:12px}
+#panel li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--border)}
+#panel li span:last-child{color:var(--dim)}
+#panel a.go{display:inline-flex;gap:8px;align-items:center;text-decoration:none;background:var(--accent-fill,#c8f051);color:var(--on-accent);
+  padding:11px 14px;font-size:12px;font-weight:500;transition:transform .15s,background .2s}
+#panel a.go:hover{transform:translateY(-1px);background:var(--signal)}
+#panel a.go:active{transform:translateY(1px)}
+
+#hint{position:fixed;left:50%;bottom:var(--pad);z-index:11;transform:translateX(-50%);margin:0;font:11px/1 var(--mono);letter-spacing:.08em;
+  text-transform:uppercase;color:var(--dim);pointer-events:none;white-space:nowrap;transition:opacity .4s}
+
+/* ---------- labels projected from the scene (they are the navigation) ---------- */
+#labels{position:fixed;inset:0;z-index:6;pointer-events:none}
+.lbl{position:absolute;left:0;top:0;pointer-events:auto;background:none;border:0;cursor:pointer;white-space:nowrap;
+  display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 10px;will-change:transform;transition:color .2s,opacity .3s;color:var(--fg)}
+.lbl[hidden]{display:none}
+.lbl .n{display:flex;align-items:center;gap:8px;font:600 14px/1 var(--display);font-stretch:82%;letter-spacing:.16em;text-transform:uppercase}
+.mk{font:500 12px/1 var(--mono);font-style:normal;letter-spacing:0;color:var(--accent);border:1px solid #c8f05155;padding:4px 5px;min-width:26px;text-align:center;transition:background .2s,color .2s}
+.lbl:hover .mk,.lbl:focus-visible .mk,.lbl.hot .mk{background:var(--accent);color:var(--on-accent)}
+.lbl.off .mk{border-color:var(--border);color:var(--dim)}
+.lbl .t{display:flex;gap:6px;font:10px/1 var(--mono);color:var(--muted);opacity:0;transform:translateY(-4px);transition:opacity .25s,transform .25s}
+.lbl:hover,.lbl:focus-visible,.lbl.hot{color:var(--accent)}
+.lbl:hover .t,.lbl:focus-visible .t,.lbl.hot .t{opacity:1;transform:none}
+.sys{flex-direction:row;gap:8px;padding:10px;font:12px/1 var(--mono);text-transform:none;letter-spacing:0}
+.sys::before{content:"";width:9px;height:9px;border:1px solid currentColor;border-radius:50%;background:#07080b;box-shadow:0 0 0 3px #c8f05118;transition:transform .2s,background .2s}
+.sys:hover::before,.sys:focus-visible::before,.sys.hot::before{background:var(--accent);transform:scale(1.3)}
+.arm{pointer-events:none;font:600 11px/1 var(--display);font-stretch:82%;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);padding:0}
+.planet{pointer-events:none;font:11px/1 var(--mono);color:var(--muted);padding:0 0 0 14px;align-items:flex-start}
+.planet small{color:var(--dim);font-size:10px}
+.star{pointer-events:none;font:600 13px/1 var(--display);font-stretch:82%;letter-spacing:.16em;text-transform:uppercase;color:var(--on-accent);padding:0}
+
+/* ---------- level visibility ---------- */
+body:not([data-lv="0"]) #log{opacity:0;pointer-events:none}
+.fallback{display:none}
+html.no-gl .fallback,html.no-js .fallback{display:block;position:relative;z-index:30;padding:120px var(--pad) var(--pad);overflow:auto;height:100%}
+html.no-gl canvas,html.no-gl #labels,html.no-gl #log,html.no-gl #hint,html.no-js #log,html.no-js #hint{display:none}
+.fallback ul{list-style:none;padding:0;margin:0 0 12px}
+.fallback ul ul{padding-left:18px;color:var(--muted)}
+.fallback a{display:inline-block;padding:8px 0}
+.fallback>ul>li>a{font:600 22px/1 var(--display);font-stretch:80%;text-transform:uppercase;letter-spacing:.08em}
+
+@media (max-width:767px){
+  #panel{left:var(--pad);right:var(--pad);width:auto}
+  #title{display:none}
+  #panel{padding:14px 16px 16px}
+  #panel h2{font-size:24px}
+  #panel li{padding:5px 0}
+  .who small{display:none}
+  #hint{display:none}
+  .lbl .n{font-size:12px}
+  .sys{font-size:11px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important}
+}
+</style>
+</head>
+<body data-lv="0">
+<h1 class="sr">Daniel Cardona, AI engineer: LLM apps, agents and RAG</h1>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="flash" aria-hidden="true"></div>
+
+<div class="hud">
+  <div>
+    <div class="who"><span class="u">daniel@universe</span>:<nav class="crumb" aria-label="Ubicación"></nav><span class="cur">$</span><i class="caret" aria-hidden="true"></i></div>
+  </div>
+  <button id="back" hidden>← volver<kbd>esc</kbd></button>
+</div>
+
+<p id="title" aria-live="polite"></p>
+<div id="labels"></div>
+
+<section id="log" class="card" aria-label="Daniel Cardona">
+  <div class="id"><b>Daniel Cardona</b><small>ai engineer · llm apps, agents, rag</small></div>
+  <div class="tasks" role="group" aria-label="Ruta del orquestador"><span>$ route --to</span></div>
+</section>
+<p id="cmd" aria-hidden="true"></p>
+<aside id="panel" class="card" aria-live="polite"></aside>
+<p id="hint"></p>
+
+<nav class="fallback" aria-label="Secciones">
+  <ul id="fb"></ul>
+</nav>
+
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+
+// ================================================================ data (copied from src/data)
+const SECTIONS = [
+  { id:'about',     mark:'@',       href:'/en/about/',            tok:212, ms:420, tokens:['ai engineer','llm apps','evals first','cost budgets'] },
+  { id:'experience',mark:'Δ',  href:'/en/about/#experience', tok:318, ms:610, tokens:['AI engineer','2025 — now','Software engineer'] },
+  { id:'projects',  mark:'</>',    href:'/en/projects/',         tok:488, ms:930, tokens:['rag-evals','faithfulness 0.91','triage-agent'] },
+  { id:'stack',     mark:'{}',       href:'/en/about/#stack',      tok:264, ms:540, tokens:['python','pgvector','claude','mcp'] },
+  { id:'writing',   mark:'//',     href:'/en/writing/',          tok:141, ms:380, tokens:['hello, world','2026-11-30','notes'] },
+  { id:'contact',   mark:'→',     href:'mailto:hello@example.com', tok:173, ms:350, tokens:['email','github','linkedin','cv.pdf'] },
+];
+// arms = groups, items = star systems. `stack` comes from AREAS/TOOLS in src/data/stack.ts.
+const ARMS = {
+  stack:     [['llms',['claude','open-weight models']],['agents',['tool use','mcp','planners']],['retrieval',['pgvector','bm25','rerankers']],['evals',['llm-as-judge','golden sets']],['code',['python','typescript']]],
+  about:     [['rol',['ai engineer','llm apps']],['principios',['evals first','cost budgets']],['foco',['latency targets','agents + rag']]],
+  experience:[['2025 — now',['ai engineer']],['2021 — 2025',['software engineer']]],
+  projects:  [['rag',['rag-evals','faithfulness 0.91','300 cases']],['agents',['triage-agent','human-in-the-loop']]],
+  writing:   [['notes',['hello, world','evals']],['2026',['2026-11-30']]],
+  contact:   [['directo',['email','cv.pdf']],['redes',['github','linkedin']]],
+};
+const USES = { // which project uses which tool: the cross-links that become planets
+  'rag-evals':['pgvector','bm25','rerankers','claude','llm-as-judge','golden sets','python'],
+  'triage-agent':['claude','tool use','mcp','planners','typescript'],
+};
+const GLYPHS = ['{}','=>','fn','λ','//','#','::','0x','()','[]','<>','&&','||','!=','==','++','->','$','@','%','*','/*','*/','</>',';','?.','??','...','~','|>','1','0','def','let','if','∑','Δ','∂','π','→'];
+/** Each section's bullet: its label, its galaxy's core and the fallback list all show it. */
+const G_LAMBDA = GLYPHS.indexOf('λ'), G_ANCHOR = GLYPHS.indexOf('</>');
+
+const $ = (s, r=document) => r.querySelector(s);
+const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mobile = innerWidth < 768;
+const TAU = Math.PI * 2;
+
+// no-WebGL fallback list, always in the DOM
+$('#fb').innerHTML = SECTIONS.map(s => `<li><a href="${s.href}">${esc(s.mark)} ${s.id}</a><ul>${ARMS[s.id].map(([a, its]) => `<li>${a}: ${its.join(', ')}</li>`).join('')}</ul></li>`).join('');
+
+// ================================================================ renderer
+const canvas = $('#gl');
+let renderer;
+try {
+  if (!canvas.getContext('webgl2')) throw 0;
+  renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+} catch { document.documentElement.classList.add('no-gl'); throw new Error('webgl2 unavailable'); }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x07080b, 1);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, .1, 3000);
+const PX = renderer.getPixelRatio();
+
+// ---------------------------------------------------------------- glyph atlas
+await document.fonts.load('56px "JetBrains Mono"').catch(() => {});
+const atlasCanvas = document.createElement('canvas');
+atlasCanvas.width = atlasCanvas.height = 8 * 128;
+{
+  const c = atlasCanvas.getContext('2d');
+  c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  GLYPHS.forEach((g, i) => {
+    c.font = `500 ${g.length > 2 ? 40 : 58}px "JetBrains Mono", monospace`;
+    c.fillText(g, (i % 8) * 128 + 64, Math.floor(i / 8) * 128 + 66);
+  });
+}
+const atlas = new THREE.CanvasTexture(atlasCanvas);
+atlas.minFilter = THREE.LinearMipmapLinearFilter;
+
+// ---------------------------------------------------------------- helpers (pure, portable to layout.ts)
+let seed = 11;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const rs = (a, b) => a + rnd() * (b - a);
+const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+const sm = (a, b, t) => { t = Math.min(1, Math.max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t); };
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const easeBack = t => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
+/** A point on a spiral arm. Same formula as the galaxy vertex shader (jitter aside). */
+const ARM_WIND = 2.9;
+function spiral(arm, arms, u, R, t, out = new THREE.Vector3()) {
+  const th = arm * TAU / arms + u * ARM_WIND + t * .06 * (1.5 - u), r = R * (.05 + .95 * u);
+  return out.set(Math.cos(th) * r, 0, Math.sin(th) * r);
+}
+
+// ================================================================ shaders
+const COLORS = {
+  uCold:{ value:new THREE.Color('#d6dfeb') }, uAcc:{ value:new THREE.Color('#c8f051') },
+  uSig:{ value:new THREE.Color('#e6ff2e') }, uRed:{ value:new THREE.Color('#ff6b6b') },
+};
+const FRAG_COMMON = `
+  uniform sampler2D uAtlas;
+  float glyphA(float g, vec2 pc){
+    float c = mod(g, 8.), r = floor(g / 8.);
+    return texture2D(uAtlas, vec2((c + pc.x) / 8., 1. - (r + pc.y) / 8.)).a;
+  }
+  float dotA(vec2 pc){ float d = smoothstep(.5, 0., length(pc - .5)); return d * d; }`;
+
+// A spiral galaxy. Hybrid look: a soft dot far away, a code glyph once the camera is near.
+const GALAXY_VS = `
+  attribute float aArm, aU, aGlyph, aPhase, aSize, aCan;
+  attribute vec3 aJit;
+  uniform float uTime, uR, uArms, uThick, uReveal, uSwirl, uLit, uHi, uPx, uPulse, uNear, uFar, uAlpha, uGlyph;
+  uniform vec3 uFocus;
+  varying float vA, vNear, vHot, vRed, vGlyph;
+  void main(){
+    float u = aU;
+    float th = aArm * 6.28318 / uArms + u * ${ARM_WIND.toFixed(2)} + uTime * .06 * (1.5 - u);
+    float r = uR * (.05 + .95 * u);
+    vec3 p = vec3(cos(th) * r, 0., sin(th) * r);
+    p += aJit * vec3(uR * (.03 + .13 * u), uR * uThick * (1. - .85 * u), uR * (.03 + .13 * u));
+    vRed = 0.;
+    if (uSwirl > 0.) {               // gravity well: everything spirals into the chosen system
+      vec3 v = p - uFocus;
+      float d = length(v.xz);
+      float a = uSwirl * 6. / (1. + d / (uR * .25));
+      float c = cos(a), s = sin(a);
+      v.xz = mat2(c, -s, s, c) * v.xz;
+      v *= 1. - uSwirl * .985;
+      p = uFocus + v;
+      vRed = smoothstep(.05, .7, uSwirl) * smoothstep(uR * .15, uR * .9, d);
+    }
+    vec4 mv = modelViewMatrix * vec4(p, 1.);
+    float dist = max(-mv.z, .1);
+    float rev = smoothstep(u - .06, u + .02, uReveal * 1.08);
+    float tw = .72 + .28 * sin(uTime * 1.3 + aPhase);
+    float pulse = uPulse * smoothstep(.035, 0., abs(fract(uTime * .2 + aArm * .37) - u));
+    vNear = aCan * max(uGlyph, smoothstep(uNear * 2., uNear, dist));   // code first: glyphs even from afar
+    gl_PointSize = min(aSize * uPx * (300. / dist) * (1. + vNear * 2.4) * (1. + pulse * .8), 72. * uPx);
+    vA = uAlpha * rev * tw * mix(.4, 1., uLit) * (1. - uSwirl * .55) * (1. + uHi * .5) * clamp(1.5 - dist / uFar, .08, 1.);
+    vHot = pulse; vGlyph = aGlyph;
+    gl_Position = projectionMatrix * mv;
+  }`;
+const GALAXY_FS = `
+  ${FRAG_COMMON}
+  uniform vec3 uCold, uAcc, uSig, uRed; uniform float uHi;
+  varying float vA, vNear, vHot, vRed, vGlyph;
+  void main(){
+    float a = mix(dotA(gl_PointCoord), glyphA(vGlyph, gl_PointCoord) * .8, vNear) * vA;
+    if (a < .01) discard;
+    vec3 col = mix(uCold, uAcc, uHi);
+    col = mix(col, uAcc, vNear * step(.8, fract(vGlyph * .37)) * .85);   // syntax highlight
+    col = mix(col, uSig, vHot);
+    col = mix(col, uRed, vRed);
+    gl_FragColor = vec4(col, a);
+  }`;
+
+// Plain sprites: background field, λ, system stars and planets.
+const SPRITE_VS = `
+  attribute float aGlyph, aSize, aCan, aPhase, aCol;
+  uniform float uTime, uPx, uNear, uFar, uAlpha, uWarp;
+  varying float vA, vNear, vGlyph, vCol;
+  void main(){
+    vec4 mv = modelViewMatrix * vec4(position, 1.);
+    float dist = max(-mv.z, .1);
+    vNear = aCan * smoothstep(uNear * 2., uNear, dist);
+    gl_PointSize = min(aSize * uPx * (300. / dist), 90. * uPx);
+    vA = uAlpha * (.78 + .22 * sin(uTime * 1.1 + aPhase)) * clamp(1.5 - dist / uFar, .1, 1.) * (1. - uWarp * .6);
+    vGlyph = aGlyph; vCol = aCol;
+    gl_Position = projectionMatrix * mv;
+  }`;
+const SPRITE_FS = `
+  ${FRAG_COMMON}
+  uniform vec3 uCold, uAcc, uSig;
+  varying float vA, vNear, vGlyph, vCol;
+  void main(){
+    float a = mix(dotA(gl_PointCoord), glyphA(vGlyph, gl_PointCoord), vNear) * vA;
+    if (a < .01) discard;
+    vec3 col = vCol < .5 ? uCold : vCol < 1.5 ? uAcc : uSig;
+    gl_FragColor = vec4(col, a);
+  }`;
+
+// Warp streaks: the tail of each segment is pushed away along the view axis, so it projects
+// as a ray toward the vanishing point.
+const STREAK_VS = `
+  attribute float aEnd;
+  uniform float uWarp;
+  varying float vA, vEnd;
+  void main(){
+    vec4 mv = modelViewMatrix * vec4(position, 1.);
+    mv.z -= aEnd * uWarp * uWarp * 260.;
+    vA = uWarp * (1. - aEnd * .9); vEnd = aEnd;
+    gl_Position = projectionMatrix * mv;
+  }`;
+const STREAK_FS = `
+  uniform vec3 uCold, uSig; varying float vA, vEnd;
+  void main(){ gl_FragColor = vec4(mix(uSig, uCold, vEnd), vA * .75); }`;
+
+// Filaments from λ to each galaxy, with a packet of light running along them.
+const FIL_VS = `
+  attribute float aT, aG;
+  uniform float uPk[6], uLit[6], uRoute[6], uAlpha;
+  varying float vA, vHot, vT, vDash;
+  void main(){
+    vT = aT;
+    if (aG > 5.5) {                 // chords between galaxies: everything is wired to everything
+      vA = uAlpha * .1; vHot = 0.; vDash = 70.;
+    } else {
+      int g = int(aG + .5);
+      float pk = uPk[g];
+      float glow = pk < 0. ? 0. : smoothstep(.09, 0., abs(aT - pk)) * step(aT, pk + .01);
+      vA = uAlpha * (.1 + .2 * uLit[g]) * mix(.3, 1., uRoute[g]) + .9 * glow;
+      vHot = glow; vDash = 40.;
+    }
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+  }`;
+const FIL_FS = `
+  uniform vec3 uCold, uSig; varying float vA, vHot, vT, vDash;
+  void main(){
+    float on = step(.42, fract(vT * vDash));         // dashed, like a trace
+    gl_FragColor = vec4(mix(uCold * .75, uSig, vHot), vA * max(on, vHot));
+  }`;
+
+const LINE_VS = `uniform float uAlpha; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+const LINE_FS = `uniform float uAlpha; uniform vec3 uCol; void main(){ gl_FragColor = vec4(uCol, uAlpha); }`;
+
+const shared = { uTime:{ value:0 }, uPx:{ value:PX }, uAtlas:{ value:atlas }, uWarp:{ value:0 }, ...COLORS };
+const mat = (vs, fs, uniforms) => new THREE.ShaderMaterial({
+  uniforms:{ ...shared, ...uniforms }, vertexShader:vs, fragmentShader:fs,
+  transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+});
+function geo(attrs) {
+  const g = new THREE.BufferGeometry();
+  for (const [k, [arr, n]] of Object.entries(attrs)) g.setAttribute(k, new THREE.Float32BufferAttribute(arr, n));
+  return g;
+}
+
+// ================================================================ background field (all levels)
+const BG_N = mobile ? 550 : 1100;
+const bg = { position:[], aGlyph:[], aSize:[], aCan:[], aPhase:[], aCol:[] }, streak = { position:[], aEnd:[] };
+for (let i = 0; i < BG_N; i++) {
+  const u = rs(-1, 1), t = rs(0, TAU), s = Math.sqrt(1 - u * u), r = rs(120, 700);
+  const p = [r * s * Math.cos(t), r * u, r * s * Math.sin(t)];
+  const can = rnd() < .5 ? 1 : 0;
+  bg.position.push(...p); bg.aGlyph.push(Math.floor(rnd() * GLYPHS.length)); bg.aSize.push(can ? rs(6, 11) : rs(1.4, 3));
+  bg.aCan.push(can); bg.aPhase.push(rs(0, TAU)); bg.aCol.push(0);
+  if (i % 2 === 0) { streak.position.push(...p, ...p); streak.aEnd.push(0, 1); }
+}
+const bgPoints = new THREE.Points(geo({ position:[bg.position, 3], aGlyph:[bg.aGlyph, 1], aSize:[bg.aSize, 1], aCan:[bg.aCan, 1], aPhase:[bg.aPhase, 1], aCol:[bg.aCol, 1] }),
+  mat(SPRITE_VS, SPRITE_FS, { uNear:{ value:1e4 }, uFar:{ value:900 }, uAlpha:{ value:.42 } }));
+const streaks = new THREE.LineSegments(geo({ position:[streak.position, 3], aEnd:[streak.aEnd, 1] }), mat(STREAK_VS, STREAK_FS, {}));
+scene.add(bgPoints, streaks);
+
+// ================================================================ level 0 · universe
+const universe = new THREE.Group();
+scene.add(universe);
+
+function galaxyPoints({ n, arms, R, thick, near, far, pulse, canRate, canSize = [1.6, 2.4], glyph = 1 }) {
+  const a = { aArm:[], aU:[], aGlyph:[], aPhase:[], aSize:[], aCan:[], aJit:[], position:[] };
+  for (let j = 0; j < n; j++) {
+    const core = j < n * .14;                    // a bulge around the core
+    const can = rnd() < canRate ? 1 : 0;
+    a.aArm.push(j % arms); a.aU.push(core ? rnd() * .12 : Math.pow(rnd(), .8));
+    a.aJit.push(gauss() * (core ? 3 : 1), gauss() * (core ? 1.6 : 1), gauss() * (core ? 3 : 1));
+    a.aGlyph.push(Math.floor(rnd() * GLYPHS.length)); a.aPhase.push(rs(0, TAU));
+    a.aSize.push(can ? rs(...canSize) : rs(1, 2.6)); a.aCan.push(can); a.position.push(0, 0, 0);
+  }
+  const g = geo({ position:[a.position, 3], aArm:[a.aArm, 1], aU:[a.aU, 1], aGlyph:[a.aGlyph, 1], aPhase:[a.aPhase, 1], aSize:[a.aSize, 1], aCan:[a.aCan, 1], aJit:[a.aJit, 3] });
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), R * 2);
+  return new THREE.Points(g, mat(GALAXY_VS, GALAXY_FS, {
+    uR:{ value:R }, uArms:{ value:arms }, uThick:{ value:thick }, uReveal:{ value:1 }, uSwirl:{ value:0 },
+    uFocus:{ value:new THREE.Vector3() }, uLit:{ value:1 }, uHi:{ value:0 }, uPulse:{ value:pulse ? 1 : 0 },
+    uNear:{ value:near }, uFar:{ value:far }, uAlpha:{ value:1 }, uGlyph:{ value:glyph },
+  }));
+}
+
+const GAL_R = 13;
+const galaxies = SECTIONS.map((s, i) => {
+  const k = (i + .5) / SECTIONS.length, y = 1 - 2 * k, rr = Math.sqrt(1 - y * y), th = i * 2.39996 + .6;
+  const g = new THREE.Group();
+  g.position.set(Math.cos(th) * rr, y * .6, Math.sin(th) * rr).multiplyScalar(68);
+  g.rotation.set(rs(-.55, .55), rs(0, TAU), rs(-.55, .55));   // never edge-on, so the code reads
+  const pts = galaxyPoints({ n:mobile ? 60 : 90, arms:2, R:GAL_R, thick:.14, near:7, far:340, pulse:false, canRate:.8, canSize:[1.8, 2.6] });
+  pts.material.uniforms.uLit.value = reduce ? 1 : .2;
+  // each galaxy turns on its own clock so they never look in sync
+  pts.onBeforeRender = () => { pts.material.uniforms.uTime.value = clock + i * 37; };
+  // the section's bullet burns at the galaxy core
+  const mark = new THREE.Points(geo({ position:[[0, 0, 0], 3], aGlyph:[[GLYPHS.indexOf(s.mark)], 1], aSize:[[s.mark.length > 2 ? 9 : 7], 1], aCan:[[1], 1], aPhase:[[i], 1], aCol:[[1], 1] }),
+    mat(SPRITE_VS, SPRITE_FS, { uNear:{ value:1e4 }, uFar:{ value:1e4 }, uAlpha:{ value:1 } }));
+  g.add(pts, mark);
+  universe.add(g);
+  return { ...s, i, group:g, pts, lit:reduce ? 1 : .2 };
+});
+
+// λ: the orchestrator, a bright core inside an accretion ring
+const lambda = new THREE.Points(geo({ position:[[0, 0, 0], 3], aGlyph:[[G_LAMBDA], 1], aSize:[[16], 1], aCan:[[1], 1], aPhase:[[0], 1], aCol:[[2], 1] }),
+  mat(SPRITE_VS, SPRITE_FS, { uNear:{ value:1e4 }, uFar:{ value:1e4 }, uAlpha:{ value:1 } }));
+const ring = (() => {
+  const a = { position:[], aGlyph:[], aSize:[], aCan:[], aPhase:[], aCol:[] };
+  for (let j = 0; j < (mobile ? 110 : 200); j++) {      // an accretion ring written in binary
+    const t = rs(0, TAU), r = rs(5.5, 8.5) + Math.pow(rnd(), 3) * 4;
+    a.position.push(Math.cos(t) * r, gauss() * .25, Math.sin(t) * r);
+    a.aGlyph.push(GLYPHS.indexOf(rnd() < .5 ? '0' : '1')); a.aSize.push(rs(3.4, 5.4)); a.aCan.push(1); a.aPhase.push(rs(0, TAU)); a.aCol.push(rnd() < .35 ? 2 : 0);
+  }
+  const p = new THREE.Points(geo({ position:[a.position, 3], aGlyph:[a.aGlyph, 1], aSize:[a.aSize, 1], aCan:[a.aCan, 1], aPhase:[a.aPhase, 1], aCol:[a.aCol, 1] }),
+    mat(SPRITE_VS, SPRITE_FS, { uNear:{ value:1e4 }, uFar:{ value:1e4 }, uAlpha:{ value:.75 } }));
+  p.rotation.set(.55, 0, .25);
+  return p;
+})();
+universe.add(ring);
+
+// filaments: the cosmic web, curved from λ to each galaxy
+const fil = { position:[], aT:[], aG:[] }, SEG = 48;
+const curves = galaxies.map(g => {
+  const c = g.group.position, mid = c.clone().multiplyScalar(.5);
+  const side = new THREE.Vector3().crossVectors(c, new THREE.Vector3(0, 1, 0)).normalize().multiplyScalar(c.length() * .28);
+  const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(), mid.add(side).add(new THREE.Vector3(0, 9, 0)), c.clone());
+  const pts = curve.getPoints(SEG);
+  for (let j = 0; j < SEG; j++) {
+    fil.position.push(...pts[j].toArray(), ...pts[j + 1].toArray());
+    fil.aT.push(j / SEG, (j + 1) / SEG); fil.aG.push(g.i, g.i);
+  }
+  return curve;
+});
+// chords: a ring through the galaxies plus three crossings, so no galaxy floats alone
+[[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 3], [1, 4], [2, 5]].forEach(([a, b]) => {
+  const A = galaxies[a].group.position, B = galaxies[b].group.position, N = 24;
+  for (let j = 0; j < N; j++) {
+    fil.position.push(...A.clone().lerp(B, j / N).toArray(), ...A.clone().lerp(B, (j + 1) / N).toArray());
+    fil.aT.push(j / N, (j + 1) / N); fil.aG.push(6, 6);
+  }
+});
+const filaments = new THREE.LineSegments(geo({ position:[fil.position, 3], aT:[fil.aT, 1], aG:[fil.aG, 1] }),
+  mat(FIL_VS, FIL_FS, { uPk:{ value:new Array(6).fill(-1) }, uLit:{ value:new Array(6).fill(reduce ? 1 : .2) }, uRoute:{ value:new Array(6).fill(1) }, uAlpha:{ value:1 } }));
+universe.add(filaments);
+
+// ================================================================ level 1 · galaxy (built per section on demand)
+const DET_R = 40;
+const detailGroup = new THREE.Group();
+detailGroup.visible = false;
+scene.add(detailGroup);
+const details = {};
+let galTime = 0;
+function detail(id) {
+  if (details[id]) return details[id];
+  const arms = ARMS[id];
+  const pts = galaxyPoints({ n:mobile ? 700 : 1400, arms:arms.length, R:DET_R, thick:.07, near:42, far:300, pulse:true, canRate:.58, canSize:[.9, 1.5] });
+  pts.material.uniforms.uLit.value = 1;
+  pts.onBeforeRender = () => { pts.material.uniforms.uTime.value = galTime; };
+  const systems = arms.flatMap(([arm, items], a) => items.map((label, k) => ({
+    label, arm, a, u:.2 + (k + 1) / (items.length + 1) * .72, pos:new THREE.Vector3(),
+  })));
+  const pairs = [];
+  arms.forEach((_, a) => {
+    const on = systems.map((s, k) => [s, k]).filter(([s]) => s.a === a).map(([, k]) => k);
+    pairs.push([-1, on[0]]);
+    for (let k = 1; k < on.length; k++) pairs.push([on[k - 1], on[k]]);
+    const next = systems.findIndex(s => s.a === (a + 1) % arms.length);
+    if (arms.length > 2 || a === 0) pairs.push([on[on.length - 1], next]);
+  });
+  const links = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Array(pairs.length * 6).fill(0), 3)),
+    new THREE.ShaderMaterial({ vertexShader:LINE_VS, fragmentShader:LINE_FS, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+      uniforms:{ uAlpha:{ value:0 }, uCol:{ value:new THREE.Color('#c8f051') } } }));
+  links.frustumCulled = false;
+  const m = SECTIONS.find(x => x.id === id).mark;
+  const core = new THREE.Points(geo({ position:[[0, 0, 0], 3], aGlyph:[[GLYPHS.indexOf(m)], 1], aSize:[[m.length > 2 ? 12 : 9], 1], aCan:[[1], 1], aPhase:[[0], 1], aCol:[[1], 1] }),
+    mat(SPRITE_VS, SPRITE_FS, { uNear:{ value:1e4 }, uFar:{ value:1e4 }, uAlpha:{ value:1 } }));
+  return details[id] = { id, pts, systems, arms, pairs, links, core };
+}
+
+// ================================================================ level 2 · star system
+const systemGroup = new THREE.Group();
+systemGroup.visible = false;
+scene.add(systemGroup);
+let sysView = null;
+function buildSystem(sec, sys) {
+  systemGroup.clear();
+  // siblings on the same arm orbit closest
+  const sib = detail(sec).systems.filter(s => s.label !== sys.label).sort((a, b) => (b.arm === sys.arm) - (a.arm === sys.arm)).map(s => s.label);
+  let planets;
+  if (sec === 'stack') planets = [...Object.keys(USES).filter(p => USES[p].includes(sys.label)).map(p => [p, 'proyecto']), ...sib.slice(0, 3).map(p => [p, 'herramienta'])];
+  else if (USES[sys.label]) planets = USES[sys.label].map(p => [p, 'stack']);
+  else planets = sib.map(p => [p, sec]);
+  planets = planets.slice(0, 4);
+
+  const star = new THREE.Points(geo({ position:[[0, 0, 0, 0, 0, 0], 3], aGlyph:[[G_ANCHOR, 0], 1], aSize:[[9, 30], 1], aCan:[[1, 0], 1], aPhase:[[0, 0], 1], aCol:[[1, 1], 1] }),
+    mat(SPRITE_VS, SPRITE_FS, { uNear:{ value:1e4 }, uFar:{ value:1e4 }, uAlpha:{ value:1 } }));
+  // a dust belt so the system has depth
+  const belt = { position:[], aGlyph:[], aSize:[], aCan:[], aPhase:[], aCol:[] };
+  for (let j = 0; j < 160; j++) {
+    const t = rs(0, TAU), r = rs(2.6, 4.6);
+    belt.position.push(Math.cos(t) * r, gauss() * .18, Math.sin(t) * r);
+    belt.aGlyph.push(Math.floor(rnd() * GLYPHS.length)); belt.aSize.push(rnd() < .55 ? rs(1.6, 2.4) : rs(.5, 1.2)); belt.aCan.push(1); belt.aPhase.push(rs(0, TAU)); belt.aCol.push(rnd() < .3 ? 1 : 0);
+  }
+  const beltPts = new THREE.Points(geo({ position:[belt.position, 3], aGlyph:[belt.aGlyph, 1], aSize:[belt.aSize, 1], aCan:[belt.aCan, 1], aPhase:[belt.aPhase, 1], aCol:[belt.aCol, 1] }),
+    mat(SPRITE_VS, SPRITE_FS, { uNear:{ value:1e4 }, uFar:{ value:400 }, uAlpha:{ value:.6 } }));
+  systemGroup.add(star, beltPts);
+
+  const orbits = planets.map(([name, kind], j) => {
+    const r = 6.5 + j * 3.3, tilt = new THREE.Euler(rs(-.5, .5), rs(0, TAU), rs(-.35, .35));
+    const circle = new THREE.EllipseCurve(0, 0, r, r).getPoints(96).map(p => new THREE.Vector3(p.x, 0, p.y).applyEuler(tilt));
+    const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(circle),
+      new THREE.ShaderMaterial({ vertexShader:LINE_VS, fragmentShader:LINE_FS, transparent:true, depthWrite:false,
+        uniforms:{ uAlpha:{ value:.22 }, uCol:{ value:new THREE.Color('#9aa3b0') } } }));
+    systemGroup.add(line);
+    return { name, kind, r, tilt, phase:rs(0, TAU), speed:1.6 / Math.pow(r / 7, 1.5), pos:new THREE.Vector3() };
+  });
+  const pg = geo({ position:[new Array(orbits.length * 3).fill(0), 3], aGlyph:[orbits.map(() => Math.floor(rnd() * 30)), 1],
+    aSize:[orbits.map(() => 4.5), 1], aCan:[orbits.map(() => 0), 1], aPhase:[orbits.map(() => rs(0, TAU)), 1], aCol:[orbits.map(() => 0), 1] });
+  const planetPts = new THREE.Points(pg, mat(SPRITE_VS, SPRITE_FS, { uNear:{ value:1 }, uFar:{ value:1e4 }, uAlpha:{ value:1 } }));
+  planetPts.frustumCulled = false;
+  const spokes = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Array(orbits.length * 6).fill(0), 3)),
+    new THREE.ShaderMaterial({ vertexShader:LINE_VS, fragmentShader:LINE_FS, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+      uniforms:{ uAlpha:{ value:.35 }, uCol:{ value:new THREE.Color('#c8f051') } } }));
+  spokes.frustumCulled = false;
+  systemGroup.add(planetPts, spokes);
+  sysView = { sec, sys, orbits, planetPts, spokes };
+}
+function tickSystem(t) {
+  if (!sysView) return;
+  const arr = sysView.planetPts.geometry.attributes.position;
+  sysView.orbits.forEach((o, j) => {
+    const a = o.phase + t * o.speed * .35;
+    o.pos.set(Math.cos(a) * o.r, 0, Math.sin(a) * o.r).applyEuler(o.tilt);
+    arr.setXYZ(j, o.pos.x, o.pos.y, o.pos.z);
+    sysView.spokes.geometry.attributes.position.setXYZ(j * 2 + 1, o.pos.x, o.pos.y, o.pos.z);
+  });
+  arr.needsUpdate = true;
+  sysView.spokes.geometry.attributes.position.needsUpdate = true;
+}
+
+// ================================================================ camera: orbit with inertia
+const cam = { target:new THREE.Vector3(), r:mobile ? 210 : 165, th:.4, ph:1.18, vth:0, vph:0 };
+const R_LIMITS = [[90, 280], [50, 170], [18, 70]];
+function placeCamera() {
+  const s = Math.sin(cam.ph);
+  camera.position.set(cam.target.x + cam.r * s * Math.sin(cam.th), cam.target.y + cam.r * Math.cos(cam.ph), cam.target.z + cam.r * s * Math.cos(cam.th));
+  camera.lookAt(cam.target);
+}
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w < h ? 68 : 50;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+// ================================================================ state machine {lv, sec, item}
+let state = { lv:0 }, anim = null, shown = 0, uniStash = null;
+const U = shared;
+function play(f, dur, from, to, done) {
+  if (reduce) { f(to); done?.(); return; }
+  anim = { f, dur, from, to, t:0, done };
+}
+const ORIGIN = new THREE.Vector3();
+
+/** Universe ⇄ galaxy: the warp jump. p in [0,1]; the cut to the other level hides in the flash. */
+function warpF(g, stash) {
+  const D = detail(g.id);
+  return p => {
+    if (p < .5) {
+      const q = p / .5;
+      show(0);
+      cam.th = stash.th; cam.ph = stash.ph;
+      cam.target.lerpVectors(ORIGIN, g.group.position, ease(q));
+      cam.r = stash.r + (2.5 - stash.r) * Math.pow(q, 2.4);
+      U.uWarp.value = q * q;
+      D.pts.material.uniforms.uReveal.value = 0;
+    } else {
+      const q = (p - .5) / .5;
+      show(1, D);
+      if (!anim || anim.to === 1) { cam.ph = 1.02; }
+      cam.target.set(0, 0, 0);
+      cam.r = 260 + ((mobile ? 120 : 95) - 260) * easeOut(q);
+      U.uWarp.value = 1 - sm(0, .7, q);
+      D.pts.material.uniforms.uReveal.value = sm(.05, 1, q);
+    }
+    $('#flash').style.opacity = Math.max(0, 1 - Math.abs(p - .5) / .07) * .85;
+  };
+}
+/** Galaxy ⇄ system: the gravity well. The galaxy spirals into the chosen system, which blooms. */
+function swirlF(D, sys, r0) {
+  const F = sys.pos.clone();
+  return p => {
+    const u = D.pts.material.uniforms;
+    u.uSwirl.value = ease(sm(0, .72, p));
+    u.uFocus.value.copy(F);
+    cam.target.lerpVectors(ORIGIN, F, ease(sm(0, .8, p)));
+    cam.r = r0 + ((mobile ? 46 : 36) - r0) * ease(p);
+    const s = easeBack(sm(.48, 1, p));
+    systemGroup.position.copy(F);
+    systemGroup.scale.setScalar(Math.max(.001, s));
+    systemGroup.visible = p > .45;
+    D.pts.visible = p < .999;
+    show(p > .6 ? 2 : 1, D);
+  };
+}
+
+const cmdEl = $('#cmd'); let cmdTimer;
+function cmd(text) {
+  cmdEl.textContent = text; cmdEl.classList.add('on');
+  clearTimeout(cmdTimer); cmdTimer = setTimeout(() => cmdEl.classList.remove('on'), reduce ? 900 : 1300);
+}
+function enterGalaxy(g) {
+  if (anim || state.lv !== 0) return;
+  cmd(`$ cd ./${g.id}`);
+  uniStash = { th:cam.th, ph:cam.ph, r:cam.r };
+  const D = detail(g.id);
+  detailGroup.clear(); detailGroup.add(D.pts, D.links, D.core);
+  D.pts.visible = true; D.pts.material.uniforms.uSwirl.value = 0;
+  state = { lv:1, sec:g.id, g };
+  play(warpF(g, uniStash), 1.5, 0, 1, () => sync());
+  sync();
+}
+function enterSystem(sys) {
+  if (anim || state.lv !== 1) return;
+  cmd(`$ cd ./${sys.label}`);
+  const D = detail(state.sec);
+  buildSystem(state.sec, sys);
+  state = { ...state, lv:2, item:sys.label, sys, r0:cam.r };
+  play(swirlF(D, sys, state.r0), 1.9, 0, 1, () => sync());
+  sync();
+}
+function back() {
+  if (anim || state.lv === 0) return;
+  cmd('$ cd ..');
+  if (state.lv === 2) {
+    const D = detail(state.sec), prev = state;
+    state = { lv:1, sec:prev.sec, g:prev.g };
+    play(swirlF(D, prev.sys, prev.r0), 1.5, 1, 0, () => { systemGroup.visible = false; sync(); });
+    sync();
+  } else if (state.lv === 1) {
+    const g = state.g;
+    state = { lv:0 };
+    sync();
+    play(warpF(g, uniStash), 1.3, 1, 0, () => { U.uWarp.value = 0; sync(); });
+  }
+}
+function show(lv, D) {
+  shown = lv;
+  universe.visible = lv === 0;
+  detailGroup.visible = lv >= 1;
+  if (lv < 2 && !anim) systemGroup.visible = false;
+  document.body.dataset.lv = lv;
+}
+
+// ================================================================ HTML: labels, crumb, panel
+const labelsEl = $('#labels');
+const L = (cls, html, onClick) => {
+  const el = document.createElement(onClick ? 'button' : 'div');
+  el.className = `lbl ${cls}`; el.innerHTML = html; el.hidden = true;
+  if (onClick) { el.type = 'button'; el.addEventListener('click', onClick); }
+  labelsEl.append(el); return el;
+};
+galaxies.forEach(g => {
+  g.el = L('gal', `<span class="n"><i class="mk" aria-hidden="true">${esc(g.mark)}</i>${g.id}/</span><span class="t">[${g.tokens.map(t => `"${t}"`).join(', ')}]</span>`, () => enterGalaxy(g));
+  g.el.setAttribute('aria-label', `Viajar a la galaxia ${g.id}`);
+  g.el.addEventListener('pointerenter', () => hover = g); g.el.addEventListener('pointerleave', () => hover = null);
+});
+const coreEl = L('core name', '<b>Daniel</b><b>Cardona</b>');
+let dynLabels = [];
+function clearDyn() { dynLabels.forEach(d => d.el.remove()); dynLabels = []; }
+function galaxyLabels(D) {
+  clearDyn();
+  D.arms.forEach(([name], a) => dynLabels.push({ el:L('arm', `// ${name}`), kind:'arm', a, D }));
+  dynLabels.push({ el:L('core', `<b>~/${D.id}</b><small>${D.arms.length} arms · ${D.systems.length} systems</small>`), kind:'gcore' });
+  D.systems.forEach(s => {
+    const el = L('sys', s.label, () => enterSystem(s));
+    el.setAttribute('aria-label', `Entrar al sistema ${s.label}`);
+    el.addEventListener('pointerenter', () => hover = s); el.addEventListener('pointerleave', () => hover = null);
+    s.el = el; dynLabels.push({ el, kind:'sys', s });
+  });
+}
+function systemLabels() {
+  clearDyn();
+  dynLabels.push({ el:L('star', ''), kind:'star' });
+  sysView.orbits.forEach(o => dynLabels.push({ el:L('planet', `${o.name}<small>&nbsp;// ${o.kind}</small>`), kind:'planet', o }));
+}
+
+const crumbEl = $('.crumb'), panel = $('#panel'), title = $('#title'), hint = $('#hint'), backBtn = $('#back');
+function sync() {
+  const s = state;
+  const parts = [['~', () => { if (s.lv === 2) { back(); setTimeout(() => back(), reduce ? 0 : 1600); } else back(); }]];
+  if (s.sec) parts.push([s.sec, s.lv === 2 ? () => back() : null]);
+  if (s.item) parts.push([s.item, null]);
+  crumbEl.innerHTML = '';
+  parts.forEach(([name, fn], k) => {
+    if (k) crumbEl.append(Object.assign(document.createElement('span'), { textContent:'/' }));
+    const last = k === parts.length - 1;
+    const el = document.createElement(last ? 'span' : 'button');
+    el.textContent = name;
+    if (last) el.setAttribute('aria-current', 'location'); else el.onclick = fn;
+    crumbEl.append(el);
+  });
+  backBtn.hidden = s.lv === 0;
+  hint.textContent = ['arrastra para orbitar · clic en una galaxia', 'arrastra para orbitar · clic en un sistema · esc vuelve', 'esc vuelve a la galaxia'][s.lv];
+
+  if (s.lv === 0) { title.classList.remove('on'); panel.classList.remove('on'); clearDyn(); return; }
+  const sec = SECTIONS.find(x => x.id === s.sec), D = detail(s.sec);
+  if (s.lv === 1) {
+    title.innerHTML = `${s.sec}<small>$ cd ~/${s.sec}</small>`;
+    panel.innerHTML = `<p class="k">$ ls ./${s.sec}</p><h2>${s.sec}</h2>
+      <ul>${D.arms.map(([a, its]) => `<li><span>${a}/</span><span>${its.length} ${its.length === 1 ? 'item' : 'items'}</span></li>`).join('')}</ul>
+      <a class="go" href="${sec.href}">open ./${s.sec} →</a>`;
+    galaxyLabels(D);
+  } else {
+    title.innerHTML = `${s.item}<small>$ cd ~/${s.sec}/${s.sys.arm}/${s.item}</small>`;
+    panel.innerHTML = `<p class="k">$ cat ./${s.item} --links</p><h2>${s.item}</h2>
+      <ul>${sysView.orbits.map(o => `<li><span>${o.name}</span><span>${o.kind}</span></li>`).join('')}</ul>
+      <a class="go" href="${sec.href}">open ${s.item} →</a>`;
+    systemLabels();
+  }
+  // the title and panel arrive with the camera, not before
+  const on = !anim;
+  title.classList.toggle('on', on); panel.classList.toggle('on', on);
+}
+
+// ================================================================ orchestrator run
+// a route is what the visitor came for: the run only lights the galaxies on it
+const TASKS = {
+  all:   { label:'todo',         plan:'introduce yourself', route:['about', 'experience', 'projects', 'stack', 'writing', 'contact'] },
+  me:    { label:'sobre mí',     plan:'who is daniel?',     route:['about', 'contact'] },
+  know:  { label:'conocimiento', plan:'what does he know?', route:['experience', 'about', 'stack'] },
+  work:  { label:'proyectos',    plan:'show me the work',   route:['projects', 'stack'] },
+};
+const tasksEl = $('.tasks');
+let run = null, task = 'all', route = new Set(galaxies.map(g => g.i));
+Object.entries(TASKS).forEach(([key, t]) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = t.label; b.dataset.task = key;
+  b.addEventListener('click', () => startRun(key));
+  tasksEl.append(b);
+});
+function startRun(key = task) {
+  task = key;
+  const t = TASKS[key], order = t.route.map(id => galaxies.find(g => g.id === id).i);
+  route = new Set(order);
+  tasksEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.task === key)));
+  galaxies.forEach(g => { g.arrived = false; g.el.classList.toggle('off', !route.has(g.i)); });
+  run = { t0:clock, done:new Set(), order };
+  if (reduce) { order.forEach(i => { run.done.add(i); arrive(galaxies[i]); }); }
+}
+function arrive(g) {
+  g.lit = 1; g.arrived = true;
+}
+function tickRun() {
+  const u = filaments.material.uniforms, pk = u.uPk.value, lit = u.uLit.value, ru = u.uRoute.value;
+  galaxies.forEach(g => {
+    const on = route.has(g.i);
+    if (run && on && !run.done.has(g.i)) {
+      const f = (clock - run.t0 - .6 - run.order.indexOf(g.i) * .25) / .85;
+      pk[g.i] = f > 0 && f < 1 ? ease(f) : -1;
+      if (f >= 1) { run.done.add(g.i); arrive(g); }
+    } else pk[g.i] = -1;
+    ru[g.i] += ((on ? 1 : 0) - ru[g.i]) * (reduce ? 1 : .08);
+    g.lit += ((!on ? .1 : g.arrived ? .62 : .2) - g.lit) * (reduce ? 1 : .03);
+    lit[g.i] = g.lit;
+    g.pts.material.uniforms.uLit.value = g.lit;
+    g.pts.material.uniforms.uHi.value += ((hover === g ? 1 : 0) - g.pts.material.uniforms.uHi.value) * .15;
+  });
+  if (run && run.done.size === run.order.length) run = null;
+}
+
+// ================================================================ pointer: orbit, hover, click
+let hover = null, drag = null;
+const ndc = new THREE.Vector3();
+function toScreen(v) {
+  ndc.copy(v).project(camera);
+  return { x:(ndc.x + 1) / 2 * innerWidth, y:(1 - ndc.y) / 2 * innerHeight, behind:ndc.z > 1 };
+}
+function pick(x, y) {
+  let best = null, bd = Infinity;
+  const consider = (obj, v, r) => { const s = toScreen(v); if (s.behind) return; const d = Math.hypot(s.x - x, s.y - y); if (d < r && d < bd) { bd = d; best = obj; } };
+  if (state.lv === 0 && shown === 0) galaxies.forEach(g => consider(g, g.group.position, mobile ? 50 : 70));
+  if (state.lv === 1 && shown === 1) detail(state.sec).systems.forEach(s => consider(s, s.pos, 26));
+  return best;
+}
+canvas.addEventListener('pointerdown', e => {
+  drag = { x:e.clientX, y:e.clientY, moved:0 };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.moved > 4 && !anim) { canvas.classList.add('drag'); cam.vth = -dx * .0045; cam.vph = -dy * .0035; }
+    return;
+  }
+  hover = anim ? null : pick(e.clientX, e.clientY);
+  canvas.classList.toggle('hot', !!hover);
+});
+const endDrag = e => {
+  if (drag && drag.moved <= 4 && !anim) {
+    const hit = pick(e.clientX, e.clientY);
+    if (hit && state.lv === 0) enterGalaxy(hit);
+    else if (hit && state.lv === 1) enterSystem(hit);
+  }
+  drag = null; canvas.classList.remove('drag');
+};
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', () => { drag = null; canvas.classList.remove('drag'); });
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (anim) return;
+  const [lo, hi] = R_LIMITS[state.lv];
+  cam.r = Math.min(hi, Math.max(lo, cam.r * (1 + Math.sign(e.deltaY) * .08)));
+}, { passive:false });
+addEventListener('keydown', e => { if (e.key === 'Escape') back(); });
+backBtn.addEventListener('click', back);
+
+// ================================================================ frame
+let clock = 0, last = performance.now(), visible = true;
+document.addEventListener('visibilitychange', () => { visible = document.visibilityState === 'visible'; last = performance.now(); if (visible) requestAnimationFrame(frame); });
+function place(el, v, extra = '') {
+  const s = toScreen(v);
+  if (s.behind || s.x < -80 || s.x > innerWidth + 80 || s.y < -40 || s.y > innerHeight + 40) { el.hidden = true; return; }
+  el.hidden = false;
+  el.style.transform = `translate(${s.x}px,${s.y}px) ${extra}`;
+}
+const tmp = new THREE.Vector3();
+function frame(now) {
+  if (!visible) return;
+  const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now;
+  if (!reduce) clock += dt;
+  U.uTime.value = clock;
+
+  if (anim) {
+    anim.t = Math.min(1, anim.t + Math.min(.25, raw) / anim.dur); // flights keep wall-clock time on slow frames
+    anim.f(anim.from + (anim.to - anim.from) * anim.t);
+    if (anim.t >= 1) { const d = anim.done; anim = null; d?.(); }
+  } else {
+    cam.th += cam.vth; cam.ph = Math.min(2.6, Math.max(.35, cam.ph + cam.vph));
+    cam.vth *= .92; cam.vph *= .92;
+    if (!drag && !reduce) cam.th += dt * (state.lv === 0 ? .018 : state.lv === 1 ? .012 : .03);
+    if (state.lv === 1 && !reduce) galTime += dt;
+  }
+  placeCamera();
+  ring.rotation.y = clock * .35;
+  if (state.lv === 0 || shown === 0) tickRun();
+
+  // galaxy systems follow their arms (CPU copy of the shader's spiral)
+  if (state.sec && detailGroup.visible) {
+    const D = detail(state.sec);
+    if (!anim && state.lv === 1) D.systems.forEach(s => spiral(s.a, D.arms.length, s.u, DET_R, galTime, s.pos));
+    else if (anim && anim.to === 1 && anim.from === 0 && shown === 1 && state.lv === 1) D.systems.forEach(s => spiral(s.a, D.arms.length, s.u, DET_R, galTime, s.pos));
+  }
+  if (systemGroup.visible) tickSystem(clock);
+
+  // labels
+  if (shown === 0) { place(coreEl, ORIGIN, 'translate(-50%,-50%)'); coreEl.style.opacity = anim ? String(1 - U.uWarp.value * 2) : ''; } else coreEl.hidden = true;
+  galaxies.forEach(g => {
+    if (shown !== 0) { g.el.hidden = true; return; }
+    tmp.copy(g.group.position); tmp.y += GAL_R * .9;
+    place(g.el, tmp, 'translate(-50%,-100%)');
+    g.el.classList.toggle('hot', hover === g);
+    g.el.style.opacity = anim ? String(1 - U.uWarp.value * 2) : '';
+  });
+  const D = state.sec ? detail(state.sec) : null;
+  const reveal = D ? D.pts.material.uniforms.uReveal.value : 0, swirl = D ? D.pts.material.uniforms.uSwirl.value : 0;
+  if (D && detailGroup.visible) {
+    const pos = D.links.geometry.attributes.position;
+    D.pairs.forEach(([a, b], j) => {
+      const A = a < 0 ? ORIGIN : D.systems[a].pos, B = D.systems[b].pos;
+      pos.setXYZ(j * 2, A.x, A.y, A.z); pos.setXYZ(j * 2 + 1, B.x, B.y, B.z);
+    });
+    pos.needsUpdate = true;
+    D.links.material.uniforms.uAlpha.value = .32 * sm(.55, 1, reveal) * (1 - Math.min(1, swirl * 2.5));
+  }
+  dynLabels.forEach(d => {
+    if (d.kind === 'gcore') {
+      if (shown !== 1) { d.el.hidden = true; return; }
+      place(d.el, ORIGIN, 'translate(-50%, 26px)'); d.el.style.opacity = String(sm(.3, .8, reveal));
+      return;
+    }
+    if (d.kind === 'arm' || d.kind === 'sys') {
+      if (shown !== 1 && !(shown === 2 && swirl < .3)) { d.el.hidden = true; return; }
+      if (d.kind === 'arm') { spiral(d.a, d.D.arms.length, 1.1, DET_R, galTime, tmp); place(d.el, tmp, 'translate(-50%,-50%)'); d.el.style.opacity = String(sm(.8, 1, reveal) * (1 - swirl * 3)); }
+      else { place(d.el, d.s.pos, 'translate(-9px,-50%)'); d.el.style.opacity = String(sm(d.s.u - .05, d.s.u + .05, reveal * 1.08) * (1 - swirl * 3)); d.el.classList.toggle('hot', hover === d.s); }
+    } else if (shown === 2 && systemGroup.visible) {
+      const k = systemGroup.scale.x;
+      if (d.kind === 'star') { place(d.el, systemGroup.position, 'translate(-50%,-50%)'); d.el.hidden = true; }
+      else { tmp.copy(d.o.pos).multiplyScalar(k).add(systemGroup.position); place(d.el, tmp, 'translate(0,-50%)'); d.el.style.opacity = String(sm(.6, 1, k)); }
+    } else d.el.hidden = true;
+  });
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+startRun('all');
+sync();
+show(0);
+if (reduce) { renderer.render(scene, camera); }
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

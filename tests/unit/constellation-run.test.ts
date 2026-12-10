@@ -3,7 +3,7 @@ import { planRun, type RunEvent, scheduleRun } from '../../src/scripts/constella
 
 describe('planRun', () => {
   it('plans, dispatches with a 260 ms stagger and returns after each agent latency', () => {
-    expect(planRun('rag')).toEqual([
+    expect(planRun('work')).toEqual([
       { at: 380, kind: 'plan', route: ['projects', 'stack'] },
       { at: 700, kind: 'dispatch', id: 'projects' },
       { at: 960, kind: 'dispatch', id: 'stack' },
@@ -24,14 +24,14 @@ describe('scheduleRun', () => {
 
   it('fires every event synchronously when instant', () => {
     const seen: RunEvent[] = [];
-    scheduleRun(planRun('stack'), (e) => seen.push(e), { instant: true });
-    expect(seen).toEqual(planRun('stack'));
+    scheduleRun(planRun('knowledge'), (e) => seen.push(e), { instant: true });
+    expect(seen).toEqual(planRun('knowledge'));
   });
 
   it('fires nothing after cancel', () => {
     vi.useFakeTimers();
     const seen: string[] = [];
-    const cancel = scheduleRun(planRun('rag'), (e) => seen.push(e.kind), { instant: false });
+    const cancel = scheduleRun(planRun('work'), (e) => seen.push(e.kind), { instant: false });
     vi.advanceTimersByTime(800);
     cancel();
     vi.advanceTimersByTime(5000);
