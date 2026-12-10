@@ -211,7 +211,7 @@ header.bar .right {
 .lang [aria-current="true"] {
   font-weight: 700;
 }
-/* ---------- hero: orchestrated constellation (Constellation.astro, DECISION.md "Inicio v2") ---------- */
+/* ---------- hero: the universe (Constellation.astro, docs/mockups/i-universe.html) ---------- */
 .sr {
   position: absolute;
   width: 1px;
@@ -266,7 +266,7 @@ body.home {
 }
 .lbl {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   padding: 10px 12px;
   font: 500 15px / 1 var(--display);
@@ -277,25 +277,31 @@ body.home {
   white-space: nowrap;
   transition: color 0.2s;
 }
-.lbl small {
-  font: 10px / 1 var(--font-mono);
-  letter-spacing: 0.04em;
-  color: var(--dim);
+/* each section's bullet: its code glyph in a small frame */
+.mk {
+  min-width: 26px;
+  padding: 4px 5px;
+  font: normal 500 12px / 1 var(--font-mono);
+  letter-spacing: 0;
+  text-align: center;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  transition:
+    background 0.2s,
+    color 0.2s;
 }
-.lbl::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border: 1px solid currentColor;
-  transform: rotate(45deg) translateY(-1px);
+.lbl .sl {
+  margin-left: -6px;
+  color: var(--dim);
 }
 .lbl:hover,
 .lbl.hot,
 .lbl:focus-visible {
   color: var(--accent);
 }
-.lbl.hot small {
-  color: var(--accent);
+.lbl:is(:hover, .hot, :focus-visible) .mk {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .hero[data-ready] #systems {
   position: absolute;
@@ -313,8 +319,17 @@ body.home {
   transform: translate(-50%, -50%) scale(var(--s, 1));
   opacity: var(--o, 1);
 }
+/* a galaxy off the chosen route steps back */
 .hero[data-ready] .lbl.off {
-  opacity: 0.18;
+  opacity: 0.28;
+}
+.lbl.off .mk {
+  color: var(--dim);
+  border-color: var(--border);
+}
+/* inside a galaxy or a system the universe's labels go */
+.hero:is([data-lv="1"], [data-lv="2"]) #systems {
+  visibility: hidden;
 }
 /* a label projected onto the name at the centre steps back until it is hovered */
 .hero[data-ready] .lbl.under:not(.hot) {
@@ -341,12 +356,11 @@ body.home {
   position: static;
   visibility: visible;
 }
-.no-gl .hero :is(#gl, .hint, .core, .cpanels, .tasks, .lbl-x) {
+.no-gl .hero :is(#gl, .hint, .core, .cpanels, .tasks, .lbl-x, .path, .cmd, .layer, .flash) {
   display: none;
 }
-/* a finished agent: its diamond fills, no extra text */
-.lbl[data-done]::before {
-  background: var(--accent);
+/* a finished agent: its bullet's frame lights, no extra text */
+.lbl[data-done] .mk {
   border-color: var(--accent);
 }
 /* hover card: the first three real tokens of the constellation, under its label */
@@ -443,14 +457,40 @@ body.home {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-width: min(560px, calc(100% - 2 * var(--pad)));
+  max-width: min(420px, calc(100% - 2 * var(--pad)));
+  padding: 0 14px 14px;
   font-size: var(--fs-xs);
   line-height: 1.6;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(10px);
   transition: opacity 0.4s;
+}
+/* who: the name and role, above the routes */
+.tasks .id {
+  width: calc(100% + 28px);
+  margin: 0 -14px 4px;
+  padding: 14px 14px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.tasks .id b {
+  display: block;
+  font: 600 15px / 1 var(--display);
+  font-stretch: 85%;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--fg);
+}
+.tasks .id small {
+  display: block;
+  margin-top: 7px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
 }
 .tasks p {
   width: 100%;
-  margin: 0 0 2px;
+  margin: 6px 0 2px;
   color: var(--dim);
 }
 .tasks button {
@@ -482,6 +522,151 @@ body.home {
 .hero.is-open :is(.tasks, .core, .hint) {
   opacity: 0 !important;
   pointer-events: none !important;
+}
+/* the warp's flash, the prompt in the corner and the command echoed on each jump */
+.flash {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 50%, #f4ffd6 0, var(--accent) 38%, var(--bg) 100%);
+}
+.path {
+  position: absolute;
+  left: var(--pad);
+  top: 76px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--dim);
+}
+.path .u {
+  color: var(--accent);
+}
+.path .cur {
+  margin-left: 6px;
+  color: var(--fg);
+}
+.path button {
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  padding: 12px 1px;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.path button:hover {
+  color: var(--accent);
+}
+.path [aria-current] {
+  color: var(--fg);
+}
+.caret {
+  display: inline-block;
+  width: 8px;
+  height: 15px;
+  margin-left: 6px;
+  background: var(--accent);
+  animation: blink 1.1s steps(1) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+.cmd {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  z-index: 7;
+  margin: 0;
+  transform: translateX(-50%);
+  font-size: 15px;
+  color: var(--accent);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.cmd.on {
+  opacity: 1;
+}
+/* inside a galaxy: its systems and arms; inside a system: its planets */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.layer > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  will-change: transform;
+}
+.layer .sys {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  font: 12px / 1 var(--font-mono);
+  color: var(--fg);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color 0.2s;
+}
+.layer .sys::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
+  transition:
+    transform 0.2s,
+    background 0.2s;
+}
+.layer .sys:is(:hover, :focus-visible, .hot) {
+  color: var(--accent);
+}
+.layer .sys:is(:hover, :focus-visible, .hot)::before {
+  background: var(--accent);
+  transform: scale(1.3);
+}
+.layer .arm {
+  font: 600 11px / 1 var(--display);
+  font-stretch: 82%;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.layer .gcore {
+  font: 600 20px / 1 var(--display);
+  font-stretch: 78%;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg);
+}
+.layer .planet {
+  font: 11px / 1 var(--font-mono);
+  color: var(--muted);
+}
+.layer .planet small {
+  font-size: 10px;
+  color: var(--dim);
+}
+.cpanel p.k {
+  margin: 0 0 6px;
+  font: 11px / 1 var(--font-mono);
+  color: var(--dim);
 }
 /* section panels */
 .cpanel {
@@ -626,14 +811,26 @@ body.home {
     font-size: 12px;
     padding: 12px 8px;
   }
+  /* on a phone the panel is a sheet at the bottom, so the galaxy stays in view above it */
   .cpanel {
+    top: auto;
     width: 100vw;
+    height: 50svh;
     border-left: 0;
-    padding: 140px 22px 28px;
+    border-top: 1px solid var(--border);
+    padding: 76px 22px 28px;
+    transform: translateY(100%);
   }
   .cpanel .back {
     left: 22px;
-    top: 100px;
+    top: 18px;
+  }
+  .path {
+    top: 64px;
+    font-size: 12px;
+  }
+  .tasks .id small {
+    display: none;
   }
 }
 /* terminal lines (session prompt): framed like a line in a terminal */

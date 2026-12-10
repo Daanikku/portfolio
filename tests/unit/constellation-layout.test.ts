@@ -1,45 +1,168 @@
 import { describe, expect, it } from 'vitest';
-import { SECTIONS } from '../../src/data/constellation';
-import { buildField } from '../../src/scripts/constellation/layout';
+import type { Arm } from '../../src/data/constellation';
+import {
+  buildGalaxy,
+  chordPairs,
+  filament,
+  GLYPHS,
+  galaxyCenters,
+  linkPairs,
+  orbitFor,
+  SHELL_R,
+  spiral,
+  systemsOf,
+} from '../../src/scripts/constellation/layout';
 
-const opts = { seed: 7, background: 1400, webs: 180 };
-const members = SECTIONS.reduce((sum, s) => sum + s.n, 0);
+const arms: Arm[] = [
+  {
+    name: 'retrieval',
+    items: [
+      { label: 'pgvector', id: 'pgvector' },
+      { label: 'bm25', id: 'bm25' },
+    ],
+  },
+  { name: 'llms', items: [{ label: 'claude', id: 'claude' }] },
+  {
+    name: 'code',
+    items: [
+      { label: 'python', id: 'python' },
+      { label: 'typescript', id: 'typescript' },
+    ],
+  },
+];
 
-describe('buildField', () => {
-  const f = buildField(opts);
-
-  it('places every member and the background', () => {
-    expect(members).toBe(95);
-    expect(f.positions.length / 3).toBe(members + opts.background);
-    expect(f.glyphs.length).toBe(f.positions.length / 3);
+describe('spiral', () => {
+  it('starts near the core and ends at the rim, flat in y', () => {
+    const [x0, y0, z0] = spiral(0, 2, 0, 40, 0);
+    const [x1, y1, z1] = spiral(0, 2, 1, 40, 0);
+    expect(Math.hypot(x0, z0)).toBeCloseTo(2, 6);
+    expect(Math.hypot(x1, z1)).toBeCloseTo(40, 6);
+    expect([y0, y1]).toEqual([0, 0]);
   });
 
-  it('leaves the centre to the name: no star sits on the origin', () => {
-    for (let i = 0; i < f.positions.length / 3; i++) {
-      const [x, y, z] = f.positions.slice(i * 3, i * 3 + 3) as unknown as number[];
-      expect(Math.hypot(x as number, y as number, z as number)).toBeGreaterThan(0);
+  it('spaces the arms evenly round the core', () => {
+    const [ax, , az] = spiral(0, 4, 0.5, 10, 0);
+    const [bx, , bz] = spiral(1, 4, 0.5, 10, 0);
+    const turn = Math.atan2(bz, bx) - Math.atan2(az, ax);
+    expect(Math.abs(Math.cos(turn))).toBeLessThan(1e-9);
+  });
+
+  it('turns the inner stars faster than the outer ones', () => {
+    const angle = (u: number, t: number) => {
+      const [x, , z] = spiral(0, 2, u, 10, t);
+      return Math.atan2(z, x);
+    };
+    const d = (u: number) => Math.abs(angle(u, 1) - angle(u, 0));
+    expect(d(0.1)).toBeGreaterThan(d(0.9));
+  });
+});
+
+describe('galaxyCenters', () => {
+  it('puts every galaxy on the shell, flattened to 0.6 in y', () => {
+    const cs = galaxyCenters(6);
+    expect(cs).toHaveLength(6);
+    for (const [x, y, z] of cs) expect(Math.hypot(x, y / 0.6, z)).toBeCloseTo(SHELL_R, 6);
+  });
+
+  it('leaves the centre to the name', () => {
+    for (const c of galaxyCenters(6)) expect(Math.hypot(...c)).toBeGreaterThan(30);
+  });
+});
+
+describe('buildGalaxy', () => {
+  const opts = { seed: 7, n: 400, arms: 3, codeRate: 0.6, codeSize: [1, 2] as [number, number] };
+  const g = buildGalaxy(opts);
+
+  it('is mostly code: glyphs outnumber dust at the given rate', () => {
+    const code = [...g.code].filter((c) => c === 1).length / opts.n;
+    expect(code).toBeGreaterThan(0.5);
+    expect(code).toBeLessThan(0.7);
+  });
+
+  it('keeps every star on an arm, inside the disc, with a glyph from the atlas', () => {
+    for (let j = 0; j < opts.n; j++) {
+      expect(g.arm[j]).toBeLessThan(opts.arms);
+      expect(g.u[j]).toBeGreaterThanOrEqual(0);
+      expect(g.u[j]).toBeLessThanOrEqual(1);
+      expect(g.glyph[j]).toBeLessThan(GLYPHS.length);
     }
   });
 
-  it('links each constellation with a spanning tree plus two chords', () => {
-    SECTIONS.forEach((s, i) => {
-      const verts = [...f.lines.groups].filter((g) => g === i).length;
-      expect(verts / 2).toBe(s.n - 1 + 2);
-    });
-  });
-
-  it('puts every centre on the 62-unit shell (flattened to 0.62 in y) and starts each member list with it', () => {
-    expect(f.centers).toHaveLength(SECTIONS.length);
-    f.centers.forEach((c, i) => {
-      const [x, y, z] = c;
-      expect(Math.hypot(x, y / 0.62, z)).toBeCloseTo(62, 6);
-      expect(f.members[i]?.[0]).toEqual(c);
-      expect(f.members[i]).toHaveLength(SECTIONS[i]?.n as number);
-    });
-  });
-
   it('is deterministic per seed', () => {
-    expect(buildField(opts)).toEqual(f);
-    expect(buildField({ ...opts, seed: 8 }).positions).not.toEqual(f.positions);
+    expect(buildGalaxy(opts)).toEqual(g);
+    expect(buildGalaxy({ ...opts, seed: 8 }).u).not.toEqual(g.u);
+  });
+});
+
+describe('systems and links', () => {
+  const sys = systemsOf(arms);
+
+  it('puts each item on its arm, spread between core and rim', () => {
+    expect(sys.map((s) => [s.label, s.arm, s.a])).toEqual([
+      ['pgvector', 'retrieval', 0],
+      ['bm25', 'retrieval', 0],
+      ['claude', 'llms', 1],
+      ['python', 'code', 2],
+      ['typescript', 'code', 2],
+    ]);
+    for (const s of sys) {
+      expect(s.u).toBeGreaterThan(0.2);
+      expect(s.u).toBeLessThan(0.92);
+    }
+  });
+
+  it('wires the core to each arm, along each arm and arm to arm', () => {
+    expect(linkPairs(sys, 3)).toEqual([
+      [-1, 0],
+      [0, 1],
+      [1, 2],
+      [-1, 2],
+      [2, 3],
+      [-1, 3],
+      [3, 4],
+      [4, 0],
+    ]);
+  });
+
+  it('joins the galaxies in a ring plus the chords across', () => {
+    expect(chordPairs(6)).toHaveLength(9);
+    expect(chordPairs(6)).toContainEqual([0, 3]);
+  });
+
+  it('draws a filament from the origin to the galaxy', () => {
+    const f = filament([60, 10, -20], 12);
+    expect(f).toHaveLength(13);
+    expect(f[0]).toEqual([0, 0, 0]);
+    expect(f[12]?.map((v) => Math.round(v))).toEqual([60, 10, -20]);
+  });
+});
+
+describe('orbitFor', () => {
+  const sys = systemsOf(arms);
+  const uses = { 'rag-evals': ['pgvector', 'claude'], 'triage-agent': ['claude', 'typescript'] };
+  const label = (id: string) => `<${id}>`;
+
+  it('puts the projects that use a tool in its orbit, then its own arm', () => {
+    const o = orbitFor('stack', sys[0] as (typeof sys)[number], sys, uses, label);
+    expect(o).toEqual([
+      { label: 'rag-evals', kind: 'project' },
+      { label: 'bm25', kind: 'tool' },
+      { label: 'claude', kind: 'tool' },
+      { label: 'python', kind: 'tool' },
+    ]);
+  });
+
+  it('puts a project’s tools in its orbit', () => {
+    const p = { label: 'triage-agent', id: 'triage-agent', arm: 'agents', a: 0, u: 0.5 };
+    expect(orbitFor('projects', p, [p], uses, label)).toEqual([
+      { label: '<claude>', kind: 'tool' },
+      { label: '<typescript>', kind: 'tool' },
+    ]);
+  });
+
+  it('falls back to the other systems of the galaxy, at most four', () => {
+    const o = orbitFor('about', sys[2] as (typeof sys)[number], sys, uses, label);
+    expect(o).toHaveLength(4);
+    expect(o.every((x) => x.kind === 'item')).toBe(true);
   });
 });
