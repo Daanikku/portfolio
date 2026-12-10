@@ -700,7 +700,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   const core = $<HTMLButtonElement>('[data-core]');
   const orch = $<HTMLElement>('#orch');
   const layer = $<HTMLElement>('[data-layer]');
-  const cmdEl = $<HTMLElement>('[data-cmd]');
   const flash = $<HTMLElement>('[data-flash]');
   const sizes = { core: [0, 0], labels: [] as number[][] };
   const measure = () => {
@@ -748,13 +747,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     galaxyGroup.visible = lv >= 1;
     hero.dataset.lv = String(lv);
     hero.classList.toggle('is-open', lv > 0);
-  }
-  let cmdTimer = 0;
-  function cmd(text: string) {
-    cmdEl.textContent = text;
-    cmdEl.classList.add('on');
-    clearTimeout(cmdTimer);
-    cmdTimer = window.setTimeout(() => cmdEl.classList.remove('on'), reduce ? 900 : 1300);
   }
 
   /** Universe ⇄ galaxy, the warp jump; the cut between levels hides in the flash at p = .5. */
@@ -825,7 +817,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     set(D.pts, 'uSwirl', 0);
     for (const s of D.systems) place3(s, s.pos, D);
     state = { lv: 1, sec: i, sys: null };
-    cmd(`$ cd ./${ids[i]}`);
     buildLayer(1);
     play(warpF(i, stash), 1.5, 0, 1, () => {
       shared.uWarp.value = 0;
@@ -841,7 +832,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     closePanel(panels[i] as HTMLElement);
     r0 = rig.r;
     state = { lv: 2, sec: i, sys };
-    cmd(`$ cd ./${sys.label}`);
     buildLayer(2);
     play(swirlF(i, sys.pos.clone(), r0), 1.9, 0, 1, () => {
       (panels[i] as HTMLElement).hidden = true;
@@ -853,7 +843,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     if (anim) return;
     if (state.lv === 2) {
       const { sec: i, sys } = state;
-      cmd('$ cd ..');
       closePanel(spanel);
       state = { lv: 1, sec: i, sys: null };
       buildLayer(1);
@@ -876,7 +865,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       );
     } else if (state.lv === 1) {
       const i = state.sec;
-      cmd('$ cd ..');
       closePanel(panels[i] as HTMLElement);
       state = { lv: 0, sec: -1, sys: null };
       buildLayer(0);

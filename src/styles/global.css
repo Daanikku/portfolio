@@ -356,7 +356,7 @@ body.home {
   position: static;
   visibility: visible;
 }
-.no-gl .hero :is(#gl, .hint, .core, .cpanels, .tasks, .lbl-x, .cmd, .layer, .flash) {
+.no-gl .hero :is(#gl, .hint, .core, .cpanels, .tasks, .lbl-x, .layer, .flash) {
   display: none;
 }
 /* a finished agent: its bullet's frame lights, no extra text */
@@ -544,23 +544,6 @@ body.home {
   50% {
     opacity: 0;
   }
-}
-.cmd {
-  position: absolute;
-  left: 50%;
-  top: 62%;
-  z-index: 7;
-  margin: 0;
-  transform: translateX(-50%);
-  font-size: 15px;
-  color: var(--accent);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.25s;
-}
-.cmd.on {
-  opacity: 1;
 }
 /* inside a galaxy: its systems and arms; inside a system: its planets */
 .layer {
