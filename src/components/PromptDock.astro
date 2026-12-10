@@ -73,11 +73,6 @@ const config = {
     <ul id="dock-list" role="listbox" aria-label={t(locale, 'dock.commands')} hidden></ul>
   </form>
   <div class="reply" data-dock-reply aria-live="polite"></div>
-  <div class="status" aria-hidden="true">
-    <span>● <b>{site.handle}</b> · ctx <span class="ctx"><i data-dock-ctx></i></span> <span data-dock-ctxp>4%</span></span>
-    <span class="hide-sm"><b data-dock-tok>0</b> tok · <b data-dock-cost>$0.000</b> · <b data-dock-kbd>ctrl k</b> {t(locale, 'dock.focus')}</span>
-    <span>→ {t(locale, 'header.open')}</span>
-  </div>
 </div>
 
 <script>

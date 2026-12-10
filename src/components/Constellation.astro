@@ -71,10 +71,6 @@ const config = {
   <canvas id="gl" class="js-only" aria-hidden="true"></canvas>
   <div class="flash js-only" data-flash aria-hidden="true"></div>
 
-  {/* where you are, as a prompt: `daniel@universe:~/stack $`; each step is a way back */}
-  <nav class="path js-only" aria-label={t(locale, 'hero.where')}>
-    <span class="u">{site.handle}@universe</span>:<span class="crumbs" data-crumbs>~</span><span class="cur">$</span><i class="caret" aria-hidden="true"></i>
-  </nav>
   <p class="cmd js-only" data-cmd aria-hidden="true"></p>
 
   {/* bottom left: who, then the routes; data-state (idle | running | done) is the run's hook */}

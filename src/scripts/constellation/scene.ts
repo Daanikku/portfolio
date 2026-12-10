@@ -700,7 +700,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   const core = $<HTMLButtonElement>('[data-core]');
   const orch = $<HTMLElement>('#orch');
   const layer = $<HTMLElement>('[data-layer]');
-  const crumbs = $<HTMLElement>('[data-crumbs]');
   const cmdEl = $<HTMLElement>('[data-cmd]');
   const flash = $<HTMLElement>('[data-flash]');
   const sizes = { core: [0, 0], labels: [] as number[][] };
@@ -828,12 +827,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     state = { lv: 1, sec: i, sys: null };
     cmd(`$ cd ./${ids[i]}`);
     buildLayer(1);
-    sync();
     play(warpF(i, stash), 1.5, 0, 1, () => {
       shared.uWarp.value = 0;
       aim();
       openPanel(panels[i] as HTMLElement);
-      sync();
     });
   }
   function enterSystem(sys: GalaxySystem & { pos: THREE.Vector3 }) {
@@ -846,12 +843,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     state = { lv: 2, sec: i, sys };
     cmd(`$ cd ./${sys.label}`);
     buildLayer(2);
-    sync();
     play(swirlF(i, sys.pos.clone(), r0), 1.9, 0, 1, () => {
       (panels[i] as HTMLElement).hidden = true;
       aim();
       openPanel(spanel);
-      sync();
     });
   }
   function back(then?: () => void) {
@@ -876,11 +871,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
             (b) => b.dataset.sys === sys?.label,
           );
           btn?.focus({ preventScroll: true });
-          sync();
           then?.();
         },
       );
-      sync();
     } else if (state.lv === 1) {
       const i = state.sec;
       cmd('$ cd ..');
@@ -892,10 +885,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         aim();
         labels[i]?.focus({ preventScroll: true });
         (panels[i] as HTMLElement).hidden = true;
-        sync();
         then?.();
       });
-      sync();
     }
   }
 
@@ -974,29 +965,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     go.href = config.hrefs[id];
     go.textContent = `${config.copy.open} ./${id} →`;
   }
-  /** The prompt in the corner: `daniel@universe:~/stack/pgvector $`, each step a way back. */
-  function sync() {
-    const parts: [string, (() => void) | null][] = [
-      ['~', state.lv ? () => (state.lv === 2 ? back(() => back()) : back()) : null],
-    ];
-    if (state.sec > -1)
-      parts.push([ids[state.sec] as string, state.lv === 2 ? () => back() : null]);
-    if (state.sys) parts.push([state.sys.label, null]);
-    crumbs.replaceChildren();
-    parts.forEach(([name, fn], k) => {
-      if (k) crumbs.append('/');
-      const last = k === parts.length - 1;
-      const el = document.createElement(last || !fn ? 'span' : 'button');
-      el.textContent = name;
-      if (last) el.setAttribute('aria-current', 'location');
-      else if (fn && el instanceof HTMLButtonElement) {
-        el.type = 'button';
-        on(el, 'click', fn);
-      }
-      crumbs.append(el);
-    });
-  }
-
   // ---------------------------------------------------------------- labels, panels, keys
   let keyHover = -1;
   let sysHover = '';
@@ -1371,7 +1339,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
 
   hero.dataset.ready = 'true';
   show(0);
-  sync();
   setRunning();
   run('intro');
 

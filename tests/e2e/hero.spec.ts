@@ -74,7 +74,6 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   await page.locator('a.lbl[data-c="stack"]').click({ force: true });
   await expect(page.locator('#p-stack')).toBeVisible();
   await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
-  await expect(page.locator('.path')).toContainText('~/stack');
   const sys = page.locator('.layer .sys[data-sys="pgvector"]');
   await expect(sys).toBeAttached();
   await sys.click({ force: true });
@@ -83,7 +82,7 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   await expect(panel.locator('h2')).toHaveText('pgvector');
   await expect(panel.locator('[data-orbit] li').first()).toContainText('rag-evals');
   await expect(panel.locator('a.go')).toHaveAttribute('href', '/en/about/#stack');
-  await expect(page.locator('.path')).toContainText('~/stack/pgvector');
+  await expect(page.locator('.hero')).toHaveAttribute('data-lv', '2');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(page.locator('#p-stack')).toBeVisible();

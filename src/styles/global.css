@@ -356,7 +356,7 @@ body.home {
   position: static;
   visibility: visible;
 }
-.no-gl .hero :is(#gl, .hint, .core, .cpanels, .tasks, .lbl-x, .path, .cmd, .layer, .flash) {
+.no-gl .hero :is(#gl, .hint, .core, .cpanels, .tasks, .lbl-x, .cmd, .layer, .flash) {
   display: none;
 }
 /* a finished agent: its bullet's frame lights, no extra text */
@@ -531,39 +531,6 @@ body.home {
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(circle at 50% 50%, #f4ffd6 0, var(--accent) 38%, var(--bg) 100%);
-}
-.path {
-  position: absolute;
-  left: var(--pad);
-  top: 76px;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  font-size: 13px;
-  color: var(--dim);
-}
-.path .u {
-  color: var(--accent);
-}
-.path .cur {
-  margin-left: 6px;
-  color: var(--fg);
-}
-.path button {
-  font: inherit;
-  color: var(--muted);
-  background: none;
-  border: 0;
-  padding: 12px 1px;
-  cursor: pointer;
-  transition: color 0.2s;
-}
-.path button:hover {
-  color: var(--accent);
-}
-.path [aria-current] {
-  color: var(--fg);
 }
 .caret {
   display: inline-block;
@@ -824,10 +791,6 @@ body.home {
   .cpanel .back {
     left: 22px;
     top: 18px;
-  }
-  .path {
-    top: 64px;
-    font-size: 12px;
   }
   .tasks .id small {
     display: none;
@@ -1896,39 +1859,4 @@ footer.site .row2 a:hover {
   color: var(--muted);
   font-size: var(--fs-sm);
   min-height: 1.2em;
-}
-.dock .status {
-  max-width: 1100px;
-  margin: 2px auto 0;
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  font-size: var(--fs-xs);
-  color: var(--dim);
-  padding: 0 4px;
-  flex-wrap: wrap;
-}
-.dock .status b {
-  color: var(--muted);
-  font-weight: 500;
-}
-.dock .ctx {
-  display: inline-block;
-  width: 70px;
-  height: 6px;
-  background: var(--surface-2);
-  vertical-align: middle;
-  overflow: hidden;
-}
-.dock .ctx i {
-  display: block;
-  height: 100%;
-  background: var(--accent-fill);
-  width: 4%;
-  transition: width 0.4s;
-}
-@media (max-width: 960px) {
-  .dock .status .hide-sm {
-    display: none;
-  }
 }
