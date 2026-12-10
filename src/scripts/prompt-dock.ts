@@ -1,5 +1,4 @@
-// Prompt dock: a combobox of slash commands, a polite reply line and a decorative
-// token / cost / context status bar. Ported from docs/mockups/e-trace-session.html.
+// Prompt dock: a combobox of slash commands and a polite reply line. Ported from docs/mockups/e-trace-session.html.
 // The dock ships `hidden`; this script reveals it, so without JS it never shows.
 
 type Cmd = {
@@ -37,24 +36,6 @@ function init(dock: HTMLElement) {
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const root = document.documentElement;
-
-  // ---- status bar (decorative, aria-hidden) ----
-  const tok = dock.querySelector('[data-dock-tok]');
-  const cost = dock.querySelector('[data-dock-cost]');
-  const ctx = dock.querySelector<HTMLElement>('[data-dock-ctx]');
-  const ctxp = dock.querySelector('[data-dock-ctxp]');
-  const kbd = dock.querySelector('[data-dock-kbd]');
-  if (kbd && /Mac|iPhone|iPad/.test(navigator.platform)) kbd.textContent = '⌘k';
-  let tokens = 0;
-  const bump = (n: number) => {
-    tokens += n;
-    if (tok) tok.textContent = tokens.toLocaleString();
-    if (cost) cost.textContent = `$${(tokens * 5e-6).toFixed(3)}`;
-    const p = Math.min(4 + tokens / 60, 38);
-    if (ctx) ctx.style.width = `${p}%`;
-    if (ctxp) ctxp.textContent = `${Math.round(p)}%`;
-  };
-  document.addEventListener('agent:tokens', (e) => bump(Number((e as CustomEvent).detail) || 0));
 
   // Keep page content (incl. the footer) clear of the fixed dock.
   const syncHeight = () => root.style.setProperty('--dock-h', `${dock.offsetHeight}px`);
@@ -116,7 +97,6 @@ function init(dock: HTMLElement) {
   const run = async (c: Cmd) => {
     input.value = '';
     close();
-    bump(40);
     if (c.href) {
       say(`${config.text.going} ${c.href}`);
       window.location.assign(c.href);
@@ -174,7 +154,6 @@ function init(dock: HTMLElement) {
     }
     input.value = '';
     close();
-    bump(40);
     say(config.text.phase2);
   });
 
