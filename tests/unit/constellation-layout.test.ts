@@ -11,6 +11,7 @@ import {
   grouped,
   orbitFor,
   SHELL_R,
+  separate,
   spiral,
   systemsOf,
 } from '../../src/scripts/constellation/layout';
@@ -184,5 +185,43 @@ describe('categories', () => {
       { name: 'llms', a: 1, u: CAT_U, count: 1 },
       { name: 'code', a: 2, u: CAT_U, count: 2 },
     ]);
+  });
+});
+
+describe('separate', () => {
+  const box = (x: number, y: number) => ({ x, y, w: 80, h: 30 });
+  const clear = (
+    a: { x: number; y: number; w: number; h: number },
+    ay: number,
+    b: typeof a,
+    by: number,
+  ) => a.x >= b.x + b.w || b.x >= a.x + a.w || ay >= by + b.h || by >= ay + a.h;
+  it('leaves boxes that do not touch where they are', () => {
+    expect(separate([box(0, 0), box(200, 0)])).toEqual([0, 0]);
+  });
+  it('splits two overlapping chips up and down until they clear, by the gap', () => {
+    const [a, b] = separate([box(0, 0), box(10, 10)], [], 6);
+    expect(a).toBeLessThan(0);
+    expect(b).toBeGreaterThan(0);
+    expect((b as number) + 10 - ((a as number) + 30)).toBeCloseTo(6);
+  });
+  it('moves a chip off a fixed box without moving the fixed one', () => {
+    const name = { x: 0, y: 0, w: 120, h: 40 };
+    const [d] = separate([box(20, 30)], [name], 6);
+    expect(clear(box(20, 30), 30 + (d as number), name, 0)).toBe(true);
+  });
+  it('clears a pile of three', () => {
+    const boxes = [box(0, 0), box(5, 5), box(10, 10)];
+    const dy = separate(boxes);
+    for (let i = 0; i < 3; i++)
+      for (let j = i + 1; j < 3; j++)
+        expect(
+          clear(
+            boxes[i] as never,
+            (boxes[i]?.y ?? 0) + (dy[i] as number),
+            boxes[j] as never,
+            (boxes[j]?.y ?? 0) + (dy[j] as number),
+          ),
+        ).toBe(true);
   });
 });

@@ -21,6 +21,7 @@ import {
   type OrbitKind,
   orbitFor,
   rng,
+  separate,
   spiral,
   systemsOf,
 } from './layout';
@@ -930,6 +931,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     s?: Detail['systems'][number];
     /** a system's place on its arm (`k` of `n`): the order it appears in from its category */
     k?: number;
+    /** its chip's size (px) and its current nudge up or down, off its neighbours */
+    w?: number;
+    h?: number;
+    dy?: number;
     n?: number;
     c?: Detail['cats'][number];
     p?: Planet;
@@ -1261,6 +1266,30 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     el.style.visibility = out ? 'hidden' : '';
     el.style.transform = `translate(${s.x}px, ${s.y}px) ${extra}`;
   };
+  /** Nudges the open category's chips up or down so none lies on another or on the name. */
+  function unstack(chips: { t: Tag; x: number; y: number }[], dt: number) {
+    const boxes = chips.map(({ t, x, y }) => {
+      t.w ||= t.el.offsetWidth;
+      t.h ||= t.el.offsetHeight;
+      return { x: x - 15, y: y - (t.h as number) / 2, w: t.w as number, h: t.h as number };
+    });
+    const gc = tags.find((t) => t.kind === 'gcore')?.el;
+    const fixed = [];
+    if (gc) {
+      // the name without its padding, and the crumb under it
+      const c = project(ORIGIN);
+      const w = gc.offsetWidth - 56;
+      const h = gc.offsetHeight - 36;
+      fixed.push({ x: c.x - w / 2, y: c.y - h / 2, w, h: h / 2 + gc.offsetHeight / 2 + 4 });
+    }
+    const dy = separate(boxes, fixed);
+    const k = reduce ? 1 : 1 - 0.002 ** dt;
+    chips.forEach(({ t, x, y }, i) => {
+      const goal = dy[i] as number;
+      t.dy = t.dy === undefined ? goal : t.dy + (goal - t.dy) * k;
+      t.el.style.transform = `translate(${x}px, ${y + t.dy}px) translate(-15px, -50%)`;
+    });
+  }
   let visible = true;
   let onScreen = true;
   let raf = 0;
@@ -1374,6 +1403,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       const reveal = get(D.pts, 'uReveal');
       const swirl = get(D.pts, 'uSwirl');
       const fade = 1 - Math.min(1, swirl * 3);
+      const spread: { t: Tag; x: number; y: number }[] = [];
       for (const t of tags) {
         if (t.kind === 'planet') continue;
         let o = fade;
@@ -1396,6 +1426,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           put(t.el, tmp, 'translate(-15px, -50%)');
           o *= q;
           t.el.classList.toggle('hot', (sysHover || canvasSys) === t.s.label);
+          if (q > 0) spread.push({ t, ...project(tmp) });
         } else if (t.kind === 'arm') {
           tmp.set(...spiral(t.a as number, Math.max(1, D.arms.length), 1.1, DET_R, galTime));
           put(t.el, tmp, 'translate(-50%, -50%)');
@@ -1409,6 +1440,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         if (o < 0.001) t.el.style.visibility = 'hidden';
         t.el.style.pointerEvents = o > 0.5 && !anim ? '' : 'none';
       }
+      if (spread.length) unstack(spread, dt);
       // a system under the pointer on the canvas (its button has its own hover)
       canvasSys = '';
       canvasCat = '';
