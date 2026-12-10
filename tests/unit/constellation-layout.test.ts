@@ -6,7 +6,6 @@ import {
   filament,
   GLYPHS,
   galaxyCenters,
-  linkPairs,
   orbitFor,
   SHELL_R,
   spiral,
@@ -94,7 +93,7 @@ describe('buildGalaxy', () => {
   });
 });
 
-describe('systems and links', () => {
+describe('systems', () => {
   const sys = systemsOf(arms);
 
   it('puts each item on its arm, spread between core and rim', () => {
@@ -109,19 +108,6 @@ describe('systems and links', () => {
       expect(s.u).toBeGreaterThan(0.2);
       expect(s.u).toBeLessThan(0.92);
     }
-  });
-
-  it('wires the core to each arm, along each arm and arm to arm', () => {
-    expect(linkPairs(sys, 3)).toEqual([
-      [-1, 0],
-      [0, 1],
-      [1, 2],
-      [-1, 2],
-      [2, 3],
-      [-1, 3],
-      [3, 4],
-      [4, 0],
-    ]);
   });
 
   it('joins the galaxies in a ring plus the chords across', () => {

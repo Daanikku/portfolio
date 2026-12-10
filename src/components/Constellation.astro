@@ -51,6 +51,7 @@ const galaxies: Record<SectionId, Arm[]> = {
 const config = {
   sections: SECTIONS.map((s) => s.id),
   marks: SECTIONS.map((s) => s.mark),
+  names: SECTIONS.map((s) => t(locale, `hero.sec.${s.id}`)),
   results: RESULTS,
   galaxies,
   uses: Object.fromEntries(all.map((p) => [p.key, toolsOf(p.entry.data.stack)])),

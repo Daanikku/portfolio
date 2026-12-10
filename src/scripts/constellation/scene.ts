@@ -14,7 +14,6 @@ import {
   type GalaxySystem,
   GLYPHS,
   galaxyCenters,
-  linkPairs,
   type Orbit,
   type OrbitKind,
   orbitFor,
@@ -28,6 +27,8 @@ export type Config = {
   sections: SectionId[];
   /** Each section's bullet glyph, in `sections` order. */
   marks: string[];
+  /** Each section's name, in `sections` order: the word at its galaxy's centre. */
+  names: string[];
   results: Record<SectionId, { tok: number; ms: number }>;
   galaxies: Record<SectionId, Arm[]>;
   /** Project id → the tool ids in its stack (the links between projects and tools). */
@@ -217,10 +218,7 @@ function geo(attrs: Record<string, [ArrayLike<number>, number]>): THREE.BufferGe
 
 type Detail = {
   pts: THREE.Points;
-  core: THREE.Points;
-  links: THREE.LineSegments;
   systems: (GalaxySystem & { pos: THREE.Vector3 })[];
-  pairs: [number, number][];
   arms: Arm[];
 };
 
@@ -511,15 +509,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       codeSize: [0.9, 1.5],
     });
     const systems = systemsOf(arms).map((s) => ({ ...s, pos: new THREE.Vector3() }));
-    const pairs = linkPairs(systems, count);
-    const links = new THREE.LineSegments(
-      geo({ position: [new Float32Array(pairs.length * 6), 3] }),
-      lineMat(0),
-    );
-    links.frustumCulled = false;
-    const m = config.marks[i] ?? '*';
-    const core = sprite([0, 0, 0], [glyphOf(m)], [m.length > 2 ? 12 : 9], [1], [1]);
-    const d = { pts, core, links, systems, pairs, arms };
+    const d = { pts, systems, arms };
     details.set(i, d);
     return d;
   }
@@ -784,7 +774,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     systemGroup.scale.setScalar(Math.max(0.001, easeBack(sm(0.48, 1, p))));
     systemGroup.visible = p > 0.45;
     D.pts.visible = p < 0.999;
-    D.core.visible = p < 0.5;
     show(p > 0.6 ? 2 : 1);
   };
 
@@ -811,9 +800,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     stash = { th: rig.th, ph: rig.ph, r: rig.r };
     const D = detail(i);
     galaxyGroup.clear();
-    galaxyGroup.add(D.pts, D.links, D.core);
+    galaxyGroup.add(D.pts);
     D.pts.visible = true;
-    D.core.visible = true;
     set(D.pts, 'uSwirl', 0);
     for (const s of D.systems) place3(s, s.pos, D);
     state = { lv: 1, sec: i, sys: null };
@@ -895,7 +883,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     if (lv === 1) {
       const gc = document.createElement('div');
       gc.className = 'gcore';
-      gc.textContent = `~/${ids[state.sec]}`;
+      gc.textContent = config.names[state.sec] ?? ids[state.sec] ?? '';
       layer.append(gc);
       tags.push({ el: gc, kind: 'gcore' });
       D.arms.forEach((arm, a) => {
@@ -1257,7 +1245,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     });
     core.style.transform = `translate(${pc.x}px, ${pc.y}px) translate(-50%, -50%)`;
 
-    // ---- galaxy: systems follow their arms; links, tags
+    // ---- galaxy: systems follow their arms; tags
     if (state.sec > -1 && galaxyGroup.visible) {
       const D = detail(state.sec);
       set(D.pts, 'uTime', galTime);
@@ -1265,28 +1253,19 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       if (forward && state.lv === 1) for (const s of D.systems) place3(s, s.pos, D);
       const reveal = get(D.pts, 'uReveal');
       const swirl = get(D.pts, 'uSwirl');
-      const pos = D.links.geometry.attributes.position as THREE.BufferAttribute;
-      D.pairs.forEach(([a, b], j) => {
-        const A = a < 0 ? ORIGIN : (D.systems[a] as Detail['systems'][number]).pos;
-        const B = (D.systems[b] as Detail['systems'][number]).pos;
-        pos.setXYZ(j * 2, A.x, A.y, A.z);
-        pos.setXYZ(j * 2 + 1, B.x, B.y, B.z);
-      });
-      pos.needsUpdate = true;
-      set(D.links, 'uAlpha', 0.32 * sm(0.55, 1, reveal) * (1 - Math.min(1, swirl * 2.5)));
       const fade = 1 - Math.min(1, swirl * 3);
       for (const t of tags) {
         if (t.kind === 'planet') continue;
         let o = fade;
         if (t.kind === 'gcore') {
-          put(t.el, ORIGIN, 'translate(-50%, 26px)');
+          put(t.el, ORIGIN, 'translate(-50%, -50%)');
           o *= sm(0.3, 0.8, reveal);
         } else if (t.kind === 'arm') {
           tmp.set(...spiral(t.a as number, Math.max(1, D.arms.length), 1.1, DET_R, galTime));
           put(t.el, tmp, 'translate(-50%, -50%)');
           o *= sm(0.8, 1, reveal);
         } else if (t.s) {
-          put(t.el, t.s.pos, 'translate(-9px, -50%)');
+          put(t.el, t.s.pos, 'translate(-15px, -50%)');
           o *= sm(t.s.u - 0.05, t.s.u + 0.05, reveal * 1.08);
           t.el.classList.toggle('hot', (sysHover || canvasSys) === t.s.label);
         }
