@@ -143,26 +143,6 @@ export function systemsOf(arms: Arm[]): GalaxySystem[] {
   );
 }
 
-/**
- * The lines that wire a galaxy together, as index pairs into `systems` (-1 is the core): the
- * core to each arm's first system, each system to the next on its arm, and each arm's last
- * system to the next arm's first.
- */
-export function linkPairs(systems: GalaxySystem[], arms: number): [number, number][] {
-  const pairs: [number, number][] = [];
-  for (let a = 0; a < arms; a++) {
-    const on = systems.flatMap((s, k) => (s.a === a ? [k] : []));
-    if (!on.length) continue;
-    pairs.push([-1, on[0] as number]);
-    for (let k = 1; k < on.length; k++) pairs.push([on[k - 1] as number, on[k] as number]);
-    if (arms > 2 || a === 0) {
-      const next = systems.findIndex((s) => s.a === (a + 1) % arms);
-      if (next > -1 && next !== on[on.length - 1]) pairs.push([on[on.length - 1] as number, next]);
-    }
-  }
-  return pairs;
-}
-
 /** A filament from the origin to `c`: a quadratic curve bowed sideways and up, `segs` long. */
 export function filament(c: Vec, segs: number): Vec[] {
   const len = Math.hypot(...c);
