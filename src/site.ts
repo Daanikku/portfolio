@@ -1,10 +1,9 @@
-// SAMPLE: replace the placeholders (email, profiles) in the content phase.
 export const site = {
   name: 'Daniel Cardona',
-  handle: 'daniel',
-  email: 'hello@example.com',
-  github: 'https://github.com/',
-  linkedin: 'https://www.linkedin.com/',
+  handle: 'daanikku',
+  email: 'cardonamu.daniel@proton.me',
+  github: 'https://github.com/daanikku',
+  linkedin: 'https://www.linkedin.com/in/daniel-andres-cardona-muñoz-9a4675407',
 } as const;
 
 export const cvPath = (locale: 'en' | 'es') => `/cv/cv-${locale}.pdf`;

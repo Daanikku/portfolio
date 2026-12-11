@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { isLocale, locales } from '../i18n';
 
 /** Collections with per-entry detail pages at `/<locale>/<collection>/<key>/`. */
-export const detailCollections = ['projects', 'writing'] as const;
+export const detailCollections = ['projects'] as const;
 type DetailCollection = (typeof detailCollections)[number];
 
 /** The OG image route for a page: `/en/projects/x/` → `/og/en/projects/x.png`. */

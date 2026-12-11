@@ -55,8 +55,8 @@ describe('selectLocalized', () => {
 
 describe('projectSchema', () => {
   const base = {
-    title: 'RAG Evals',
-    summary: 'Support QA over 12k docs.',
+    title: 'Sample',
+    summary: 'A project.',
     date: '2026-03-01',
     stack: ['python'],
     links: {},
@@ -77,6 +77,11 @@ describe('projectSchema', () => {
 
   it('applies defaults', () => {
     const parsed = projectSchema.parse(base);
-    expect(parsed).toMatchObject({ featured: false, order: 99, draft: false });
+    expect(parsed).toMatchObject({ featured: false, order: 99, draft: false, status: 'shipped' });
+  });
+
+  it('accepts an in-progress project and rejects unknown statuses', () => {
+    expect(projectSchema.safeParse({ ...base, status: 'building' }).success).toBe(true);
+    expect(projectSchema.safeParse({ ...base, status: 'wip' }).success).toBe(false);
   });
 });

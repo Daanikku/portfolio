@@ -1322,6 +1322,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     t0 = now;
     if (!reduce) shared.uTime.value += dt;
     const time = shared.uTime.value;
+    // the jumps play clean: the name and the overlay text step aside until the camera lands
+    hero.classList.toggle('is-moving', anim !== null);
 
     if (anim) {
       anim.t = Math.min(1, anim.t + Math.min(0.25, raw) / anim.dur);

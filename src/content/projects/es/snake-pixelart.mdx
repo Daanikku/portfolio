@@ -1,0 +1,59 @@
+---
+title: Snake Pixel Art
+summary: El clásico Snake en Python y Pygame, con capas MVC estrictas y mi propio generador pseudoaleatorio en lugar del módulo random de Python.
+date: 2026-09-01
+order: 3
+stack: [python, pygame]
+links:
+  repo: https://github.com/Daanikku/snake_pixelart
+---
+
+## TL;DR
+
+Un proyecto académico sobre arquitectura de software y pseudoaleatoriedad. Es Snake, pero la lógica del juego no depende de Pygame y todos los números aleatorios salen de un generador que escribí yo.
+
+## Arquitectura
+
+El juego sigue MVC y las capas no se mezclan:
+
+- `models/`: las reglas del juego (tablero, serpiente, comida, colisiones), en Python puro y sin importar Pygame
+- `views/`: solo dibujo
+- `controllers/`: `game.py`, la máquina de estados que maneja el ciclo y los menús, y `audio.py`
+- `persistence/`: la tabla de los 5 mejores puntajes, guardada en `ranking.json`
+
+## Un generador aleatorio desde cero
+
+El módulo `random` de Python no se usa en ningún lado. Las posiciones de la comida, sus tipos y los power-ups salen de un generador congruencial lineal:
+
+De `snake_game/lcg.py` (resumido). Con estas constantes el período es el m completo, 32768.
+
+```python
+class LCG:
+    """Generador congruencial lineal: Xn+1 = (a * Xn + c) mod m."""
+
+    def __init__(self, seed: int, a: int = 1103515245, c: int = 12345, m: int = 32768) -> None:
+        self.Xn = seed
+        self.a = a
+        self.c = c
+        self.m = m
+
+    def next_int(self) -> int:
+        self.Xn = (self.a * self.Xn + self.c) % self.m
+        return self.Xn
+
+    def random(self) -> float:
+        return self.next_int() / self.m
+
+    def randint(self, a: int, b: int) -> int:
+        return a + int(self.random() * (b - a + 1))
+```
+
+## Jugabilidad
+
+- Seis tipos de comida (normal, bonus, acelerar, frenar, crecer, encoger), cada uno con su propia probabilidad de aparición.
+- Power-ups que cambian el juego por un tiempo limitado.
+- Música y efectos de sonido, con alternativas cuando falta un archivo o el dispositivo de audio.
+
+## Enlaces
+
+- Repo: https://github.com/Daanikku/snake_pixelart

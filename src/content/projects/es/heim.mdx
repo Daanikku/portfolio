@@ -1,0 +1,28 @@
+---
+title: heim
+summary: Mi escritorio i3/X11 reproducible para Debian y Ubuntu. Un script de instalación, paquetes de GNU Stow, capas por equipo y pruebas en una VM.
+date: 2026-11-01
+order: 4
+stack: [shell, linux, python]
+links:
+  repo: https://github.com/Daanikku/heim
+---
+
+## TL;DR
+
+Un escritorio i3 pensado para el teclado, que puedo reconstruir en cualquier equipo con un solo script. Desde un Debian mínimo, `install.sh` instala Xorg, LightDM, red y sonido, y arranca directo en i3. En un equipo que ya tiene escritorio, se añade como una sesión más y no toca el escritorio existente, que sigue sirviendo de respaldo.
+
+## Cómo está hecho
+
+- **Paquetes de Stow.** Cada carpeta de primer nivel (i3, polybar, rofi, picom, kitty, tmux, x11) es un paquete de GNU Stow que se enlaza en `~`.
+- **Base y capas por equipo.** La base no tiene nada propio de una máquina. Los paquetes extra, el teclado, los perfiles de pantalla y las copias de seguridad de cada computador van en su propia capa, en `equipos/<nombre>/`.
+- **Temas.** Un script de ajustes genera los colores de i3, Polybar, rofi, kitty, dunst y GTK a partir del tema elegido.
+- **Sistemas.** Debian 12 y 13, y Ubuntu 22.04 con escritorio. Las versiones anteriores se rechazan, y las más nuevas funcionan con un aviso de «no probado».
+
+## Pruebas
+
+Los scripts propios tienen sus pruebas, hay un diagnóstico de la sesión de solo lectura, y un script de QEMU levanta VMs con Debian 12 y 13 mínimos para probar una instalación completa desde cero.
+
+## Enlaces
+
+- Repo: https://github.com/Daanikku/heim

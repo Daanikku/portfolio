@@ -7,14 +7,13 @@ const HREFS = {
   experience: '/en/about/#experience',
   projects: '/en/projects/',
   stack: '/en/about/#stack',
-  writing: '/en/writing/',
-  contact: 'mailto:hello@example.com',
+  contact: 'mailto:cardonamu.daniel@proton.me',
 };
 
-test('six galaxy labels link to their real pages', async ({ page }) => {
+test('five galaxy labels link to their real pages', async ({ page }) => {
   await page.goto('/en/');
   const labels = page.locator('nav#systems a.lbl');
-  await expect(labels).toHaveCount(6);
+  await expect(labels).toHaveCount(5);
   for (const [id, href] of Object.entries(HREFS)) {
     await expect(page.locator(`a.lbl[data-c="${id}"]`)).toHaveAttribute('href', href);
   }
@@ -23,7 +22,7 @@ test('six galaxy labels link to their real pages', async ({ page }) => {
 test('the orchestrator run completes on load', async ({ page }) => {
   await page.goto('/en/');
   await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
-  await expect(page.locator('a.lbl[data-done]')).toHaveCount(6);
+  await expect(page.locator('a.lbl[data-done]')).toHaveCount(5);
 });
 
 test('a label warps into its galaxy and opens its panel; Esc returns focus to the label', async ({
@@ -46,7 +45,7 @@ test('agents finish without floating text; a label opens its tokens on hover', a
   await page.goto('/en/');
   await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
   await expect(page.locator('.res, .tok, [data-readout]')).toHaveCount(0);
-  await expect(page.locator('a.lbl[data-done]')).toHaveCount(6);
+  await expect(page.locator('a.lbl[data-done]')).toHaveCount(5);
   const card = page.locator('a.lbl[data-c="stack"] + .lbl-x');
   await expect(card).toHaveCSS('opacity', '0');
   await page.locator('a.lbl[data-c="stack"]').hover({ force: true });
@@ -76,33 +75,42 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
   // a crowded galaxy shows its categories first; a category unfolds its systems in place
   await expect(page.locator('.layer .cat')).toHaveCount(5);
-  const sys = page.locator('.layer .sys[data-sys="pgvector"]');
+  const sys = page.locator('.layer .sys[data-sys="llms"]');
   await expect(sys).toBeAttached();
   await expect(sys).toBeHidden();
-  await page.locator('.layer .cat[data-cat="retrieval"]').click({ force: true });
-  await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'retrieval');
-  await expect(page.locator('#p-stack [data-arm="retrieval"]')).toHaveClass(/\bon\b/);
+  await page.locator('.layer .cat[data-cat="ai"]').click({ force: true });
+  await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'ai');
+  await expect(page.locator('#p-stack [data-arm="ai"]')).toHaveClass(/\bon\b/);
   await expect(sys).toBeVisible();
   await expect(sys).toBeFocused();
   await sys.click({ force: true });
   const panel = page.locator('#p-system');
   await expect(panel).toBeVisible();
-  await expect(panel.locator('h2')).toHaveText('pgvector');
-  await expect(panel.locator('[data-orbit] li').first()).toContainText('rag-evals');
+  await expect(panel.locator('h2')).toHaveText('llms');
+  await expect(panel.locator('[data-orbit] li').first()).toContainText('agent-harness');
   await expect(panel.locator('a.go')).toHaveAttribute('href', '/en/about/#stack');
   await expect(page.locator('.hero')).toHaveAttribute('data-lv', '2');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(page.locator('#p-stack')).toBeVisible();
-  await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'retrieval');
+  await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'ai');
   await page.keyboard.press('Escape');
   await expect(page.locator('.hero')).toHaveAttribute('data-arm', '');
   await expect(sys).toBeHidden();
-  await expect(page.locator('.layer .cat[data-cat="retrieval"]')).toBeFocused();
+  await expect(page.locator('.layer .cat[data-cat="ai"]')).toBeFocused();
   await expect(page.locator('#p-stack')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#p-stack')).toBeHidden();
   await expect(page.locator('.hero')).toHaveAttribute('data-lv', '0');
+});
+
+test('the projects galaxy reaches every published project', async ({ page }) => {
+  await page.goto('/en/');
+  await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+  await page.locator('a.lbl[data-c="projects"]').click({ force: true });
+  await expect(page.locator('#p-projects')).toBeVisible();
+  for (const key of ['crispness-model', 'agent-harness', 'snake-pixelart', 'heim', 'portfolio'])
+    await expect(page.locator(`.layer .sys[data-sys="${key}"]`)).toBeAttached();
 });
 
 test('a galaxy of six systems or fewer shows them without categories', async ({ page }) => {
@@ -119,7 +127,7 @@ test('each galaxy label carries its section bullet', async ({ page }) => {
   const marks = await page
     .locator('nav#systems a.lbl .mk')
     .evaluateAll((els) => els.map((el) => el.textContent));
-  expect(marks).toEqual(['@', 'Δ', '</>', '{}', '//', '→']);
+  expect(marks).toEqual(['@', 'Δ', '</>', '{}', '→']);
 });
 
 for (const [width, height] of [
@@ -221,7 +229,7 @@ test.describe('resilience', () => {
       await page.locator(`[data-task="${task}"]`).click();
     await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
     await expect(page.locator('a.lbl[data-done]')).toHaveCount(3);
-    await expect(page.locator('a.lbl.off')).toHaveCount(3);
+    await expect(page.locator('a.lbl.off')).toHaveCount(2);
     await expect(page.locator('[data-task="knowledge"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-task][aria-pressed="true"]')).toHaveCount(1);
   });
@@ -249,8 +257,8 @@ test.describe('resilience', () => {
   });
 
   test('section steps name the constellation they light', async ({ page }) => {
-    const ids = ['about', 'experience', 'projects', 'stack', 'writing', 'contact'];
-    for (const path of ['/en/projects/', '/en/about/', '/en/writing/', '/en/projects/rag-evals/']) {
+    const ids = ['about', 'experience', 'projects', 'stack', 'contact'];
+    for (const path of ['/en/projects/', '/en/about/', '/en/projects/crispness-model/']) {
       await page.goto(path);
       const nodes = await page
         .locator('[data-node]')
@@ -280,5 +288,5 @@ test('the name is the centre: the largest type in the hero, and it reruns the in
   await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
   await expect(page.locator('a.lbl[data-done]')).toHaveCount(2);
   await core.click();
-  await expect(page.locator('a.lbl[data-done]')).toHaveCount(6, { timeout: 8000 });
+  await expect(page.locator('a.lbl[data-done]')).toHaveCount(5, { timeout: 8000 });
 });

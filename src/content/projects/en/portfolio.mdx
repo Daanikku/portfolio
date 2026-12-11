@@ -1,0 +1,24 @@
+---
+title: Portfolio
+summary: This site. Astro, bilingual, a three.js universe that loads only when it can, and a CI that keeps it fast and accessible.
+date: 2026-12-01
+order: 5
+stack: [typescript, git]
+links:
+  repo: https://github.com/Daanikku/portfolio
+---
+
+## TL;DR
+
+A static site in Astro, in English and Spanish. The home page is a universe built with three.js, with one galaxy for each section of the site.
+
+## Decisions
+
+- **Content first.** Every page is plain HTML that works without JavaScript. Scripts only add animation on top, and they respect `prefers-reduced-motion`.
+- **three.js only when it's worth it.** The scene loads when the browser is idle and only if WebGL2 is available. Otherwise the home page shows a plain list of links.
+- **Bilingual.** Every page exists in both languages. A page that hasn't been translated yet shows the other version with a notice and points its canonical URL at the original.
+- **Tested.** Vitest covers the pure parts (layout, routes, data). Playwright covers the pages, with JavaScript and without it, on desktop and mobile. CI also checks types, lint and contrast, and the target is a Lighthouse score of 95 or more.
+
+## Links
+
+- Repo: https://github.com/Daanikku/portfolio

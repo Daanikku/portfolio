@@ -1,0 +1,28 @@
+---
+title: heim
+summary: My reproducible i3/X11 desktop for Debian and Ubuntu. One install script, GNU Stow packages, per-machine layers and tests in a VM.
+date: 2026-11-01
+order: 4
+stack: [shell, linux, python]
+links:
+  repo: https://github.com/Daanikku/heim
+---
+
+## TL;DR
+
+A keyboard-driven i3 desktop that I can rebuild on any machine with one script. Starting from a minimal Debian, `install.sh` installs Xorg, LightDM, networking and sound and boots straight into i3. On a machine that already has a desktop, it's added as an extra session and the existing desktop is left untouched, so it still works as a fallback.
+
+## How it's built
+
+- **Stow packages.** Each top-level folder (i3, polybar, rofi, picom, kitty, tmux, x11) is a GNU Stow package linked into `~`.
+- **Base and machine layers.** The base has nothing specific to one machine. Each computer's extra packages, keyboard, display profiles and backups live in its own layer under `equipos/<name>/`.
+- **Themes.** One settings script generates the colours for i3, Polybar, rofi, kitty, dunst and GTK from the chosen theme.
+- **Supported systems.** Debian 12 and 13, and Ubuntu 22.04 with a desktop. Older versions are refused, and newer ones run with an "untested" warning.
+
+## Testing
+
+The custom scripts have their own tests, there's a read-only session diagnostic, and a QEMU script boots minimal Debian 12 and 13 VMs to test a full install from scratch.
+
+## Links
+
+- Repo: https://github.com/Daanikku/heim

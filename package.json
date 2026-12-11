@@ -15,6 +15,7 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "e2e": "playwright test",
+    "gen:cv": "node --experimental-strip-types scripts/cv/build-cv.ts",
     "gen:blockfont": "node --experimental-strip-types scripts/gen-blockfont.ts && biome format --write src/lib/blockfont-glyphs.ts"
   },
   "dependencies": {

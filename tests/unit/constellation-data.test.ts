@@ -1,19 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { about } from '../../src/data/about';
 import { ARMS, RESULTS, SECTIONS, TASKS, TOKENS } from '../../src/data/constellation';
-import { AREAS, TOOLS, toolId } from '../../src/data/stack';
 import { GLYPHS } from '../../src/scripts/constellation/layout';
 
-const ids = ['about', 'experience', 'projects', 'stack', 'writing', 'contact'] as const;
+const ids = ['about', 'experience', 'projects', 'stack', 'contact'] as const;
 
 describe('constellation data', () => {
-  it('lists the six sections in order, each with its own bullet from the glyph atlas', () => {
+  it('lists the five sections in order, each with its own bullet from the glyph atlas', () => {
     expect(SECTIONS.map((s) => s.id)).toEqual([...ids]);
-    expect(SECTIONS.map((s) => s.mark)).toEqual(['@', 'Δ', '</>', '{}', '//', '→']);
+    expect(SECTIONS.map((s) => s.mark)).toEqual(['@', 'Δ', '</>', '{}', '→']);
     for (const s of SECTIONS) expect(GLYPHS).toContain(s.mark);
   });
 
-  it('gives every sample galaxy at least two arms, none empty', () => {
+  it('gives every fallback galaxy at least two arms, none empty', () => {
     for (const arms of Object.values(ARMS)) {
       expect(arms.length).toBeGreaterThanOrEqual(2);
       for (const a of arms) expect(a.items.length).toBeGreaterThan(0);
@@ -27,7 +26,6 @@ describe('constellation data', () => {
       experience: [318, 610],
       projects: [488, 930],
       stack: [264, 540],
-      writing: [141, 380],
       contact: [173, 350],
     });
   });
@@ -45,8 +43,7 @@ describe('constellation data', () => {
     expect(href('experience')).toBe('/es/about/#experience');
     expect(href('projects')).toBe('/es/projects/');
     expect(href('stack')).toBe('/es/about/#stack');
-    expect(href('writing')).toBe('/es/writing/');
-    expect(href('contact')).toBe('mailto:hello@example.com');
+    expect(href('contact')).toBe('mailto:cardonamu.daniel@proton.me');
   });
 
   it('has four to six hover tokens per constellation', () => {
@@ -59,18 +56,5 @@ describe('constellation data', () => {
   it('shares the about copy across locales', () => {
     expect(about.en.experience.length).toBe(about.es.experience.length);
     expect(about.en.bio.length).toBeGreaterThan(0);
-  });
-
-  it('groups every tool under a known area, each id once', () => {
-    expect(AREAS).toEqual(['llms', 'agents', 'retrieval', 'evals', 'code']);
-    for (const t of TOOLS) expect(AREAS).toContain(t.area);
-    expect(new Set(TOOLS.map((t) => t.id)).size).toBe(TOOLS.length);
-  });
-
-  it('maps project stack values onto tool ids', () => {
-    expect(toolId('claude-haiku-5-5')).toBe('claude');
-    expect(toolId('cohere-rerank')).toBe('rerank');
-    expect(toolId('PGVector')).toBe('pgvector');
-    expect(toolId('langgraph')).toBe('langgraph');
   });
 });

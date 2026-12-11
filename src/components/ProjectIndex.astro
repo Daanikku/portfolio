@@ -34,6 +34,9 @@ const peekData = (data: CollectionEntry<'projects'>['data']) =>
                   <small>{entry.data.metric.label}</small>
                 </>
               )}
+              {entry.data.status === 'building' && (
+                <small class="status">{t(locale, 'project.status.building')}</small>
+              )}
             </span>
             <span class="y">{entry.data.date.getUTCFullYear()}</span>
             <span class="arrow" aria-hidden="true">

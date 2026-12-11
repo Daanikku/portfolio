@@ -1,6 +1,6 @@
 import { OGImageRoute } from 'astro-og-canvas';
 import { locales, t } from '../../i18n';
-import { getProjects, getWriting } from '../../lib/content';
+import { getProjects } from '../../lib/content';
 import { site } from '../../site';
 
 // One 1200×630 PNG per page and locale, at the path `ogImagePath()` gives BaseLayout:
@@ -20,27 +20,17 @@ for (const locale of locales) {
     description: t(locale, 'meta.description'),
     kicker: `${kicker}/about`,
   };
-  for (const section of ['projects', 'writing'] as const) {
-    pages[`${locale}/${section}`] = {
-      title: t(locale, `${section}.title`),
-      description: t(locale, `${section}.lede`),
-      kicker: `${kicker}/${section}`,
-    };
-  }
+  pages[`${locale}/projects`] = {
+    title: t(locale, 'projects.title'),
+    description: t(locale, 'projects.lede'),
+    kicker: `${kicker}/projects`,
+  };
   for (const item of await getProjects(locale)) {
     const { title, summary } = item.entry.data;
     pages[`${locale}/projects/${item.key}`] = {
       title,
       description: summary,
       kicker: `${kicker}/projects/${item.key}`,
-    };
-  }
-  for (const item of await getWriting(locale)) {
-    const { title, summary } = item.entry.data;
-    pages[`${locale}/writing/${item.key}`] = {
-      title,
-      description: summary,
-      kicker: `${kicker}/writing/${item.key}`,
     };
   }
 }

@@ -3,7 +3,7 @@ import type { Locale } from '../i18n';
 import { type Localized, selectLocalized } from './localize';
 
 export { selectLocalized } from './localize';
-export { projectSchema, writingSchema } from './schemas';
+export { projectSchema } from './schemas';
 
 export type LocalizedEntry<C extends CollectionKey> = Localized<CollectionEntry<C>>;
 
@@ -23,11 +23,4 @@ export async function getProjects(
   return opts?.featured === undefined
     ? list
     : list.filter((p) => p.entry.data.featured === opts.featured);
-}
-
-export async function getWriting(
-  locale: Locale,
-  opts?: Options,
-): Promise<LocalizedEntry<'writing'>[]> {
-  return selectLocalized(await getCollection('writing'), locale, draftsVisible(opts));
 }

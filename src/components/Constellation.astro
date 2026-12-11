@@ -7,7 +7,7 @@ import { about } from '../data/about';
 import { ARMS, type Arm, RESULTS, SECTIONS, TASKS, TOKENS } from '../data/constellation';
 import { AREAS, TOOLS, toolId, toolsIn } from '../data/stack';
 import { type Locale, localizePath, t } from '../i18n';
-import { getProjects, getWriting } from '../lib/content';
+import { getProjects } from '../lib/content';
 import { cvPath, site } from '../site';
 import ToolChips from './ToolChips.astro';
 import type { SectionId, TaskKey } from './types';
@@ -18,18 +18,16 @@ const { locale } = Astro.props;
 const all = await getProjects(locale);
 const featured = all.filter((p) => p.entry.data.featured);
 const projects = (featured.length ? featured : all).slice(0, 3);
-const notes = (await getWriting(locale)).slice(0, 3);
 const copy = about[locale];
 const tasks = Object.keys(TASKS) as TaskKey[];
 const toolsOf = (stack: string[]) => stack.map(toolId);
 
 // the galaxies' arms: the site's own data where it has it, the sample arms otherwise
-const writing = await getWriting(locale);
 const galaxies: Record<SectionId, Arm[]> = {
   about: ARMS.about,
   experience: copy.experience.map(([role, years]) => ({ name: years, items: [{ label: role }] })),
   projects: all.length
-    ? all.slice(0, 4).map(({ key, entry }) => ({
+    ? all.map(({ key, entry }) => ({
         name: key,
         items: [
           { label: key, id: key },
@@ -43,9 +41,6 @@ const galaxies: Record<SectionId, Arm[]> = {
     name: a,
     items: toolsIn(a).map((t) => ({ label: t.label, id: t.id })),
   })),
-  writing: writing.length
-    ? [{ name: 'notes', items: writing.slice(0, 4).map(({ key }) => ({ label: key })) }]
-    : ARMS.writing,
   contact: ARMS.contact,
 };
 const config = {
@@ -171,16 +166,6 @@ const config = {
                 </div>
               ))}
             </dl>
-          )}
-          {s.id === 'writing' && (
-            <ul class="rows">
-              {notes.map(({ key, entry }) => (
-                <li>
-                  <a href={localizePath(`/writing/${key}`, locale)}>{entry.data.title}</a>
-                  <span>{entry.data.date.toISOString().slice(0, 10)}</span>
-                </li>
-              ))}
-            </ul>
           )}
           {s.id === 'contact' && (
             <>

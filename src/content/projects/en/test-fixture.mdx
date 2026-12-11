@@ -1,0 +1,22 @@
+---
+title: Test fixture, a draft that only exists in English and wraps its banner title
+summary: Never published. The e2e suite uses it for drafts, the untranslated fallback, wide code blocks and two-line banners.
+date: 2026-01-01
+order: 99
+stack: [python]
+links: {}
+draft: true
+---
+{/* Test fixture for tests/e2e (pages.spec.ts, seo.spec.ts). draft: true keeps it out of production. */}
+
+## TL;DR
+
+A draft entry that only exists in English, so the Spanish page renders the fallback notice.
+
+## Wide code
+
+A deliberately wide code block, to check that it scrolls inside itself on narrow screens:
+
+```python
+result = run(task="untranslated-fallback", inputs=["one", "two", "three"], retries=3, timeout_seconds=30, on_error="retry")
+```

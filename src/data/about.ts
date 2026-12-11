@@ -1,4 +1,3 @@
-// SAMPLE: replace the bio, stack and experience in the content phase.
 // Shared by the about page and the hero's constellation panels. The stack lives in ./stack.ts.
 import type { Locale } from '../i18n';
 
@@ -8,37 +7,45 @@ export type About = { lede: string; bio: string[]; experience: Role[] };
 
 export const about: Record<Locale, About> = {
   en: {
-    lede: 'AI engineer. I build LLM applications, agents and retrieval systems, and I measure them.',
+    lede: 'Systems engineering student · AI agents & software architecture.',
     bio: [
-      'Placeholder bio. Two or three short paragraphs: what you build, what you care about (evals, cost, latency), and what kind of team you want to join.',
-      'Every project on this site states its baseline, how it was evaluated and what it cost to run.',
+      'Final-year Systems Engineering student at Universidad Católica Luis Amigó (graduating July 2027) and software intern at Home Power Colombia. I care about designing AI-powered systems that are secure, reliable and maintainable, bringing software engineering principles to agents, LLMs, MCP and RAG.',
     ],
     experience: [
       [
-        'AI engineer · Company',
-        '2025 — now',
-        'Placeholder: what you shipped and the number it moved.',
+        'Software engineering intern · Home Power Colombia',
+        'Sep 2026 — now',
+        'Backend development and maintenance in TypeScript, NestJS and Odoo. AI governance for the secure, standardised adoption of AI in the development lifecycle, and an agent harness with a custom runtime, built on my personal agent-harness project.',
       ],
       [
-        'Software engineer · Company',
-        '2021 — 2025',
-        'Placeholder: the systems you owned and their scale.',
+        'Systems Engineering · Universidad Católica Luis Amigó',
+        '2022 — 2027',
+        'Final year in Medellín, graduating in July 2027. Software architecture, data analysis and machine learning.',
       ],
+      ['Google AI Essentials · Google', '2026', 'Google AI certificate.'],
+      ['Cloud Foundations · AWS', '2025', 'Amazon Web Services certificate.'],
+      ['B1 English · EF SET', '2026', 'EF Standard English Test, B1 level.'],
     ],
   },
   es: {
-    lede: 'AI engineer. Construyo aplicaciones con LLMs, agentes y sistemas de recuperación, y los mido.',
+    lede: 'Ingeniero de sistemas en formación · agentes de IA y arquitectura de software.',
     bio: [
-      'Bio de ejemplo. Dos o tres párrafos cortos: qué construyes, qué te importa (evals, costo, latencia) y en qué tipo de equipo quieres estar.',
-      'Cada proyecto de este sitio dice su baseline, cómo se evaluó y cuánto costó operarlo.',
+      'Estudiante de último año de Ingeniería de Sistemas en la Universidad Católica Luis Amigó (me gradúo en julio de 2027) y practicante de software en Home Power Colombia. Me interesa diseñar sistemas con IA que sean seguros, confiables y mantenibles, uniendo principios de ingeniería de software con agentes, LLMs, MCP y RAG.',
     ],
     experience: [
-      ['AI engineer · Empresa', '2025 — hoy', 'Ejemplo: qué lanzaste y qué cifra movió.'],
       [
-        'Software engineer · Empresa',
-        '2021 — 2025',
-        'Ejemplo: los sistemas que llevaste y su escala.',
+        'Practicante de ingeniería de software · Home Power Colombia',
+        'sep 2026 — hoy',
+        'Desarrollo y mantenimiento de backend con TypeScript, NestJS y Odoo. Gobernanza de IA para adoptarla de forma segura y estandarizada en el ciclo de desarrollo, y un arnés de agentes con runtime propio, construido sobre mi proyecto personal agent-harness.',
       ],
+      [
+        'Ingeniería de Sistemas · Universidad Católica Luis Amigó',
+        '2022 — 2027',
+        'Último año en Medellín; me gradúo en julio de 2027. Arquitectura de software, análisis de datos y machine learning.',
+      ],
+      ['Google AI Essentials · Google', '2026', 'Certificado de Google AI.'],
+      ['Cloud Foundations · AWS', '2025', 'Certificado de Amazon Web Services.'],
+      ['Inglés B1 · EF SET', '2026', 'EF Standard English Test, nivel B1.'],
     ],
   },
 };
