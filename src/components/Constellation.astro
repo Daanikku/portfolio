@@ -9,6 +9,7 @@ import { AREAS, TOOLS, toolId, toolsIn } from '../data/stack';
 import { type Locale, localizePath, t } from '../i18n';
 import { getProjects } from '../lib/content';
 import { cvPath, site } from '../site';
+import ReaderWindow from './ReaderWindow.astro';
 import ToolChips from './ToolChips.astro';
 import type { SectionId, TaskKey } from './types';
 
@@ -52,6 +53,9 @@ const config = {
   uses: Object.fromEntries(all.map((p) => [p.key, toolsOf(p.entry.data.stack)])),
   tools: Object.fromEntries(TOOLS.map((t) => [t.id, t.label])),
   hrefs: Object.fromEntries(SECTIONS.map((s) => [s.id, s.href(locale)])),
+  /** The locale's root, and the projects with a case study: the reader window's pages. */
+  base: localizePath('/', locale),
+  projects: all.map((p) => p.key),
   copy: {
     open: t(locale, 'hero.open'),
     cats: t(locale, 'hero.back.cats'),
@@ -196,7 +200,11 @@ const config = {
               </ul>
             </>
           )}
-          <a class="go" href={s.id === 'contact' ? `mailto:${site.email}` : s.href(locale)}>
+          <a
+            class="go"
+            href={s.id === 'contact' ? `mailto:${site.email}` : s.href(locale)}
+            data-read={s.id === 'contact' ? undefined : s.id}
+          >
             {t(locale, `hero.go.${s.id}`)}
           </a>
         </section>
@@ -220,6 +228,7 @@ const config = {
       <a class="go" data-sys-go href={SECTIONS[0]?.href(locale)}></a>
     </section>
   </div>
+  <ReaderWindow locale={locale} />
 </div>
 
 <script>
