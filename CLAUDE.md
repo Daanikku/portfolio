@@ -23,6 +23,11 @@ CI (`quality` + `e2e` + `pr-title`) runs: `pnpm lint && pnpm check && pnpm test 
 
 Never run git (or `gh`) commands yourself. When a branch, commit, push or PR is needed, give the user the exact commands to run instead.
 
+Every task that changes files follows these steps:
+
+- **At the start**, before editing anything, give the commands to create the branch. Every branch, whatever its type, starts from an up-to-date `main`: `git switch main`, `git pull`, `git switch -c <type>/<name>`.
+- **At the end**, give the commit, push and PR commands, then `git switch main` and `git pull` so the user is back on `main`. After the PR is merged, remind the user to delete the local branch with `git branch -D <type>/<name>`. A squash merge leaves the branch looking unmerged, so the uppercase `-D` is needed.
+
 ## Workflow (from CONTRIBUTING.md)
 
 - `main` is protected; every change goes through a PR, squash-merged, with green CI and the branch up to date.
