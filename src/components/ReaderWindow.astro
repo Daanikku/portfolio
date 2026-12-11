@@ -1,0 +1,30 @@
+---
+// The reader window: a large window over the universe that holds a section's or a system's full
+// text, so the visitor reads without leaving the galaxy (src/scripts/constellation/reader.ts).
+// The standalone pages stay as the fallback; this only exists once the scene runs.
+import { type Locale, t } from '../i18n';
+
+type Props = { locale: Locale };
+const { locale } = Astro.props;
+const copy = {
+  universe: t(locale, 'reader.universe'),
+  loading: t(locale, 'reader.loading'),
+  error: t(locale, 'reader.error'),
+  orbit: t(locale, 'hero.orbit'),
+  open: t(locale, 'reader.open'),
+};
+---
+
+<dialog class="reader" data-reader data-copy={JSON.stringify(copy)}>
+  <div class="rbar">
+    <p class="crumb" data-reader-crumb></p>
+    <div class="ract">
+      <button type="button" data-reader-up hidden>{t(locale, 'reader.up')}</button>
+      <a data-reader-page href="/">{t(locale, 'reader.page')}</a>
+      <button type="button" data-reader-close>
+        <span aria-hidden="true">esc ✕</span><span class="sr-only">{t(locale, 'reader.close')}</span>
+      </button>
+    </div>
+  </div>
+  <div class="rbody" data-reader-body tabindex="-1"></div>
+</dialog>

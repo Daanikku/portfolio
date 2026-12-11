@@ -84,11 +84,20 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   await expect(sys).toBeVisible();
   await expect(sys).toBeFocused();
   await sys.click({ force: true });
+  // the system opens straight into the reader window, over its panel
+  const reader = page.locator('dialog[data-reader]');
+  await expect(reader).toBeVisible();
+  await expect(reader.locator('.rsys h2')).toHaveText('llms');
+  await expect(reader.locator('.rows li').first()).toContainText('agent-harness');
+  await expect(page).toHaveURL(/#stack\/llms$/);
+  await page.keyboard.press('Escape');
+  await expect(reader).toBeHidden();
+  await expect(page).toHaveURL(/\/en\/$/);
   const panel = page.locator('#p-system');
   await expect(panel).toBeVisible();
   await expect(panel.locator('h2')).toHaveText('llms');
   await expect(panel.locator('[data-orbit] li').first()).toContainText('agent-harness');
-  await expect(panel.locator('a.go')).toHaveAttribute('href', '/en/about/#stack');
+  await expect(panel.locator('a.go')).toHaveAttribute('href', '#stack/llms');
   await expect(page.locator('.hero')).toHaveAttribute('data-lv', '2');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
@@ -150,16 +159,110 @@ for (const [width, height] of [
   });
 }
 
-test('#contact opens the contact panel, from the URL and from the header', async ({ page }) => {
+test('#contact opens the contact galaxy and its window, from the URL and from the header', async ({
+  page,
+}) => {
   await page.goto('/en/#contact');
   await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+  const reader = page.locator('dialog[data-reader]');
+  await expect(reader).toBeVisible();
+  await expect(reader.locator('a[href="/cv/cv-en.pdf"]')).toBeAttached();
   const panel = page.locator('#p-contact');
+  await page.keyboard.press('Escape');
+  await expect(reader).toBeHidden();
   await expect(panel).toBeVisible();
-  await expect(panel.locator('a[href="/cv/cv-en.pdf"]')).toBeAttached();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
-  await page.locator('header nav a[href="#contact"]').click();
+  await page.locator('header nav a[href="/en/#contact"]').click();
+  await expect(reader).toBeVisible();
   await expect(panel).toBeVisible();
+});
+
+test.describe('reader window', () => {
+  const ready = (page: import('@playwright/test').Page) =>
+    expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+
+  test("a galaxy's button opens its full text over the dimmed galaxy; Esc stays in place", async ({
+    page,
+  }) => {
+    await page.goto('/en/');
+    await ready(page);
+    await page.locator('a.lbl[data-c="about"]').click({ force: true });
+    const go = page.locator('#p-about a.go');
+    await expect(go).toBeVisible();
+    await go.click();
+    const reader = page.locator('dialog[data-reader]');
+    await expect(reader).toBeVisible();
+    await expect(page).toHaveURL(/#about$/);
+    await expect(reader.locator('[data-reader-crumb]')).toHaveText('universe / about');
+    await expect(reader.locator('.prose-plain p').first()).toBeVisible();
+    // the session's prompt lines belong to the page, not to the window
+    await expect(reader.locator('.user, .tool')).toHaveCount(0);
+    await expect(page.locator('.hero')).toHaveAttribute('data-running', 'false');
+    // the section's panel and the dock step aside while the window is open
+    await expect(page.locator('#p-about')).toHaveCSS('transform', /matrix\(1, 0, 0, 1, \d+/);
+    await expect(page.locator('[data-dock]')).toHaveCSS('opacity', '0');
+    await page.keyboard.press('Escape');
+    await expect(reader).toBeHidden();
+    await expect(page.locator('#p-about')).toHaveCSS('transform', 'none');
+    await expect(page.locator('[data-dock]')).toHaveCSS('opacity', '1');
+    await expect(page).toHaveURL(/\/en\/$/);
+    await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
+    await expect(page.locator('#p-about')).toBeVisible();
+    await expect(go).toBeFocused();
+  });
+
+  test('the header travels to a galaxy and opens its window; a project in it travels on', async ({
+    page,
+  }) => {
+    await page.goto('/en/');
+    await ready(page);
+    await page.locator('header nav a[href="/en/#projects"]').click();
+    const reader = page.locator('dialog[data-reader]');
+    await expect(reader).toBeVisible();
+    await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
+    await reader.locator('a[href="/en/projects/agent-harness/"]').first().click();
+    await expect(page).toHaveURL(/#projects\/agent-harness$/);
+    await expect(reader).toBeVisible();
+    await expect(page.locator('.hero')).toHaveAttribute('data-lv', '2');
+    await expect(reader.locator('h1')).toContainText(/agent harness/i);
+    await expect(reader.locator('[data-reader-up]')).toBeVisible();
+    // "← galaxy" closes the window and climbs to the galaxy
+    await reader.locator('[data-reader-up]').click();
+    await expect(reader).toBeHidden();
+    await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
+  });
+
+  test('a shared URL lands on the planet with its window open; Back closes it', async ({
+    page,
+  }) => {
+    await page.goto('/en/');
+    await ready(page);
+    await page.goto('/en/#projects/agent-harness');
+    const reader = page.locator('dialog[data-reader]');
+    await expect(reader).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('.hero')).toHaveAttribute('data-lv', '2');
+    await page.goBack();
+    await expect(reader).toBeHidden();
+  });
+
+  test('from a standalone page the header goes to the universe', async ({ page }) => {
+    await page.goto('/en/projects/');
+    const about = page.locator('header nav a', { hasText: '/about' });
+    await expect(about).toHaveAttribute('href', '/en/#about');
+    await about.click();
+    await expect(page.locator('dialog[data-reader]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#p-about')).toBeVisible();
+  });
+
+  test('with reduced motion the window opens at once', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/en/#stack');
+    const reader = page.locator('dialog[data-reader]');
+    await expect(reader).toBeVisible({ timeout: 8000 });
+    await expect(reader).toHaveCSS('animation-name', 'none');
+    await expect(reader.locator('#r-stack')).toBeAttached();
+  });
 });
 
 test.describe('resilience', () => {
