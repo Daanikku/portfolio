@@ -972,6 +972,31 @@ body.home {
   color: var(--muted);
   font: var(--fs-md) / 1.6 var(--font-sans);
 }
+/* while the window is open the section's panel slides out and the dock drops away, so only the
+   window stands over the galaxy; both come back when it closes */
+.dock {
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.7, 0.1, 1),
+    opacity 0.3s;
+}
+.reading .cpanel.open {
+  transform: translateX(100%);
+}
+.reading .dock {
+  transform: translateY(100%);
+  opacity: 0;
+}
+@media (max-width: 767px) {
+  .reading .cpanel.open {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cpanel,
+  .dock {
+    transition: none;
+  }
+}
 @media (max-width: 767px) {
   .reader {
     width: 100vw;

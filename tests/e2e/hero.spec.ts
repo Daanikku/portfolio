@@ -199,8 +199,13 @@ test.describe('reader window', () => {
     // the session's prompt lines belong to the page, not to the window
     await expect(reader.locator('.user, .tool')).toHaveCount(0);
     await expect(page.locator('.hero')).toHaveAttribute('data-running', 'false');
+    // the section's panel and the dock step aside while the window is open
+    await expect(page.locator('#p-about')).toHaveCSS('transform', /matrix\(1, 0, 0, 1, \d+/);
+    await expect(page.locator('[data-dock]')).toHaveCSS('opacity', '0');
     await page.keyboard.press('Escape');
     await expect(reader).toBeHidden();
+    await expect(page.locator('#p-about')).toHaveCSS('transform', 'none');
+    await expect(page.locator('[data-dock]')).toHaveCSS('opacity', '1');
     await expect(page).toHaveURL(/\/en\/$/);
     await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
     await expect(page.locator('#p-about')).toBeVisible();
