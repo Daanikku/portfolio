@@ -1,31 +1,37 @@
-// SAMPLE: replace the tools in the content phase.
 // One list of tools, grouped by area. The about page, the hero's stack panel, the case-study
 // meta line and the project filter (`/projects?tool=<id>`) all read it, so a tool has one id.
 
-export type Area = 'llms' | 'agents' | 'retrieval' | 'evals' | 'code';
+export type Area = 'ai' | 'ml' | 'backend' | 'code' | 'tools';
 export type Tool = { id: string; label: string; area: Area };
 
-export const AREAS: Area[] = ['llms', 'agents', 'retrieval', 'evals', 'code'];
+export const AREAS: Area[] = ['ai', 'ml', 'backend', 'code', 'tools'];
 
 export const TOOLS: Tool[] = [
-  { id: 'claude', label: 'claude', area: 'llms' },
-  { id: 'open-weight', label: 'open-weight models', area: 'llms' },
-  { id: 'tool-use', label: 'tool use', area: 'agents' },
-  { id: 'mcp', label: 'mcp', area: 'agents' },
-  { id: 'planners', label: 'planners', area: 'agents' },
-  { id: 'pgvector', label: 'pgvector', area: 'retrieval' },
-  { id: 'bm25', label: 'bm25', area: 'retrieval' },
-  { id: 'rerank', label: 'rerankers', area: 'retrieval' },
-  { id: 'llm-judge', label: 'llm-as-judge', area: 'evals' },
-  { id: 'golden-sets', label: 'golden sets', area: 'evals' },
+  { id: 'llms', label: 'llms', area: 'ai' },
+  { id: 'agents', label: 'agents', area: 'ai' },
+  { id: 'mcp', label: 'mcp', area: 'ai' },
+  { id: 'rag', label: 'rag', area: 'ai' },
+  { id: 'scikit-learn', label: 'scikit-learn', area: 'ml' },
+  { id: 'pandas', label: 'pandas', area: 'ml' },
+  { id: 'numpy', label: 'numpy', area: 'ml' },
+  { id: 'matplotlib', label: 'matplotlib', area: 'ml' },
+  { id: 'nestjs', label: 'nestjs', area: 'backend' },
+  { id: 'odoo', label: 'odoo', area: 'backend' },
   { id: 'python', label: 'python', area: 'code' },
   { id: 'typescript', label: 'typescript', area: 'code' },
+  { id: 'csharp', label: 'c#', area: 'code' },
+  { id: 'git', label: 'git', area: 'tools' },
+  { id: 'aws', label: 'aws', area: 'tools' },
+  { id: 'linux', label: 'linux', area: 'tools' },
+  { id: 'unity', label: 'unity', area: 'tools' },
+  { id: 'pygame', label: 'pygame', area: 'tools' },
+  { id: 'shell', label: 'shell', area: 'tools' },
 ];
 
 /** Values a project's `stack` may use that name a listed tool another way. */
 const ALIAS: [RegExp, string][] = [
-  [/^claude(-|$)/, 'claude'],
-  [/rerank/, 'rerank'],
+  [/^sklearn$/, 'scikit-learn'],
+  [/^c#$/, 'csharp'],
 ];
 
 /** The tool id for a value from a project's `stack` (unknown values pass through). */

@@ -1,0 +1,35 @@
+---
+title: Arnés de agentes
+summary: Un runtime para ejecutar agentes de IA bajo control. Cada llamada a una herramienta pasa por una política y deja una traza.
+date: 2026-09-01
+order: 2
+status: building
+stack: [typescript, llms, agents, mcp]
+links: {}
+---
+
+## TL;DR
+
+Un proyecto personal en curso. Es un arnés que ejecuta agentes de IA dentro de un runtime que yo controlo, para decidir a qué puede acceder un agente y ver todo lo que hizo. También es la base del trabajo de gobernanza de agentes que hago en mi práctica.
+
+## Problema
+
+Un agente que puede usar herramientas también puede usar la equivocada, con los argumentos equivocados y en el momento equivocado. Los equipos que quieren usar agentes en su ciclo de desarrollo necesitan lo mismo que piden a cualquier otro sistema: permisos claros, ejecuciones reproducibles y un registro de auditoría. La mayoría de los frameworks de agentes lo dejan como algo opcional.
+
+## Arquitectura prevista
+
+- **Runtime.** Controla el ciclo del agente: llamada al modelo, elección de herramienta, ejecución y resultado. Nada se ejecuta fuera de él.
+- **Políticas.** Cada llamada a una herramienta se revisa antes de ejecutarse: se permite, se rechaza o se envía a una persona para que la apruebe.
+- **Herramientas por MCP.** Las herramientas se exponen con Model Context Protocol, así el arnés no depende de un solo modelo ni de un solo proveedor.
+- **Trazas.** Cada paso queda registrado (prompt, herramienta, argumentos, resultado, tiempos), para poder revisar y repetir una ejecución.
+
+## Hoja de ruta
+
+1. El ciclo del runtime y la revisión de políticas, con un conjunto pequeño de herramientas.
+2. Trazas y un visor de ejecuciones.
+3. Evaluaciones: tareas fijas que miden si el agente las termina sin salirse de las políticas.
+4. Publicar el repositorio.
+
+## Relación con mi práctica
+
+En Home Power Colombia trabajo en una iniciativa de gobernanza de IA y en un arnés de agentes para la empresa. Este proyecto es la base general que construyo por mi cuenta. Aquí no hay código ni datos de la empresa.

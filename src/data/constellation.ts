@@ -1,4 +1,4 @@
-// SAMPLE: replace. Data for the hero's universe (docs/mockups/i-universe.html): one galaxy per
+// Data for the hero's universe (docs/mockups/i-universe.html): one galaxy per
 // section with its bullet, what each agent costs, the routes the orchestrator can run and the
 // sample arms of the galaxies whose content does not come from the site's data yet.
 import type { SectionId, TaskKey } from '../components/types';
@@ -13,31 +13,15 @@ export const SECTIONS: Section[] = [
   { id: 'experience', mark: 'Δ', href: (l) => `${localizePath('/about', l)}#experience` },
   { id: 'projects', mark: '</>', href: (l) => localizePath('/projects', l) },
   { id: 'stack', mark: '{}', href: (l) => `${localizePath('/about', l)}#stack` },
-  { id: 'writing', mark: '//', href: (l) => localizePath('/writing', l) },
   { id: 'contact', mark: '→', href: () => `mailto:${site.email}` },
 ];
 
 /** Real words that surface on the stars of a hovered constellation. */
 export const TOKENS: Record<SectionId, string[]> = {
-  about: [
-    'ai engineer',
-    'llm apps',
-    'evals first',
-    'cost budgets',
-    'latency targets',
-    'agents + rag',
-  ],
-  experience: ['AI engineer', '2025 — now', 'Software engineer', '2021 — 2025'],
-  projects: [
-    'rag-evals',
-    'faithfulness 0.91',
-    '▲18%',
-    'triage-agent',
-    'human-in-the-loop',
-    '300 cases',
-  ],
-  stack: ['python', 'typescript', 'pgvector', 'bm25', 'claude', 'mcp'],
-  writing: ['hello, world', '2026-11-30', 'notes', 'evals'],
+  about: ['systems eng. student', 'ai agents', 'software architecture', 'luis amigó', 'grad 2027'],
+  experience: ['home power', 'intern', 'luis amigó', 'aws', 'google ai'],
+  projects: ['crispness-model', 'agent-harness', 'snake-pixelart', 'heim', 'best RMSE'],
+  stack: ['python', 'typescript', 'nestjs', 'mcp', 'scikit-learn', 'linux'],
   contact: ['email', 'github', 'linkedin', 'cv.pdf'],
 };
 
@@ -49,13 +33,12 @@ export const RESULTS: Record<SectionId, AgentResult> = {
   experience: { tok: 318, ms: 610 },
   projects: { tok: 488, ms: 930 },
   stack: { tok: 264, ms: 540 },
-  writing: { tok: 141, ms: 380 },
   contact: { tok: 173, ms: 350 },
 };
 
 /** The routes: everything, the person (about me), what he knows, and the work. */
 export const TASKS: Record<TaskKey, SectionId[]> = {
-  intro: ['about', 'experience', 'projects', 'stack', 'writing', 'contact'],
+  intro: ['about', 'experience', 'projects', 'stack', 'contact'],
   me: ['about', 'contact'],
   knowledge: ['experience', 'about', 'stack'],
   work: ['projects', 'stack'],
@@ -66,26 +49,24 @@ export type GalaxyItem = { label: string; id?: string };
 export type Arm = { name: string; items: GalaxyItem[] };
 
 /** Arms for the galaxies that the site's data does not fill yet (stack and experience come from
- * src/data, projects and writing from the content collections when they have entries). */
-export const ARMS: Record<'about' | 'projects' | 'writing' | 'contact', Arm[]> = {
+ * src/data, projects from the content collection when they have entries). */
+export const ARMS: Record<'about' | 'projects' | 'contact', Arm[]> = {
   about: [
-    { name: 'role', items: [{ label: 'ai engineer' }, { label: 'llm apps' }] },
-    { name: 'principles', items: [{ label: 'evals first' }, { label: 'cost budgets' }] },
-    { name: 'focus', items: [{ label: 'latency targets' }, { label: 'agents + rag' }] },
+    { name: 'role', items: [{ label: 'systems eng. student' }, { label: 'ai agents' }] },
+    { name: 'focus', items: [{ label: 'software architecture' }, { label: 'machine learning' }] },
+    { name: 'now', items: [{ label: 'home power intern' }, { label: 'grad 2027' }] },
   ],
   projects: [
+    { name: 'ml', items: [{ label: 'crispness-model', id: 'crispness-model' }] },
+    { name: 'agents', items: [{ label: 'agent-harness', id: 'agent-harness' }] },
+    { name: 'games', items: [{ label: 'snake-pixelart', id: 'snake-pixelart' }] },
     {
-      name: 'rag',
-      items: [{ label: 'rag-evals', id: 'rag-evals' }, { label: 'faithfulness 0.91' }],
+      name: 'tooling',
+      items: [
+        { label: 'heim', id: 'heim' },
+        { label: 'portfolio', id: 'portfolio' },
+      ],
     },
-    {
-      name: 'agents',
-      items: [{ label: 'triage-agent', id: 'triage-agent' }, { label: 'human-in-the-loop' }],
-    },
-  ],
-  writing: [
-    { name: 'notes', items: [{ label: 'hello, world' }, { label: 'evals' }] },
-    { name: '2026', items: [{ label: '2026-11-30' }] },
   ],
   contact: [
     { name: 'direct', items: [{ label: 'email' }, { label: 'cv.pdf' }] },

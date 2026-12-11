@@ -28,7 +28,6 @@ const commands: Cmd[] = [
     desc: p.entry.data.title,
     href: localizePath(`/projects/${p.key}`, locale),
   })),
-  nav('/writing', 'dock.cmd.writing', '/writing'),
   nav('/about', 'dock.cmd.about', '/about'),
   { cmd: '/cv', desc: t(locale, 'dock.cmd.cv'), href: cvPath(locale) },
   {

@@ -1,0 +1,57 @@
+---
+title: Modelo de crocancia
+summary: Predecir la crocancia de una papa según la temperatura de horneado. 150 mediciones con el celular, 8 modelos comparados y una app de escritorio.
+date: 2026-03-01
+featured: true
+order: 1
+metric:
+  label: mejor RMSE con validación cruzada
+  value: 1.07 dB · cúbico
+stack: [python, scikit-learn, numpy, pandas, matplotlib]
+links:
+  repo: https://github.com/Daanikku/crispness-predictive-model
+---
+import EvalRun from '../../../components/EvalRun.astro';
+import StatRow from '../../../components/StatRow.astro';
+import { showcase } from '../../../data/showcase';
+
+export const show = showcase['crispness-model'];
+
+## TL;DR
+
+¿Qué tan crocante queda una rodaja de papa según la temperatura a la que se hornea? Un polinomio cúbico la predice con un error de 1.07 dB en validación cruzada, 19% menos que una recta. Los modelos de árboles parecían mejores, pero solo porque memorizaban los datos.
+
+## Problema
+
+Fue un proyecto en equipo del curso de Modelación (Reto 1, marzo de 2026), con Juan Echeverri y Tomás Saldarriaga. La pregunta: ¿la temperatura de horneado predice la crocancia lo bastante bien como para modelarla, y qué tipo de modelo lo hace mejor?
+
+## Datos
+
+Horneamos rodajas finas de papa (unos 2 mm, con un poco de aceite) en una freidora de aire durante unos 15 minutos, a temperaturas de 80 a 185 °C. Medimos la crocancia como el pico de volumen al romper cada rodaja a 2 cm del micrófono del celular, con una app de sonómetro. Salieron 150 mediciones en 106 temperaturas distintas, de 32 a 56 dB.
+
+<StatRow stats={show.stats.es} />
+
+## Modelos
+
+Una app de escritorio en Tkinter carga el CSV, entrena ocho modelos, los grafica y exporta un reporte en PDF (ReportLab):
+
+- regresión lineal por fórmula cerrada (Cov/Var), la línea base
+- mínimos cuadrados y `polyfit`, de grado 1 a 5
+- KNN (k = 3), SVR (RBF), un árbol de decisión (profundidad 5) y un random forest (100 árboles), sobre variables cúbicas escaladas con `StandardScaler`
+- una red neuronal pequeña escrita desde cero en NumPy: entradas x, x², x³, una sigmoide y 5.000 épocas de descenso de gradiente
+
+## Resultados
+
+La app evalúa cada modelo sobre los mismos 150 puntos con los que lo entrenó, sin datos de prueba aparte. Medido así, gana el random forest (RMSE 0.68 dB) y el árbol queda segundo. Eso es memorizar, no predecir. Para esta página repetí la comparación con validación cruzada de 5 particiones, y el orden se invirtió:
+
+<EvalRun {...show.evalRun} />
+
+El polinomio cúbico es el que mejor generaliza. El random forest cae al nivel de la línea base y el árbol queda por debajo de ella. Con esos parámetros (C = 10⁸, ε = 10⁻⁷), el SVR no logra ajustarse a los datos. Todas las cifras, y el script que las produjo, están en `docs/content/crispness-results.md`, en el repositorio de este sitio.
+
+## Qué cambiaría
+
+Separar los datos de entrenamiento y de prueba en la propia app desde la primera versión. Reportar el error con validación cruzada junto al error de entrenamiento. Medir varias rupturas por rodaja para reducir el ruido del micrófono.
+
+## Enlaces
+
+- Repo: https://github.com/Daanikku/crispness-predictive-model

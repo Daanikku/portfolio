@@ -9,13 +9,13 @@ test('/ redirects to /en/', async ({ page }) => {
 });
 
 for (const locale of ['en', 'es'] as const) {
-  test(`/${locale}/ has an h1, the six constellation links and the ${locale} CV link`, async ({
+  test(`/${locale}/ has an h1, the five constellation links and the ${locale} CV link`, async ({
     page,
   }) => {
     const response = await page.goto(`/${locale}/`);
     expect(response?.status()).toBe(200);
     await expect(page.locator('h1')).toHaveCount(1);
-    await expect(page.locator('nav#systems a.lbl')).toHaveCount(6);
+    await expect(page.locator('nav#systems a.lbl')).toHaveCount(5);
     await expect(page.locator(`a[href="/cv/cv-${locale}.pdf"]`).first()).toBeAttached();
     expect(await page.locator('html').getAttribute('lang')).toBe(locale);
   });
@@ -28,10 +28,10 @@ test.describe('without JavaScript', () => {
     await page.goto('/en/');
     await expect(page.locator('canvas')).toBeHidden();
     const labels = page.locator('nav#systems a.lbl');
-    await expect(labels).toHaveCount(6);
+    await expect(labels).toHaveCount(5);
     for (const label of await labels.all()) await expect(label).toBeVisible();
-    await labels.filter({ hasText: 'Writing' }).click();
-    await expect(page).toHaveURL(/\/en\/writing\/$/);
+    await labels.filter({ hasText: 'Projects' }).click();
+    await expect(page).toHaveURL(/\/en\/projects\/$/);
   });
 
   test('header nav links work', async ({ page }) => {
@@ -57,7 +57,7 @@ test.describe('reduced motion', () => {
     for (const [text, full] of typed) expect(text).toBe(full);
   });
 
-  for (const path of ['/en/projects/', '/en/projects/rag-evals/']) {
+  for (const path of ['/en/projects/', '/en/projects/crispness-model/']) {
     test(`every banner row on ${path} is visible right after load`, async ({ page }) => {
       await page.goto(path);
       const rows = page.locator('.bn .r');
@@ -89,23 +89,23 @@ test('list rows appear only after the banner has printed', async ({ page }) => {
 });
 
 test('an EN-only project renders under /es/ with the untranslated notice', async ({ page }) => {
-  const response = await page.goto('/es/projects/agent-sample/');
+  const response = await page.goto('/es/projects/test-fixture/');
   expect(response?.status()).toBe(200);
   await expect(page.getByText('Esta página aún no está traducida.')).toBeVisible();
 });
 
 test('the language switch points at the same page in the other locale', async ({ page }) => {
-  await page.goto('/en/projects/agent-sample/');
+  await page.goto('/en/projects/test-fixture/');
   await expect(page.locator('header a[hreflang="es"]')).toHaveAttribute(
     'href',
-    '/es/projects/agent-sample/',
+    '/es/projects/test-fixture/',
   );
 });
 
 test('the case study has the evidence sections', async ({ page }) => {
-  await page.goto('/en/projects/rag-evals/');
+  await page.goto('/en/projects/crispness-model/');
   // headings are session steps: they print once their section scrolls into view
-  for (const name of ['Evals', 'Trade-offs']) {
+  for (const name of ['Models', 'Results']) {
     const h = page.getByRole('heading', { name, exact: true });
     await h.scrollIntoViewIfNeeded();
     await expect(h).toBeVisible({ timeout: 10_000 });
@@ -113,14 +113,14 @@ test('the case study has the evidence sections', async ({ page }) => {
 });
 
 test('headings stay in the accessibility tree before their section prints', async ({ page }) => {
-  await page.goto('/en/projects/rag-evals/');
+  await page.goto('/en/projects/crispness-model/');
   const tree = await page.locator('main').ariaSnapshot();
-  for (const name of ['Evals', 'Trade-offs', 'Cost & latency']) {
+  for (const name of ['Data', 'Models', 'Results']) {
     expect(tree).toContain(`heading "${name}"`);
   }
 });
 
-for (const path of ['/fr/', '/en/nope']) {
+for (const path of ['/fr/', '/en/nope', '/en/writing/']) {
   test(`${path} shows the 404 page with links to both homes`, async ({ page }) => {
     const response = await page.goto(path);
     expect(response?.status()).toBe(404);
@@ -134,11 +134,11 @@ test.describe('mobile', () => {
 
   for (const path of [
     '/en/',
-    '/en/projects/rag-evals/',
-    '/es/projects/rag-evals/',
-    // long title + wide code block, and its ES fallback
-    '/en/projects/agent-sample/',
-    '/es/projects/agent-sample/',
+    '/en/projects/crispness-model/',
+    '/es/projects/crispness-model/',
+    // long title + wide code block (draft fixture), and its ES fallback
+    '/en/projects/test-fixture/',
+    '/es/projects/test-fixture/',
   ]) {
     test(`${path} has no horizontal overflow at 375px`, async ({ page }) => {
       await page.goto(path);
@@ -148,7 +148,7 @@ test.describe('mobile', () => {
   }
 
   test('wide code blocks scroll inside themselves', async ({ page }) => {
-    await page.goto('/en/projects/agent-sample/');
+    await page.goto('/en/projects/test-fixture/');
     const pre = page.locator('.prose pre').first();
     const [scroll, client, overflow] = await pre.evaluate((el) => [
       el.scrollWidth,
@@ -174,23 +174,23 @@ test.describe('seo in the drafts build', () => {
   test('sitemap still excludes draft entries', async ({ request }) => {
     const xml = await (await request.get('/sitemap-0.xml')).text();
     expect(xml).toContain('/en/</loc>');
-    expect(xml).not.toContain('rag-evals');
-    expect(xml).not.toContain('agent-sample');
+    expect(xml).toContain('/en/projects/crispness-model/</loc>');
+    expect(xml).not.toContain('test-fixture');
   });
 
   test('an untranslated page points its canonical at the original', async ({ page }) => {
-    await page.goto('/es/projects/agent-sample/');
+    await page.goto('/es/projects/test-fixture/');
     await expect(page.locator('link[rel=canonical]')).toHaveAttribute(
       'href',
-      /^https?:\/\/[^/]+\/en\/projects\/agent-sample\/$/,
+      /^https?:\/\/[^/]+\/en\/projects\/test-fixture\/$/,
     );
   });
 
   test('a case study has its own og:image', async ({ page, request }) => {
-    await page.goto('/en/projects/rag-evals/');
+    await page.goto('/en/projects/crispness-model/');
     const og = await page.locator('meta[property="og:image"]').getAttribute('content');
     const path = new URL(og ?? '').pathname;
-    expect(path).toBe('/og/en/projects/rag-evals.png');
+    expect(path).toBe('/og/en/projects/crispness-model.png');
     const res = await request.get(path);
     expect(res.headers()['content-type']).toContain('image/png');
   });
@@ -201,8 +201,8 @@ for (const path of [
   '/en/',
   '/es/',
   '/es/about/',
-  '/en/projects/agent-sample/',
-  '/es/projects/rag-evals/',
+  '/en/projects/test-fixture/',
+  '/es/projects/crispness-model/',
   '/fr/',
 ]) {
   test(`${path} has no horizontal overflow at 375px`, async ({ page }) => {
@@ -215,9 +215,9 @@ for (const path of [
 }
 
 test('banner headings expose plain text names', async ({ page }) => {
-  await page.goto('/en/projects/rag-evals/');
+  await page.goto('/en/projects/crispness-model/');
   // MDX smartypants turns ' into ’
-  for (const name of ['Cost & latency', 'TL;DR', 'What I’d change']) {
+  for (const name of ['Results', 'TL;DR', 'What I’d change']) {
     const h = page.getByRole('heading', { name, exact: true });
     await h.scrollIntoViewIfNeeded();
     await expect(h).toBeVisible({ timeout: 10_000 });
@@ -308,7 +308,7 @@ test('the name sits at the horizontal centre of the home', async ({ page }) => {
 
 test('banner lines leave room for descenders before the next line', async ({ page }) => {
   // the long sample title wraps to two banner lines
-  await page.goto('/en/projects/agent-sample/');
+  await page.goto('/en/projects/test-fixture/');
   const [first, second] = await page
     .evaluate(() =>
       [...document.querySelectorAll('main h1 .bw')].map((w) => w.getBoundingClientRect()),

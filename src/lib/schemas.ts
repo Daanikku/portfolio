@@ -17,6 +17,8 @@ export const projectSchema = z
       post: z.url().optional(),
     }),
     draft: z.boolean().default(false),
+    /** `building` shows an "in progress" tag on the index and the case study. */
+    status: z.enum(['building', 'shipped']).default('shipped'),
     /** Feeds the index trace-peek. Spans are [startPct, widthPct, llm]. */
     trace: z
       .object({
@@ -30,11 +32,3 @@ export const projectSchema = z
     message: 'featured projects need a metric',
     path: ['metric'],
   });
-
-export const writingSchema = z.object({
-  title: z.string(),
-  summary: z.string().max(160),
-  date: z.coerce.date(),
-  tags: z.array(z.string()).default([]),
-  draft: z.boolean().default(false),
-});

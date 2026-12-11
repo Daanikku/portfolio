@@ -55,9 +55,9 @@ for (const locale of ['en', 'es'] as const) {
 test('/<project-slug> opens the case study', async ({ page }) => {
   await page.goto('/es/');
   const box = input(page);
-  await box.fill('/rag-evals');
+  await box.fill('/crispness-model');
   await box.press('Enter');
-  await expect(page).toHaveURL(/\/es\/projects\/rag-evals\/$/);
+  await expect(page).toHaveURL(/\/es\/projects\/crispness-model\/$/);
 });
 
 test('/lang switches to the same page in the other locale', async ({ page }) => {
@@ -142,7 +142,7 @@ test('/graph reruns the orchestrator in the hero', async ({ page }) => {
   await box.press('Enter');
   await expect(orch).toHaveAttribute('data-state', 'running');
   await expect(orch).toHaveAttribute('data-state', 'done', { timeout: 8000 });
-  await expect(page.locator('a.lbl[data-done]')).toHaveCount(6);
+  await expect(page.locator('a.lbl[data-done]')).toHaveCount(5);
   await expect(page.locator('[data-task="intro"]')).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => (window as unknown as { stay?: number }).stay)).toBe(1);
 });

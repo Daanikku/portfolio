@@ -58,8 +58,9 @@ test('sitemap lists public pages only', async ({ request }) => {
   expect(xml).toContain('/es/</loc>');
   expect(xml).toContain('/en/about/</loc>');
   expect(xml).toContain('hreflang="es"');
-  expect(xml).not.toContain('rag-evals');
-  expect(xml).not.toContain('agent-sample');
+  expect(xml).toContain('/en/projects/crispness-model/</loc>');
+  expect(xml).toContain('/es/projects/crispness-model/</loc>');
+  expect(xml).not.toContain('test-fixture');
   expect(xml).not.toContain('/og/');
   expect(xml).not.toMatch(/<loc>https?:\/\/[^/]+\/<\/loc>/); // the root redirect
 });
@@ -71,6 +72,6 @@ test('robots.txt references the sitemap', async ({ request }) => {
 });
 
 test('draft case study is not built', async ({ request }) => {
-  const res = await request.get('/en/projects/rag-evals/');
+  const res = await request.get('/en/projects/test-fixture/');
   expect(res.status()).toBe(404);
 });

@@ -1,0 +1,35 @@
+---
+title: Agent Harness
+summary: A runtime for running AI agents under control. Every tool call is checked against a policy and leaves a trace.
+date: 2026-09-01
+order: 2
+status: building
+stack: [typescript, llms, agents, mcp]
+links: {}
+---
+
+## TL;DR
+
+A personal project, in progress. It's a harness that runs AI agents inside a runtime I control, so I decide what an agent can touch and can see everything it did. It's also the base of the agent-governance work I'm doing during my internship.
+
+## Problem
+
+An agent that can call tools can also call the wrong one, with the wrong arguments, at the wrong time. Teams that want to use agents in their development lifecycle need the same things they need from any other system: clear permissions, reproducible runs and an audit trail. Most agent frameworks treat those as optional.
+
+## Planned architecture
+
+- **Runtime.** It owns the agent loop: model call, tool selection, execution and result. Nothing runs outside it.
+- **Policies.** Every tool call is checked before it runs: allowed, denied or sent to a human for approval.
+- **Tools over MCP.** Tools are exposed through the Model Context Protocol, so the harness doesn't depend on one model or one vendor.
+- **Traces.** Every step is recorded (prompt, tool, arguments, result, timing), so a run can be inspected and replayed.
+
+## Roadmap
+
+1. The runtime loop and the policy check, with a small set of tools.
+2. Traces and a run viewer.
+3. Evaluations: fixed tasks that measure whether the agent finishes them and stays within policy.
+4. Publish the repository.
+
+## Relation to my internship
+
+At Home Power Colombia I'm working on an AI-governance initiative and an agent harness for the company. This project is the general base I'm building on my own. Nothing from the company's code or data is here.

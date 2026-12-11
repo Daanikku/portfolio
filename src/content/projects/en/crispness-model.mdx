@@ -1,0 +1,57 @@
+---
+title: Crispness Model
+summary: Predicting potato-chip crispness from baking temperature. 150 phone-measured samples, 8 models compared, and a desktop app.
+date: 2026-03-01
+featured: true
+order: 1
+metric:
+  label: best cross-validated RMSE
+  value: 1.07 dB · cubic
+stack: [python, scikit-learn, numpy, pandas, matplotlib]
+links:
+  repo: https://github.com/Daanikku/crispness-predictive-model
+---
+import EvalRun from '../../../components/EvalRun.astro';
+import StatRow from '../../../components/StatRow.astro';
+import { showcase } from '../../../data/showcase';
+
+export const show = showcase['crispness-model'];
+
+## TL;DR
+
+How crisp is a potato slice, given how hot it was baked? A cubic polynomial predicts it within 1.07 dB under cross-validation, 19% better than a straight line. The tree models looked better, but only because they memorised the data.
+
+## Problem
+
+This was a team project for the Modelling course (Challenge 1, March 2026), with Juan Echeverri and Tomás Saldarriaga. The question: does baking temperature predict crispness well enough to model it, and which kind of model does it best?
+
+## Data
+
+We baked thin potato slices (about 2 mm, a little oil) in an air fryer for about 15 minutes, at temperatures from 80 to 185 °C. We measured crispness as the peak loudness of the snap, breaking each slice 2 cm from a phone microphone with a sound-meter app. That gave 150 measurements at 106 distinct temperatures, from 32 to 56 dB.
+
+<StatRow stats={show.stats.en} />
+
+## Models
+
+A Tkinter desktop app loads the CSV, trains eight models, plots them and exports a PDF report (ReportLab):
+
+- linear regression from the closed form (Cov/Var), the baseline
+- least squares and `polyfit`, degree 1 to 5
+- KNN (k = 3), SVR (RBF), a decision tree (depth 5) and a random forest (100 trees), on cubic features scaled with `StandardScaler`
+- a small neural network written from scratch in NumPy: inputs x, x², x³, a sigmoid, and 5,000 epochs of gradient descent
+
+## Results
+
+The app scores every model on the same 150 points it trained on, with no hold-out set. Measured that way, the random forest wins (RMSE 0.68 dB) and the tree comes second. That's memorisation, not prediction. When I reran the comparison for this page with 5-fold cross-validation, the ranking flipped:
+
+<EvalRun {...show.evalRun} />
+
+The cubic polynomial generalises best. The forest falls back to the baseline and the tree does worse than it. With these settings (C = 10⁸, ε = 10⁻⁷) the SVR doesn't fit the data at all. Every number, and the script that produced it, is in `docs/content/crispness-results.md` in this site's repo.
+
+## What I'd change
+
+Split the data into training and test sets in the app itself, from the first version. Report cross-validated error next to training error. Measure several breaks per slice to reduce the microphone noise.
+
+## Links
+
+- Repo: https://github.com/Daanikku/crispness-predictive-model

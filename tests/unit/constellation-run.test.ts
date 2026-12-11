@@ -13,9 +13,9 @@ describe('planRun', () => {
     ]);
   });
 
-  it('routes the intro to all six agents', () => {
+  it('routes the intro to all five agents', () => {
     const done = planRun('intro').at(-1);
-    expect(done).toMatchObject({ kind: 'done', agents: 6, tok: 1596 });
+    expect(done).toMatchObject({ kind: 'done', agents: 5, tok: 1455 });
   });
 });
 

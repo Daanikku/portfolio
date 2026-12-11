@@ -9,7 +9,6 @@ const { locale, alternates } = Astro.props;
 const path = Astro.url.pathname.replace(/\/?$/, '/');
 const links = [
   { href: localizePath('/projects', locale), label: t(locale, 'nav.projects') },
-  { href: localizePath('/writing', locale), label: t(locale, 'nav.writing') },
   { href: localizePath('/about', locale), label: t(locale, 'nav.about') },
   { href: '#contact', label: t(locale, 'nav.contact') },
 ];

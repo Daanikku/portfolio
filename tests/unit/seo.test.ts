@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isSitemapPage, ogImagePath, publishedDetailPaths, readDraftFlag } from '../../src/lib/seo';
+import {
+  detailCollections,
+  isSitemapPage,
+  ogImagePath,
+  publishedDetailPaths,
+  readDraftFlag,
+} from '../../src/lib/seo';
 
 describe('ogImagePath', () => {
   it('maps a locale home to /og/<locale>.png', () => {
@@ -11,23 +17,26 @@ describe('ogImagePath', () => {
   });
 });
 
+describe('detailCollections', () => {
+  it('only has projects (writing was removed)', () => {
+    expect(detailCollections).toEqual(['projects']);
+  });
+});
+
 describe('publishedDetailPaths', () => {
   const entries = [
     { collection: 'projects', id: 'en/rag-evals', draft: false },
     { collection: 'projects', id: 'es/rag-evals', draft: true },
     { collection: 'projects', id: 'en/agent', draft: true },
-    { collection: 'writing', id: 'es/notes', draft: false },
   ] as const;
   const paths = publishedDetailPaths(entries);
 
   it('lists published entries in their own locale', () => {
     expect(paths.has('/en/projects/rag-evals/')).toBe(true);
-    expect(paths.has('/es/writing/notes/')).toBe(true);
   });
   it('drops drafts and untranslated fallbacks', () => {
     expect(paths.has('/es/projects/rag-evals/')).toBe(false);
     expect(paths.has('/en/projects/agent/')).toBe(false);
-    expect(paths.has('/en/writing/notes/')).toBe(false);
   });
 });
 
@@ -43,7 +52,6 @@ describe('isSitemapPage', () => {
     expect(ok('/')).toBe(false);
     expect(ok('/og/en.png')).toBe(false);
     expect(ok('/es/projects/rag-evals/')).toBe(false);
-    expect(ok('/en/writing/hello/')).toBe(false);
   });
 });
 

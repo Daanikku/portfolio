@@ -523,6 +523,12 @@ body.home {
   opacity: 0 !important;
   pointer-events: none !important;
 }
+/* during a warp or a gravity well nothing but the scene: the name leaves at once, back on landing */
+.hero.is-moving :is(.tasks, .core, .hint) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition-duration: 0.12s;
+}
 /* the warp's flash, the prompt in the corner and the command echoed on each jump */
 .flash {
   position: absolute;
@@ -1566,6 +1572,22 @@ section.block {
 }
 .meta .when a {
   color: var(--accent);
+}
+/* an in-progress project: a small outlined tag beside the year (index) or in the meta line */
+.status {
+  font: 500 var(--fs-xs) / 1 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  border: 1px solid currentColor;
+  padding: 3px 6px;
+  white-space: nowrap;
+  width: fit-content;
+  justify-self: start;
+}
+.index > li:hover > a .status,
+.index > li > a:focus-visible .status {
+  color: inherit;
 }
 .notice {
   border: 1px solid var(--accent);
