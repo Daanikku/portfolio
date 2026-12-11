@@ -59,6 +59,7 @@ const config = {
   hrefs: Object.fromEntries(SECTIONS.map((s) => [s.id, s.href(locale)])),
   copy: {
     open: t(locale, 'hero.open'),
+    cats: t(locale, 'hero.back.cats'),
     kinds: {
       project: t(locale, 'hero.kind.project'),
       tool: t(locale, 'hero.kind.tool'),
@@ -162,7 +163,7 @@ const config = {
           {s.id === 'stack' && (
             <dl class="areas">
               {AREAS.map((a) => (
-                <div>
+                <div data-arm={a}>
                   <dt>{a}</dt>
                   <dd>
                     <ToolChips locale={locale} tools={toolsIn(a)} />

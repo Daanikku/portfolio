@@ -143,6 +143,64 @@ export function systemsOf(arms: Arm[]): GalaxySystem[] {
   );
 }
 
+/** A galaxy with more systems than this, on two arms or more, shows its arms as categories. */
+export const GROUP_LIMIT = 6;
+/** How far out on its arm a category sits, from the core (0) to the tip (1). */
+export const CAT_U = 0.58;
+
+/** Whether a galaxy is crowded enough to show its arms as categories first. */
+export function grouped(arms: Arm[], limit = GROUP_LIMIT): boolean {
+  return arms.length >= 2 && arms.reduce((n, arm) => n + arm.items.length, 0) > limit;
+}
+
+export type GalaxyCategory = { name: string; a: number; u: number; count: number };
+
+/** One category per arm, halfway out on it, with the number of systems it holds. */
+export function categoriesOf(arms: Arm[]): GalaxyCategory[] {
+  return arms.map(({ name, items }, a) => ({ name, a, u: CAT_U, count: items.length }));
+}
+
+/** A box on screen, in px: `x`, `y` its top-left corner. */
+export type Box = { x: number; y: number; w: number; h: number };
+
+/**
+ * How far to move each of `boxes` up or down (px) so that none overlaps another or one of
+ * `fixed` (things that do not move, like the galaxy's name), with `gap` px between them.
+ * Only vertical moves, so a chip stays beside its star; overlapping chips split the move.
+ */
+export function separate(boxes: Box[], fixed: Box[] = [], gap = 6, passes = 10): number[] {
+  const dy = boxes.map(() => 0);
+  const hit = (a: Box, ay: number, b: Box, by: number) =>
+    a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && ay < by + b.h + gap && by < ay + a.h + gap;
+  for (let p = 0; p < passes; p++) {
+    let moved = false;
+    for (let i = 0; i < boxes.length; i++) {
+      const a = boxes[i] as Box;
+      for (let j = i + 1; j < boxes.length; j++) {
+        const b = boxes[j] as Box;
+        const ay = a.y + (dy[i] as number);
+        const by = b.y + (dy[j] as number);
+        if (!hit(a, ay, b, by)) continue;
+        // the upper one goes up, the lower one down, half the overlap each
+        const up = ay + a.h / 2 <= by + b.h / 2;
+        const need = up ? ay + a.h + gap - by : by + b.h + gap - ay;
+        dy[i] = (dy[i] as number) + (up ? -need / 2 : need / 2);
+        dy[j] = (dy[j] as number) + (up ? need / 2 : -need / 2);
+        moved = true;
+      }
+      for (const f of fixed) {
+        const ay = a.y + (dy[i] as number);
+        if (!hit(a, ay, f, f.y)) continue;
+        const up = ay + a.h / 2 <= f.y + f.h / 2;
+        dy[i] = (dy[i] as number) + (up ? f.y - gap - (ay + a.h) : f.y + f.h + gap - ay);
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return dy;
+}
+
 /** A filament from the origin to `c`: a quadratic curve bowed sideways and up, `segs` long. */
 export function filament(c: Vec, segs: number): Vec[] {
   const len = Math.hypot(...c);
