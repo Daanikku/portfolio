@@ -26,7 +26,14 @@ import {
   spiral,
   systemsOf,
 } from './layout';
-import { createReader, PORT_Y, type Porthole, type ReaderView, RIDE_DELAY } from './reader';
+import {
+  createReader,
+  galaxyKicker,
+  PORT_Y,
+  type Porthole,
+  type ReaderView,
+  RIDE_DELAY,
+} from './reader';
 import { pageFor, parseHash, type Route, routeOfLink, sameRoute, toHash } from './route';
 import { planRun, type RunEvent, scheduleRun } from './run';
 
@@ -46,12 +53,13 @@ export type Config = {
   /** The locale's root (`/en/`) and the projects with a case study: the reader window's pages. */
   base: string;
   projects: string[];
-  /** `cats`: the panel's back button while a category of a crowded galaxy is open; `galaxy`
-   * and `systems`: a section window's porthole kicker (`galaxy · 6 systems`). */
+  /** `cats`: the panel's back button while a category of a crowded galaxy is open; `galaxy`,
+   * `system` and `systems`: a section window's porthole kicker (`galaxy · 6 systems`). */
   copy: {
     open: string;
     cats: string;
     galaxy: string;
+    system: string;
     systems: string;
     kinds: Record<OrbitKind, string>;
   };
@@ -1178,11 +1186,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         : undefined;
     const kind = r.sec === 'projects' ? 'project' : r.sec === 'stack' ? 'tool' : 'item';
     // every window opens its head onto its system or its galaxy (the frame loop keeps it in view)
-    const { galaxy, systems } = config.copy;
     // a galaxy's disc is too faint for a badge: its bullet stands in once the porthole closes
     const port = r.sys
       ? { kicker: `${name} · ${config.copy.kinds[kind]}` }
-      : { kicker: `${galaxy} · ${detail(i).systems.length} ${systems}`, mark: config.marks[i] };
+      : { kicker: galaxyKicker(detail(i).systems.length, config.copy), mark: config.marks[i] };
     const view = { crumb, title, up: !!r.sys, href, port };
     if (page) return { ...view, page };
     const box = document.createElement('div');
@@ -1402,7 +1409,17 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   for (const b of root.querySelectorAll('[data-back]')) on(b, 'click', () => back());
   on(document, 'keydown', (e: KeyboardEvent) => {
     // with the reader window open, Esc belongs to it (the dialog closes itself)
-    if (e.key === 'Escape' && state.lv > 0 && !reader.isOpen) back();
+    if (e.key !== 'Escape' || state.lv === 0 || reader.isOpen) return;
+    if (gliding) {
+      // a window on its way in: it never opens (the URL forgets it, as a visitor's close does)
+      // and the galaxy goes back beside its panel
+      if (parseHash(location.hash))
+        history.replaceState(null, '', location.pathname + location.search);
+      centred = false;
+      aim();
+      return;
+    }
+    back();
   });
 
   // ---------------------------------------------------------------- pointer

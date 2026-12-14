@@ -1295,10 +1295,8 @@ body.home {
 }
 @media (max-width: 767px) {
   .reader.port {
-    height: 100svh;
-  }
-  .reader .rport {
     --port-h: clamp(150px, 30svh, 240px);
+    height: 100svh;
   }
   /* the window fills the screen here, so the porthole would show the site's header through it */
   .reading header.bar {

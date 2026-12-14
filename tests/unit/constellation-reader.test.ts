@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { portK } from '../../src/scripts/constellation/reader';
+import { galaxyKicker, portK } from '../../src/scripts/constellation/reader';
 
 describe('portK', () => {
   it('is 0 where the window opened, also at an anchor', () => {
@@ -13,5 +13,16 @@ describe('portK', () => {
   });
   it('stays open when scrolled above where it opened', () => {
     expect(portK(400, 900)).toBe(0);
+  });
+});
+
+describe('galaxyKicker', () => {
+  const w = { galaxy: 'galaxia', system: 'sistema', systems: 'sistemas' };
+  it('counts one system in the singular', () => {
+    expect(galaxyKicker(1, w)).toBe('galaxia · 1 sistema');
+  });
+  it('counts the rest in the plural', () => {
+    expect(galaxyKicker(0, w)).toBe('galaxia · 0 sistemas');
+    expect(galaxyKicker(6, w)).toBe('galaxia · 6 sistemas');
   });
 });

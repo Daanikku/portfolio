@@ -57,6 +57,11 @@ export function portK(scrollTop: number, start: number, closeAt = 200) {
   return Math.min(1, Math.max(0, (scrollTop - start) / closeAt));
 }
 
+/** A galaxy's porthole kicker: `galaxy · 6 systems`, `galaxy · 1 system`. */
+export function galaxyKicker(n: number, w: { galaxy: string; system: string; systems: string }) {
+  return `${w.galaxy} · ${n} ${n === 1 ? w.system : w.systems}`;
+}
+
 export type Reader = {
   open(view: ReaderView): void;
   /** `quiet`: closed by the URL (Back) or to open another route, not by the visitor. */

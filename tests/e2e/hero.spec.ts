@@ -385,6 +385,36 @@ test.describe('reader window', () => {
     await expect(hero).toHaveAttribute('data-arm', '');
   });
 
+  test('Esc while the galaxy glides in cancels its window', async ({ page }) => {
+    await page.goto('/en/');
+    await ready(page);
+    await page.locator('a.lbl[data-c="about"]').click({ force: true });
+    const go = page.locator('#p-about a.go');
+    await expect(go).toBeVisible();
+    await go.click();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(1200);
+    await expect(page.locator('dialog[data-reader]')).toBeHidden();
+    await expect(page.locator('.hero')).toHaveAttribute('data-land', 'panel');
+    await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
+    await expect(page).toHaveURL(/\/en\/$/);
+  });
+
+  test('on a phone the room the porthole hands back is its own height', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/en/#projects');
+    const reader = page.locator('dialog[data-reader]');
+    await expect(reader).toBeVisible({ timeout: 10000 });
+    const port = reader.locator('[data-reader-port]');
+    await expect.poll(async () => (await port.boundingBox())?.height ?? 0).toBeGreaterThan(100);
+    const open = (await port.boundingBox())?.height ?? 0;
+    await reader.evaluate((d) => (d as HTMLElement).style.setProperty('--k', '1'));
+    const pad = await reader
+      .locator('[data-reader-body]')
+      .evaluate((b) => Number.parseFloat(getComputedStyle(b).paddingBottom));
+    expect(Math.abs(pad - (56 + open - 64))).toBeLessThan(2);
+  });
+
   test('a short page read to its end keeps its porthole closed', async ({ page }) => {
     await page.goto('/en/#projects');
     const reader = page.locator('dialog[data-reader]');
