@@ -805,7 +805,9 @@ body.home {
 :is(.cpanel, .reader) .go:active {
   transform: translateY(1px);
 }
-/* the reader window: the full text over the universe, which dims behind it and holds still */
+/* the reader window: the full text over the universe, which dims behind it and holds still.
+   The dialog is only the frame; .rwin is the window, so the two span lines can sit outside its
+   clip while it unfolds */
 .reader {
   width: min(960px, calc(100vw - 2 * var(--pad)));
   /* a modal dialog is pinned top and bottom: auto would stretch it */
@@ -818,10 +820,9 @@ body.home {
   display: flex;
   flex-direction: column;
   color: var(--fg);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
+  background: none;
+  border: 0;
+  overflow: visible;
 }
 .reader:not([open]) {
   display: none;
@@ -829,16 +830,202 @@ body.home {
 .reader::backdrop {
   background: rgb(7 8 11 / 0.74);
 }
-.reader[open] {
-  animation: reader-in 0.22s cubic-bezier(0.2, 0.7, 0.1, 1);
+.reader .rwin {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
 }
-.reader[open]::backdrop {
-  animation: reader-dim 0.3s ease-out;
+.reader .rline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  margin-top: -0.5px;
+  background: var(--accent);
+  box-shadow: 0 0 14px var(--accent);
+  opacity: 0;
+  pointer-events: none;
 }
-@keyframes reader-in {
+/* Open, like a trace span: a lime line is drawn across, parts into two and opens the window
+   between them; the crumb is typed and the text comes in. Close folds it back into the line. */
+@media (prefers-reduced-motion: no-preference) {
+  .reader[open] .rwin {
+    animation: reader-unfold 0.62s linear both;
+  }
+  .reader[open] .rline {
+    animation: reader-line-open 0.62s linear both;
+  }
+  .reader[open] .rline.b {
+    animation-name: reader-line-open-b;
+  }
+  .reader[open]::backdrop {
+    animation: reader-dim 0.3s ease-out;
+  }
+  /* the crumb types itself, one mono cell a step, behind a lime caret (--n: its length) */
+  .reader.unfolding .crumb {
+    text-overflow: clip;
+    animation:
+      reader-type calc(var(--n, 16) * 16ms) steps(var(--n, 16)) 0.33s backwards,
+      reader-caret calc(var(--n, 16) * 16ms + 0.59s) linear backwards;
+  }
+  .reader.unfolding .rbody > * {
+    animation: reader-rise 0.28s cubic-bezier(0.2, 0.7, 0.1, 1) 0.38s backwards;
+  }
+  .reader.unfolding .rbody > :nth-child(2) {
+    animation-delay: 0.43s;
+  }
+  .reader.unfolding .rbody > :nth-child(3) {
+    animation-delay: 0.47s;
+  }
+  .reader.unfolding .rbody > :nth-child(n + 4) {
+    animation-delay: 0.52s;
+  }
+  .reader.folding .rwin {
+    animation: reader-fold 0.32s linear forwards;
+  }
+  .reader.folding .rline {
+    animation: reader-line-fold 0.32s linear forwards;
+  }
+  .reader.folding .rline.b {
+    animation-name: reader-line-fold-b;
+  }
+  .reader.folding .rbody {
+    animation: reader-out 0.09s linear forwards;
+  }
+  .reader.folding::backdrop {
+    animation: reader-out 0.32s ease-in forwards;
+  }
+}
+@keyframes reader-unfold {
+  0%,
+  30% {
+    clip-path: inset(50% 0 50% 0);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.1, 1);
+  }
+  78%,
+  100% {
+    clip-path: inset(0);
+  }
+}
+@keyframes reader-line-open {
+  0% {
+    top: 50%;
+    opacity: 1;
+    transform: scaleX(0);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.1, 1);
+  }
+  30% {
+    top: 50%;
+    transform: scaleX(1);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.1, 1);
+  }
+  78% {
+    top: 0;
+    opacity: 1;
+  }
+  100% {
+    top: 0;
+    opacity: 0;
+  }
+}
+@keyframes reader-line-open-b {
+  0% {
+    top: 50%;
+    opacity: 1;
+    transform: scaleX(0);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.1, 1);
+  }
+  30% {
+    top: 50%;
+    transform: scaleX(1);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.1, 1);
+  }
+  78% {
+    top: 100%;
+    opacity: 1;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+@keyframes reader-fold {
+  0%,
+  12% {
+    clip-path: inset(0);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
+  }
+  62%,
+  100% {
+    clip-path: inset(50% 0 50% 0);
+  }
+}
+@keyframes reader-line-fold {
+  0% {
+    top: 0;
+    opacity: 0;
+  }
+  12% {
+    top: 0;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
+  }
+  62% {
+    top: 50%;
+    transform: scaleX(1);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    top: 50%;
+    opacity: 1;
+    transform: scaleX(0);
+  }
+}
+@keyframes reader-line-fold-b {
+  0% {
+    top: 100%;
+    opacity: 0;
+  }
+  12% {
+    top: 100%;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
+  }
+  62% {
+    top: 50%;
+    transform: scaleX(1);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    top: 50%;
+    opacity: 1;
+    transform: scaleX(0);
+  }
+}
+@keyframes reader-type {
+  from {
+    max-width: 0;
+  }
+  to {
+    max-width: calc(var(--n, 16) * 1ch + 7px);
+  }
+}
+@keyframes reader-caret {
+  from,
+  to {
+    border-right: 7px solid var(--accent);
+  }
+}
+@keyframes reader-rise {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(8px);
   }
 }
 @keyframes reader-dim {
@@ -846,10 +1033,9 @@ body.home {
     opacity: 0;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .reader[open],
-  .reader[open]::backdrop {
-    animation: none;
+@keyframes reader-out {
+  to {
+    opacity: 0;
   }
 }
 .reader .rbar {
@@ -1002,6 +1188,8 @@ body.home {
     width: 100vw;
     height: 100svh;
     max-height: none;
+  }
+  .reader .rwin {
     border: 0;
     border-radius: 0;
   }

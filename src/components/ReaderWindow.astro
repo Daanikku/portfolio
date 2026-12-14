@@ -1,7 +1,8 @@
 ---
 // The reader window: a large window over the universe that holds a section's or a system's full
 // text, so the visitor reads without leaving the galaxy (src/scripts/constellation/reader.ts).
-// The standalone pages stay as the fallback; this only exists once the scene runs.
+// The standalone pages stay as the fallback; this only exists once the scene runs. It opens like
+// a trace span: a lime line drawn across, which parts into the window (global.css, .reader).
 import { type Locale, t } from '../i18n';
 
 type Props = { locale: Locale };
@@ -16,15 +17,19 @@ const copy = {
 ---
 
 <dialog class="reader" data-reader data-copy={JSON.stringify(copy)}>
-  <div class="rbar">
-    <p class="crumb" data-reader-crumb></p>
-    <div class="ract">
-      <button type="button" data-reader-up hidden>{t(locale, 'reader.up')}</button>
-      <a data-reader-page href="/">{t(locale, 'reader.page')}</a>
-      <button type="button" data-reader-close>
-        <span aria-hidden="true">esc ✕</span><span class="sr-only">{t(locale, 'reader.close')}</span>
-      </button>
+  <div class="rwin">
+    <div class="rbar">
+      <p class="crumb" data-reader-crumb></p>
+      <div class="ract">
+        <button type="button" data-reader-up hidden>{t(locale, 'reader.up')}</button>
+        <a data-reader-page href="/">{t(locale, 'reader.page')}</a>
+        <button type="button" data-reader-close>
+          <span aria-hidden="true">esc ✕</span><span class="sr-only">{t(locale, 'reader.close')}</span>
+        </button>
+      </div>
     </div>
+    <div class="rbody" data-reader-body tabindex="-1"></div>
   </div>
-  <div class="rbody" data-reader-body tabindex="-1"></div>
+  <!-- the trace span the window unfolds from and folds back into -->
+  <i class="rline" aria-hidden="true"></i><i class="rline b" aria-hidden="true"></i>
 </dialog>
