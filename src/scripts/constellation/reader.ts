@@ -50,6 +50,10 @@ export function createReader(
   const cache = new Map<string, Promise<Document>>();
   let quiet = false;
   let token = 0;
+  /** The unfold (global.css) marks the cascade with `unfolding`; a visitor's close folds it. */
+  let unfoldTimer = 0;
+  let foldTimer = 0;
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const fetchDoc = (url: string) => {
     let doc = cache.get(url);
@@ -133,11 +137,18 @@ export function createReader(
       }),
     );
     dialog.setAttribute('aria-label', view.title);
+    crumb.style.setProperty('--n', String(crumb.textContent?.length ?? 0));
     up.hidden = !view.up;
     pageLink.hidden = !view.href;
     pageLink.href = view.href ?? '/';
     body.scrollTop = 0;
+    // reopened while folding: it stays open, unfolded
+    clearTimeout(foldTimer);
+    dialog.classList.remove('folding');
     if (!dialog.open) {
+      dialog.classList.add('unfolding');
+      clearTimeout(unfoldTimer);
+      unfoldTimer = window.setTimeout(() => dialog.classList.remove('unfolding'), 1000);
       dialog.showModal();
       document.documentElement.classList.add('reading');
     }
@@ -145,18 +156,40 @@ export function createReader(
     void fill(view, n);
   }
 
+  /** The visitor's close folds the window back into its line first; a quiet one (the URL, or
+   * on the way to another route) and reduced motion close at once. */
   function close(q = false) {
     if (!dialog.open) return;
     quiet = q;
-    dialog.close();
+    if (q || still()) {
+      dialog.close();
+      return;
+    }
+    if (dialog.classList.contains('folding')) return;
+    dialog.classList.add('folding');
+    foldTimer = window.setTimeout(() => dialog.close(), 320);
   }
 
   dialog.addEventListener('close', () => {
+    clearTimeout(foldTimer);
+    clearTimeout(unfoldTimer);
+    dialog.classList.remove('folding', 'unfolding');
     token++;
     document.documentElement.classList.remove('reading');
     const q = quiet;
     quiet = false;
     o.onClose(q);
+  });
+  // Esc folds the window like the ✕ does. The key is taken before it becomes a close request:
+  // a browser may refuse to let a second `cancel` in a row be prevented.
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    close();
+  });
+  dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    close();
   });
   // a click on the dimmed backdrop (the dialog box itself, outside its content) closes it
   dialog.addEventListener('click', (e) => {

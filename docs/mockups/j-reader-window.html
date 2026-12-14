@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J — Ventana lectora: 3 animaciones · Daniel Cardona</title>
+<meta name="description" content="Mockup: tres formas de abrir y cerrar la ventana lectora sobre el universo.">
+<style>
+@font-face{font-family:"JetBrains Mono";src:url("../../public/fonts/jetbrains-mono-latin.woff2") format("woff2");font-weight:100 800}
+@font-face{font-family:"Instrument Sans";src:url("../../public/fonts/instrument-sans-latin.woff2") format("woff2");font-weight:400 700;font-stretch:75% 100%}
+@font-face{font-family:"Inter";src:url("../../public/fonts/inter-latin.woff2") format("woff2");font-weight:100 900}
+:root{
+  --bg:#07080b; --surface:#0c0e12; --surface-2:#12151b; --fg:#e9edf2; --muted:#9aa3b0; --dim:#7a8392;
+  --border:#1b1f27; --grey:#4a515d; --accent:#c8f051; --signal:#e6ff2e; --on-accent:#0a0b0e;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  --sans:"Inter",system-ui,sans-serif;
+  --display:"Instrument Sans",system-ui,sans-serif;
+  --pad:32px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.55 var(--mono);overflow:hidden}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---------- the universe (stand-in for the three.js scene) ---------- */
+#field{position:fixed;inset:0;width:100%;height:100%;display:block}
+.core{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+.core b{display:block;font:700 clamp(22px,2.2vw,32px)/.95 var(--display);font-stretch:78%;letter-spacing:.06em;text-transform:uppercase}
+.core small{display:block;margin-top:8px;font:11px/1 var(--mono);color:var(--signal)}
+.gal{position:fixed;z-index:2;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;
+  background:none;border:1px solid transparent;cursor:pointer;transition:border-color .2s,transform .2s}
+.gal i{font:500 12px/1 var(--mono);font-style:normal;color:var(--accent)}
+.gal span{font:600 15px/1 var(--display);font-stretch:80%;letter-spacing:.14em;text-transform:uppercase;color:var(--fg)}
+.gal:hover{border-color:var(--grey);transform:translate(-50%,calc(-50% - 2px))}
+
+/* ---------- mockup controls (not part of the design) ---------- */
+.ctl{position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;
+  font:12px/1 var(--mono);color:var(--dim)}
+.seg{display:flex;border:1px solid var(--border);background:var(--surface)}
+.seg button{min-height:40px;padding:0 14px;background:none;border:0;color:var(--muted);cursor:pointer;transition:color .2s,background .2s}
+.seg button:hover{color:var(--fg)}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.note{position:fixed;left:var(--pad);bottom:var(--pad);z-index:5;width:min(400px,calc(100vw - 2*var(--pad)));
+  padding:18px 20px;background:var(--surface);border:1px solid var(--border)}
+.note .k{margin:0 0 8px;font:11px/1 var(--mono);color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+.note h1{margin:0 0 10px;font:600 26px/1 var(--display);font-stretch:78%;text-transform:uppercase;letter-spacing:.02em}
+.note p{margin:0 0 10px;font:13px/1.55 var(--sans);color:var(--muted)}
+.note dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0 0;font:12px/1.4 var(--mono)}
+.note dt{color:var(--dim)} .note dd{margin:0;color:var(--fg)}
+.hint{position:fixed;right:var(--pad);bottom:var(--pad);z-index:5;font:12px/1 var(--mono);color:var(--dim)}
+.hint button{min-height:40px;padding:0 14px;margin-left:8px;background:var(--surface);border:1px solid var(--border);color:var(--muted);cursor:pointer}
+.hint button:hover{color:var(--fg);border-color:var(--grey)}
+
+/* ---------- the reader window (as in global.css, plus an fx layer for the entrances) ---------- */
+.reader{width:min(960px,calc(100vw - 2*var(--pad)));height:min(640px,86svh);max-width:none;max-height:none;margin:auto;padding:0;
+  overflow:visible;background:none;border:0;color:var(--fg)}
+.reader::backdrop{background:rgb(7 8 11 / .74)}
+.rwin{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.fx{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.fx > *{position:absolute;opacity:0}
+.rbar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;padding:0 8px 0 20px;
+  border-bottom:1px solid var(--border);font:12px/1.3 var(--mono);color:var(--dim)}
+.crumb{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumb b{font-weight:400;color:var(--accent)}
+.caret{display:inline-block;width:7px;height:13px;margin-left:3px;vertical-align:-2px;background:var(--accent)}
+.ract{display:flex;align-items:center}
+.ract > *{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;font:inherit;color:var(--muted);background:none;border:0;cursor:pointer;transition:color .2s}
+.ract > :hover{color:var(--fg)}
+.rbody{flex:1;overflow:auto;scrollbar-color:var(--grey) transparent;padding:40px var(--pad) 56px;outline:none}
+.rbody > *{max-width:640px}
+.rbody .k{margin:0 0 10px;font:11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.rbody h2{margin:0 0 24px;font:600 clamp(40px,6vw,72px)/.95 var(--display);font-stretch:78%;text-transform:uppercase;white-space:pre}
+.rbody .lede{margin:0 0 28px;font:19px/1.55 var(--sans);color:var(--fg)}
+.rbody ul{list-style:none;margin:0 0 28px;padding:0;font-size:14px}
+.rbody li{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid var(--border)}
+.rbody li span:last-child{color:var(--dim)}
+.rbody p.prose{margin:0 0 28px;font:16px/1.65 var(--sans);color:var(--muted)}
+.go{display:inline-flex;padding:14px 16px;font:13px/1 var(--mono);background:var(--fg);color:var(--bg);text-decoration:none;transition:background .2s,transform .15s}
+.go:hover{background:var(--accent);transform:translateY(-1px)}
+
+/* A — trace span: two lime lines */
+.fx .ln{left:0;right:0;top:50%;height:1px;margin-top:-.5px;background:var(--accent);box-shadow:0 0 14px var(--accent)}
+/* B — frame: four corner brackets */
+.fx .br{width:18px;height:18px;border:0 solid var(--accent)}
+.fx .br.tl{left:-1px;top:-1px;border-width:2px 0 0 2px}
+.fx .br.tr{right:-1px;top:-1px;border-width:2px 2px 0 0}
+.fx .br.bl{left:-1px;bottom:-1px;border-width:0 0 2px 2px}
+.fx .br.brr{right:-1px;bottom:-1px;border-width:0 2px 2px 0}
+/* C — iris: a ring and a flash at the star */
+.fx .ring{border:1.5px solid var(--accent);border-radius:50%;box-shadow:0 0 24px #c8f05155,inset 0 0 24px #c8f05133}
+.fx .glow{width:160px;height:160px;margin:-80px 0 0 -80px;border-radius:50%;background:radial-gradient(circle,#f4ffd6 0,#c8f051 30%,transparent 70%)}
+
+@media (max-width:767px){
+  :root{--pad:18px}
+  .reader{width:100vw;height:100svh}
+  .rwin{border:0;border-radius:0}
+  .note,.hint{display:none}
+  .ctl{top:auto;bottom:16px}
+}
+</style>
+</head>
+<body>
+<h1 class="sr">Ventana lectora: tres animaciones de entrada y salida</h1>
+<canvas id="field" aria-hidden="true"></canvas>
+<div class="core"><b>Daniel<br>Cardona</b><small>AI engineer</small></div>
+<div id="gals"></div>
+
+<div class="ctl" role="group" aria-label="Controles del mockup">
+  <div class="seg" data-pick="idea">
+    <button type="button" data-v="a" aria-pressed="true">A · Despliegue</button>
+    <button type="button" data-v="b" aria-pressed="false">B · Encuadre</button>
+    <button type="button" data-v="c" aria-pressed="false">C · Iris</button>
+  </div>
+  <div class="seg" data-pick="speed">
+    <button type="button" data-v="1" aria-pressed="true">1×</button>
+    <button type="button" data-v="3.3" aria-pressed="false">0.3×</button>
+  </div>
+  <div class="seg" data-pick="rm">
+    <button type="button" data-v="0" aria-pressed="true">motion</button>
+    <button type="button" data-v="1" aria-pressed="false">reduced</button>
+  </div>
+</div>
+
+<aside class="note" aria-live="polite">
+  <p class="k" data-n="k"></p>
+  <h1 data-n="h"></h1>
+  <p data-n="p"></p>
+  <dl data-n="dl"></dl>
+</aside>
+<p class="hint">clic en una galaxia · esc cierra<button type="button" data-hash>abrir desde la URL (#about)</button></p>
+
+<dialog class="reader" aria-label="about">
+  <div class="rwin">
+    <div class="rbar">
+      <p class="crumb"></p>
+      <div class="ract">
+        <a href="#" onclick="return false">open as a page ↗</a>
+        <button type="button" data-close><span aria-hidden="true">esc ✕</span><span class="sr">close</span></button>
+      </div>
+    </div>
+    <div class="rbody" tabindex="-1"></div>
+  </div>
+  <div class="fx" aria-hidden="true">
+    <i class="ln t"></i><i class="ln b"></i>
+    <i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br brr"></i>
+    <i class="ring"></i><i class="glow"></i>
+  </div>
+</dialog>
+
+<script>
+// ------------------------------------------------------------------ data
+const GALS = [
+  { id: 'about', mark: '@', x: .27, y: .3 },
+  { id: 'experience', mark: 'Δ', x: .73, y: .27 },
+  { id: 'projects', mark: '</>', x: .8, y: .62 },
+  { id: 'stack', mark: '{}', x: .55, y: .8 },
+  { id: 'writing', mark: '//', x: .2, y: .66 },
+  { id: 'contact', mark: '→', x: .5, y: .16 },
+];
+const BODY = {
+  about: ['LLM apps, agents and RAG that hold up in production: retrieval that is measured, tools that fail loudly, evals before opinions.',
+    [['role', 'AI engineer'], ['focus', 'agents · RAG · evals'], ['stack', 'python · typescript · pgvector'], ['based in', 'Colombia']]],
+};
+const IDEAS = {
+  a: { k: 'idea A · trace', h: 'Despliegue de traza',
+    p: 'La ventana se abre como un span: una línea lima cruza de lado a lado y se separa en vertical hasta ser ventana. El crumb se teclea con caret y el texto entra en cascada. Al cerrar se pliega a la línea y la línea se apaga.',
+    dl: [['abre', '560 ms + tecleo'], ['cierra', '320 ms'], ['origen', 'centro de la pantalla'], ['toma', 'spans del waterfall, caret del prompt'], ['costo', 'clip-path + transform']] },
+  b: { k: 'idea B · glyphs', h: 'Encuadre',
+    p: 'Cuatro esquinas fijan el objetivo sobre la galaxia que tocaste y vuelan a las esquinas de la ventana, que se recorta detrás de ellas. El título se descifra desde glifos de código. Las esquinas quedan en gris como marco. Al cerrar vuelven a la galaxia.',
+    dl: [['abre', '440 ms + 520 ms descifrado'], ['cierra', '300 ms'], ['origen', 'la galaxia o sistema; URL → centro'], ['toma', 'universo de glifos, selección lima'], ['costo', 'clip-path + 4 transforms + texto']] },
+  c: { k: 'idea C · gravity', h: 'Iris gravitacional',
+    p: 'La ventana nace de la estrella como un iris circular con un anillo lima, y el universo se contrae un poco hacia ese punto: sigue al pozo gravitacional. Al cerrar cae de vuelta en la estrella.',
+    dl: [['abre', '560 ms'], ['cierra', '360 ms'], ['origen', 'la galaxia o sistema; URL → centro'], ['toma', 'pozo gravitacional, destello warp'], ['costo', 'clip-path circle + escala de cámara']] },
+};
+
+// ------------------------------------------------------------------ state
+const S = { idea: 'a', k: 1, rm: false, closing: false, origin: null, live: [] };
+const reduced = () => S.rm || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EASE = 'cubic-bezier(.2,.7,.1,1)';
+const EXPO = 'cubic-bezier(.16,1,.3,1)';
+const $ = (s, r = document) => r.querySelector(s);
+const dialog = $('.reader'), win = $('.rwin'), body = $('.rbody'), crumb = $('.crumb'), field = $('#field');
+const fx = { lt: $('.ln.t'), lb: $('.ln.b'), ring: $('.ring'), glow: $('.glow'), br: [...document.querySelectorAll('.br')] };
+
+/** One timed animation, slowed by the speed control; every one is cancelled at the next open/close. */
+function run(el, kf, o) {
+  const a = el.animate(kf, { fill: 'both', easing: 'linear', ...o, duration: o.duration * S.k, delay: (o.delay || 0) * S.k });
+  S.live.push(a);
+  return a;
+}
+const cancelAll = () => { for (const a of S.live) a.cancel(); S.live = []; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms * S.k));
+
+// ------------------------------------------------------------------ text effects
+function setCrumb(id) {
+  crumb.innerHTML = `<span>universe</span> / <b>${id}</b>`;
+}
+function typeCrumb(id, delay) {
+  const full = `universe / ${id}`;
+  crumb.innerHTML = '<span class="caret"></span>';
+  let i = 0;
+  setTimeout(function tick() {
+    if (!dialog.open) return;
+    i++;
+    crumb.innerHTML = `${full.slice(0, i)}<span class="caret"></span>`;
+    if (i < full.length) setTimeout(tick, 16 * S.k);
+    else setTimeout(() => setCrumb(id), 260 * S.k);
+  }, delay * S.k);
+}
+const GLYPHS = '{}<>/=;:λ#*+01[]()$_';
+function decode(el, text, delay, dur) {
+  const t0 = performance.now() + delay * S.k;
+  el.textContent = text.replace(/\S/g, () => GLYPHS[(Math.random() * GLYPHS.length) | 0]);
+  (function frame(now) {
+    if (!dialog.open) return;
+    const p = Math.max(0, (now - t0) / (dur * S.k));
+    el.textContent = [...text].map((c, i) =>
+      c === ' ' || c === '\n' || p > (i + 1) / text.length ? c : GLYPHS[(Math.random() * GLYPHS.length) | 0]).join('');
+    if (p < 1) requestAnimationFrame(frame);
+  })(performance.now());
+}
+
+// ------------------------------------------------------------------ content
+function fill(id) {
+  const [lede, rows] = BODY[id] ?? BODY.about;
+  const g = GALS.find((x) => x.id === id);
+  body.innerHTML = `
+    <p class="k">${g.mark} ${id} · section</p>
+    <h2>${id}</h2>
+    <p class="lede">${lede}</p>
+    <ul>${rows.map(([a, b]) => `<li><span>${a}</span><span>${b}</span></li>`).join('')}</ul>
+    <p class="prose">This window holds the section's full page over the universe, which dims and holds still behind it. Esc, the ✕ or a click on the dark backdrop closes it and leaves the visitor where they were.</p>
+    <a class="go" href="#" onclick="return false">open as a page →</a>`;
+  dialog.setAttribute('aria-label', id);
+}
+/** The text enters in a short cascade, the same in the three ideas. */
+function cascade(base) {
+  [...body.children].forEach((el, i) =>
+    run(el, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 280, delay: base + i * 45, easing: EASE }));
+}
+function dim(on, dur, blur) {
+  const a = { opacity: 0, backdropFilter: 'blur(0px)' };
+  const b = { opacity: 1, backdropFilter: blur ? 'blur(3px)' : 'blur(0px)' };
+  run(dialog, on ? [a, b] : [b, a], { duration: dur, easing: 'ease-out', pseudoElement: '::backdrop' });
+}
+
+// ------------------------------------------------------------------ the three ideas
+const geo = () => {
+  const r = win.getBoundingClientRect();
+  const o = S.origin ?? { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  return { w: r.width, h: r.height, ox: o.x - r.left, oy: o.y - r.top };
+};
+const ANIM = {
+  a: {
+    open(g, id) {
+      const h2 = g.h / 2;
+      const line = (dy) => [
+        { transform: 'translateY(0) scaleX(0)', opacity: 1 },
+        { transform: 'translateY(0) scaleX(1)', opacity: 1, offset: .3, easing: EASE },
+        { transform: `translateY(${dy}px) scaleX(1)`, opacity: 1, offset: .78 },
+        { transform: `translateY(${dy}px) scaleX(1)`, opacity: 0 },
+      ];
+      run(fx.lt, line(-h2), { duration: 620, easing: 'linear' });
+      run(fx.lb, line(h2), { duration: 620, easing: 'linear' });
+      run(win, [
+        { clipPath: 'inset(50% 0% 50% 0%)' },
+        { clipPath: 'inset(50% 0% 50% 0%)', offset: .3, easing: EASE },
+        { clipPath: 'inset(0% 0% 0% 0%)', offset: .78 },
+        { clipPath: 'inset(0% 0% 0% 0%)' },
+      ], { duration: 620 });
+      dim(true, 300);
+      typeCrumb(id, 330);
+      cascade(380);
+    },
+    close(g) {
+      const h2 = g.h / 2;
+      const line = (dy) => [
+        { transform: `translateY(${dy}px) scaleX(1)`, opacity: 0 },
+        { transform: `translateY(${dy}px) scaleX(1)`, opacity: 1, offset: .12, easing: 'cubic-bezier(.5,0,.75,0)' },
+        { transform: 'translateY(0) scaleX(1)', opacity: 1, offset: .62, easing: 'ease-in' },
+        { transform: 'translateY(0) scaleX(0)', opacity: 1 },
+      ];
+      run(body, [{ opacity: 1 }, { opacity: 0 }], { duration: 90 });
+      run(fx.lt, line(-h2), { duration: 320 });
+      run(fx.lb, line(h2), { duration: 320 });
+      run(win, [
+        { clipPath: 'inset(0% 0% 0% 0%)' },
+        { clipPath: 'inset(0% 0% 0% 0%)', offset: .12, easing: 'cubic-bezier(.5,0,.75,0)' },
+        { clipPath: 'inset(50% 0% 50% 0%)', offset: .62 },
+        { clipPath: 'inset(50% 0% 50% 0%)' },
+      ], { duration: 320 });
+      dim(false, 320);
+      return 320;
+    },
+  },
+  b: {
+    starts(g) {
+      const s = 12;
+      return [[g.ox - s, g.oy - s], [g.ox + s - g.w, g.oy - s], [g.ox - s, g.oy + s - g.h], [g.ox + s - g.w, g.oy + s - g.h]];
+    },
+    rect(g) {
+      const c = (v, m) => Math.min(Math.max(v, 0), m);
+      const x = c(g.ox, g.w), y = c(g.oy, g.h), s = 12;
+      return `inset(${Math.max(0, y - s)}px ${Math.max(0, g.w - x - s)}px ${Math.max(0, g.h - y - s)}px ${Math.max(0, x - s)}px)`;
+    },
+    open(g, id) {
+      this.starts(g).forEach(([dx, dy], i) => {
+        run(fx.br[i], [
+          { transform: `translate(${dx}px,${dy}px) scale(1.6)`, opacity: 0 },
+          { transform: `translate(${dx}px,${dy}px) scale(1)`, opacity: 1, offset: .2, easing: EXPO },
+          { transform: 'none', opacity: 1 },
+        ], { duration: 460 });
+        run(fx.br[i], [{ borderColor: '#c8f051' }, { borderColor: '#4a515d' }], { duration: 500, delay: 700, easing: 'ease-out' });
+      });
+      run(win, [
+        { clipPath: this.rect(g), opacity: 0 },
+        { clipPath: this.rect(g), opacity: 1, offset: .2, easing: EXPO },
+        { clipPath: 'inset(0px 0px 0px 0px)', opacity: 1 },
+      ], { duration: 460 });
+      dim(true, 300);
+      setCrumb(id);
+      decode(crumb.querySelector('b'), id, 300, 260);
+      cascade(340);
+      decode(body.querySelector('h2'), id, 380, 520);
+    },
+    close(g) {
+      run(body, [{ opacity: 1 }, { opacity: 0 }], { duration: 100 });
+      this.starts(g).forEach(([dx, dy], i) => {
+        run(fx.br[i], [
+          { transform: 'none', opacity: 1, borderColor: '#c8f051' },
+          { transform: `translate(${dx}px,${dy}px) scale(1)`, opacity: 1, offset: .8 },
+          { transform: `translate(${dx}px,${dy}px) scale(.4)`, opacity: 0, borderColor: '#c8f051' },
+        ], { duration: 300, easing: 'cubic-bezier(.6,0,.8,.4)' });
+      });
+      run(win, [
+        { clipPath: 'inset(0px 0px 0px 0px)', opacity: 1 },
+        { clipPath: this.rect(g), opacity: 1, offset: .8 },
+        { clipPath: this.rect(g), opacity: 0 },
+      ], { duration: 300, easing: 'cubic-bezier(.6,0,.8,.4)' });
+      dim(false, 300);
+      return 300;
+    },
+  },
+  c: {
+    R(g) {
+      return Math.hypot(Math.max(g.ox, g.w - g.ox), Math.max(g.oy, g.h - g.oy)) + 2;
+    },
+    place(g, R) {
+      Object.assign(fx.ring.style, { left: `${g.ox - R}px`, top: `${g.oy - R}px`, width: `${2 * R}px`, height: `${2 * R}px` });
+      Object.assign(fx.glow.style, { left: `${g.ox}px`, top: `${g.oy}px` });
+    },
+    pull(on) {
+      const o = S.origin ?? { x: innerWidth / 2, y: innerHeight / 2 };
+      field.style.transformOrigin = `${o.x}px ${o.y}px`;
+      const a = { transform: 'scale(1)' }, b = { transform: 'scale(.955)' };
+      run(field, on ? [a, b] : [b, a], { duration: on ? 700 : 380, easing: on ? EASE : 'ease-in' });
+    },
+    open(g) {
+      const R = this.R(g), at = `at ${g.ox}px ${g.oy}px`, EASE_G = 'cubic-bezier(.65,0,.15,1)';
+      this.place(g, R);
+      run(fx.glow, [{ transform: 'scale(.2)', opacity: .95 }, { transform: 'scale(1.8)', opacity: 0 }], { duration: 420, easing: 'ease-out' });
+      run(win, [{ clipPath: `circle(0px ${at})` }, { clipPath: `circle(${R}px ${at})` }], { duration: 560, easing: EASE_G });
+      run(fx.ring, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { duration: 560, easing: EASE_G });
+      run(fx.ring, [{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], { duration: 560 });
+      this.pull(true);
+      dim(true, 420, true);
+      setCrumb(id());
+      cascade(300);
+    },
+    close(g) {
+      const R = this.R(g), at = `at ${g.ox}px ${g.oy}px`, IN = 'cubic-bezier(.55,0,.8,.2)';
+      this.place(g, R);
+      run(body, [{ opacity: 1 }, { opacity: 0 }], { duration: 120 });
+      run(win, [{ clipPath: `circle(${R}px ${at})` }, { clipPath: `circle(0px ${at})` }], { duration: 360, easing: IN });
+      run(fx.ring, [{ transform: 'scale(1)' }, { transform: 'scale(0)' }], { duration: 360, easing: IN });
+      run(fx.ring, [{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 1, offset: .85 }, { opacity: 0 }], { duration: 360 });
+      run(fx.glow, [{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(.2)', opacity: 0, offset: .8 }, { transform: 'scale(.9)', opacity: .7, offset: .9 }, { transform: 'scale(.2)', opacity: 0 }], { duration: 440 });
+      this.pull(false);
+      dim(false, 360, true);
+      return 440;
+    },
+  },
+};
+let current = 'about';
+const id = () => current;
+
+// ------------------------------------------------------------------ open / close
+function open(gid, origin) {
+  cancelAll();
+  S.closing = false;
+  current = gid;
+  S.origin = origin;
+  fill(gid);
+  dialog.showModal();
+  paused = true;
+  body.focus({ preventScroll: true });
+  if (reduced()) { setCrumb(gid); return; }
+  ANIM[S.idea].open(geo(), gid);
+}
+async function close() {
+  if (!dialog.open || S.closing) return;
+  if (reduced()) { cancelAll(); dialog.close(); return; }
+  S.closing = true;
+  cancelAll();
+  const ms = ANIM[S.idea].close(geo());
+  await wait(ms);
+  cancelAll();
+  dialog.close();
+}
+dialog.addEventListener('close', () => {
+  if (dialog.open) return; // reopened before the event landed
+  cancelAll();
+  S.closing = false;
+  field.style.transform = '';
+  paused = false;
+  last = performance.now();
+  requestAnimationFrame(draw);
+  document.querySelector(`.gal[data-id="${current}"]`)?.focus({ preventScroll: true });
+});
+dialog.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
+dialog.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+dialog.addEventListener('click', (e) => { if (e.target === dialog) close(); });
+$('[data-close]').addEventListener('click', close);
+$('[data-hash]').addEventListener('click', () => open('about', null));
+
+// ------------------------------------------------------------------ controls
+function note() {
+  const n = IDEAS[S.idea];
+  $('[data-n=k]').textContent = n.k;
+  $('[data-n=h]').textContent = n.h;
+  $('[data-n=p]').textContent = n.p;
+  $('[data-n=dl]').innerHTML = n.dl.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+}
+for (const seg of document.querySelectorAll('[data-pick]')) {
+  seg.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    for (const x of seg.children) x.setAttribute('aria-pressed', String(x === b));
+    const v = b.dataset.v, k = seg.dataset.pick;
+    if (k === 'idea') { S.idea = v; note(); }
+    if (k === 'speed') S.k = Number(v);
+    if (k === 'rm') S.rm = v === '1';
+  });
+}
+note();
+
+// ------------------------------------------------------------------ galaxies + glyph field
+const galBox = $('#gals');
+for (const g of GALS) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'gal';
+  b.dataset.id = g.id;
+  b.innerHTML = `<i>${g.mark}</i><span>${g.id}</span>`;
+  b.addEventListener('click', () => {
+    const r = b.getBoundingClientRect();
+    open(g.id, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  });
+  galBox.append(b);
+}
+function placeGals() {
+  [...galBox.children].forEach((b, i) => {
+    b.style.left = `${GALS[i].x * innerWidth}px`;
+    b.style.top = `${GALS[i].y * innerHeight}px`;
+  });
+}
+const ctx = field.getContext('2d');
+const CH = '{}<>()/=;:λ01#*+-.[]$_';
+let W, H, dpr, stars = [], paused = false, last = performance.now(), T = 0;
+function seed() {
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  field.width = W * dpr; field.height = H * dpr;
+  stars = [];
+  for (let i = 0; i < 260; i++)
+    stars.push({ g: -1, x: Math.random() * W, y: Math.random() * H, c: CH[(Math.random() * CH.length) | 0], a: .15 + Math.random() * .25 });
+  GALS.forEach((g, gi) => {
+    for (let i = 0; i < 70; i++) {
+      const arm = i % 2, t = Math.random();
+      stars.push({ g: gi, r: 8 + t * 70, th: arm * Math.PI + t * 4.2 + (Math.random() - .5) * .5, c: CH[(Math.random() * CH.length) | 0],
+        a: .25 + (1 - t) * .6, lime: t < .2 && Math.random() < .5 });
+    }
+  });
+  placeGals();
+}
+function draw(now) {
+  if (paused) return;
+  T += (now - last) / 1000; last = now;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = '11px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.setLineDash([2, 6]);
+  ctx.strokeStyle = '#4a515d55';
+  for (const g of GALS) { ctx.beginPath(); ctx.moveTo(W / 2, H / 2); ctx.lineTo(g.x * W, g.y * H); ctx.stroke(); }
+  for (const s of stars) {
+    let x = s.x, y = s.y;
+    if (s.g >= 0) {
+      const g = GALS[s.g], th = s.th + T * .08 * (s.g % 2 ? 1 : -1);
+      x = g.x * W + Math.cos(th) * s.r * 1.25;
+      y = g.y * H + Math.sin(th) * s.r * .55;
+    }
+    ctx.fillStyle = s.lime ? `rgba(200,240,81,${s.a})` : `rgba(154,163,176,${s.a})`;
+    ctx.fillText(s.c, x, y);
+  }
+  requestAnimationFrame(draw);
+}
+addEventListener('resize', seed);
+seed();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
