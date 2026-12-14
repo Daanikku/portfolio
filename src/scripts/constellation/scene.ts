@@ -26,7 +26,7 @@ import {
   spiral,
   systemsOf,
 } from './layout';
-import { createReader, type Porthole, type ReaderView } from './reader';
+import { createReader, PORT_Y, type Porthole, type ReaderView, RIDE_DELAY } from './reader';
 import { pageFor, parseHash, type Route, routeOfLink, sameRoute, toHash } from './route';
 import { planRun, type RunEvent, scheduleRun } from './run';
 
@@ -204,6 +204,8 @@ const lerp = THREE.MathUtils.lerp;
  * radius (px). The porthole's title moves right to make room (global.css, .rport). */
 const BADGE_X = 40;
 const BADGE_R = 18;
+/** The gravity well's length (s), galaxy to system. */
+const WELL = 1.9;
 
 function glyphAtlas(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -683,6 +685,13 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     if (state.lv === 0) {
       [goal.ox, goal.oy] = homeOffset();
       if (!anim) goal.r = home.r;
+    } else if (state.lv === 2 && centred) {
+      // a system on its way into the reader window lands on the screen's centre, where the
+      // window's line is drawn
+      const h = hero.getBoundingClientRect();
+      goal.ox = W / 2 - (innerWidth / 2 - h.left);
+      goal.oy = H / 2 - (innerHeight / 2 - h.top);
+      if (!anim) goal.r = sysView();
     } else {
       goal.ox = mobile() ? 0 : Math.min(440, W) / 2;
       goal.oy = mobile() ? H * 0.22 : dock() / 2;
@@ -757,6 +766,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   let shown: 0 | 1 | 2 = 0;
   let stash = { th: rig.th, ph: rig.ph, r: home.r };
   let r0 = 0;
+  /** The system landed on the screen's centre for the reader window (not beside its panel). */
+  let centred = false;
   const ORIGIN = new THREE.Vector3();
 
   function play(f: (p: number) => void, dur: number, from: number, to: number, done?: () => void) {
@@ -869,13 +880,33 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     closePanel(panels[i] as HTMLElement);
     r0 = rig.r;
     state = { lv: 2, sec: i, sys, arm: state.arm };
+    centred = true;
+    aim();
     buildLayer(2);
-    play(swirlF(i, sys.pos.clone(), r0), 1.9, 0, 1, () => {
-      (panels[i] as HTMLElement).hidden = true;
-      aim();
+    // The window opens just before the system comes to rest: its line is drawn through the
+    // system as it lands, and the system then rides up into the porthole (framePort).
+    let opened = false;
+    const open = () => {
+      if (opened) return;
+      opened = true;
       openPanel(spanel);
       done();
-    });
+    };
+    const swirl = swirlF(i, sys.pos.clone(), r0);
+    play(
+      (p) => {
+        swirl(p);
+        if (p >= 1 - RIDE_DELAY / 1000 / WELL) open();
+      },
+      WELL,
+      0,
+      1,
+      () => {
+        (panels[i] as HTMLElement).hidden = true;
+        aim();
+        open();
+      },
+    );
   }
   /** A category ⇄ its systems, inside the galaxy: no camera move, only the arms and chips. */
   const catF = (i: number) => (p: number) => {
@@ -910,6 +941,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     if (anim) return;
     if (state.lv === 2) {
       const { sec: i, sys } = state;
+      centred = false;
       closePanel(spanel);
       state = { lv: 1, sec: i, sys: null, arm: state.arm };
       buildLayer(1);
@@ -1099,6 +1131,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       const r = reading;
       reading = null;
       // the porthole held the system: back to where it rests beside its panel
+      centred = false;
       aim();
       setRunning();
       if (quiet) return;
@@ -1520,16 +1553,25 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   /** Frames the system in the reader's porthole: centred in it and sized to it while it is
    * open, a badge at its left end once reading has closed it. */
   const TAN = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  function framePort({ rect, k }: Porthole) {
+  function framePort({ rect, k, ride }: Porthole) {
     const h = hero.getBoundingClientRect();
+    // the porthole's rect rides up with the window as it opens, so the system follows it
     const x = lerp(rect.left + rect.width / 2, rect.left + BADGE_X, k) - h.left;
-    const y = rect.top + rect.height * lerp(0.42, 0.5, k) - h.top;
-    // the outer orbit's radius on screen
-    const px = lerp(Math.min(rect.height * 0.68, rect.width * 0.34), BADGE_R, k);
+    const y = rect.top + rect.height * lerp(PORT_Y, 0.5, k) - h.top;
+    // the outer orbit's radius on screen: from its size where it landed to the porthole's
     const R = planets.at(-1)?.r ?? 8;
+    const landed = (R * H) / (2 * sysView() * TAN);
+    const fit = lerp(Math.min(rect.height * 0.68, rect.width * 0.34), BADGE_R, k);
+    const px = centred ? lerp(landed, fit, ride) : fit;
     goal.r = (R * H) / (2 * px * TAN);
     goal.ox = W / 2 - x;
     goal.oy = H / 2 - y;
+    // the ride is one move with the window's: the camera keeps to it, not after it
+    if (centred && ride < 1) {
+      rig.r = goal.r;
+      rig.ox = goal.ox;
+      rig.oy = goal.oy;
+    }
   }
 
   function frame(now: number) {

@@ -94,6 +94,9 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   const port = reader.locator('[data-reader-port]');
   await expect(port).toBeVisible();
   await expect(port.locator('[data-port-title]')).toHaveText('llms');
+  // it opened from the screen's centre, where the system landed, and rode up to its place
+  const ride = await reader.evaluate((d) => Number.parseFloat(d.style.getPropertyValue('--d')));
+  expect(ride).toBeGreaterThan(0);
   await expect(reader.locator('[data-reader-shade]')).toBeVisible();
   await expect(page.locator('.hero')).toHaveAttribute('data-running', 'true');
   await page.keyboard.press('Escape');

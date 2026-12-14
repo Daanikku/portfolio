@@ -26,9 +26,29 @@ export type ReaderView = {
   port?: { kicker: string };
 };
 
-/** The porthole while a system's window is open: where it is, and how far reading has closed
- * it (0 open, 1 a badge). The scene frames the system in it. */
-export type Porthole = { rect: DOMRect; k: number };
+/** The porthole while a system's window is open: where it is, how far reading has closed it
+ * (0 open, 1 a badge) and how far it has ridden up from the screen's centre as the window
+ * opened (0 to 1, eased; 1 once open). The scene frames the system in it. */
+export type Porthole = { rect: DOMRect; k: number; ride: number };
+
+/** How far down the porthole the system sits (its centre, as a share of the porthole). */
+export const PORT_Y = 0.42;
+/** A system's window opens in one move (global.css, .reader.port): its line is drawn through
+ * the system for RIDE_DELAY ms, then parts over RIDE ms while the porthole rides up from the
+ * line to its place, on the travel curve. */
+export const RIDE_DELAY = 200;
+export const RIDE = 650;
+/** cubic-bezier(.65, 0, .35, 1), the travel curve, solved for y at x. */
+function travel(x: number) {
+  let u = x;
+  for (let i = 0; i < 8; i++) {
+    const f = 3 * 0.65 * u * (1 - u) ** 2 + 3 * 0.35 * u * u * (1 - u) + u ** 3 - x;
+    const df = 3 * 0.65 * (1 - u) ** 2 + 6 * (0.35 - 0.65) * u * (1 - u) + 3 * 0.65 * u * u;
+    if (Math.abs(df) < 1e-6) break;
+    u = Math.min(1, Math.max(0, u - f / df));
+  }
+  return 3 * u * u * (1 - u) + u ** 3;
+}
 
 export type Reader = {
   open(view: ReaderView): void;
@@ -56,6 +76,13 @@ export function createReader(
   const pageLink = dialog.querySelector('[data-reader-page]') as HTMLAnchorElement;
   const portEl = dialog.querySelector('[data-reader-port]') as HTMLElement;
   const shade = dialog.querySelector('[data-reader-shade]') as HTMLElement;
+  const rwin = dialog.querySelector('.rwin') as HTMLElement;
+  const [lineA, lineB] = [...dialog.querySelectorAll<HTMLElement>('.rline')] as [
+    HTMLElement,
+    HTMLElement,
+  ];
+  /** When the window began to unfold (performance.now()); the porthole's ride runs from it. */
+  let openedAt = 0;
   /** How far reading has closed the porthole, and the scroll that closes it all the way. */
   let k = 0;
   const CLOSE_AT = 200;
@@ -120,12 +147,30 @@ export function createReader(
     return p;
   }
 
-  /** The shade dims the whole screen but the porthole: a rectangle with a rectangular hole. */
+  const moving = () =>
+    dialog.classList.contains('unfolding') || dialog.classList.contains('folding');
+  /** The shade dims the whole screen but the porthole: a rectangle with a rectangular hole.
+   * While the window unfolds or folds, the hole is only the part of the porthole between the
+   * two lines, the part of the window that shows. */
   function cut() {
     if (!dialog.classList.contains('port')) return;
     const r = portEl.getBoundingClientRect();
-    const [x0, y0, x1, y1] = [r.left, r.top, r.right, r.bottom].map((v) => `${Math.round(v)}px`);
+    let [top, bottom] = [r.top, r.bottom];
+    if (moving()) {
+      top = Math.max(top, lineA.getBoundingClientRect().top);
+      bottom = Math.min(bottom, lineB.getBoundingClientRect().top);
+    }
+    if (bottom <= top) {
+      shade.style.clipPath = 'none';
+      return;
+    }
+    const [x0, y0, x1, y1] = [r.left, top, r.right, bottom].map((v) => `${Math.round(v)}px`);
     shade.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x0} ${y0}, ${x1} ${y0}, ${x1} ${y1}, ${x0} ${y1}, ${x0} ${y0})`;
+  }
+  /** Keeps the shade's hole on the porthole while the window moves. */
+  function track() {
+    cut();
+    if (dialog.open && moving()) requestAnimationFrame(track);
   }
   function setK(v: number) {
     k = v;
@@ -190,6 +235,14 @@ export function createReader(
       unfoldTimer = window.setTimeout(() => dialog.classList.remove('unfolding'), 1000);
       dialog.showModal();
       document.documentElement.classList.add('reading');
+      openedAt = performance.now();
+      if (view.port) {
+        // the porthole starts its ride on the window's line, at its middle
+        const w = rwin.getBoundingClientRect();
+        const rest = w.top + portEl.offsetTop + portEl.offsetHeight * PORT_Y;
+        dialog.style.setProperty('--d', `${Math.round(w.top + w.height / 2 - rest)}px`);
+        requestAnimationFrame(track);
+      }
     }
     setK(0);
     body.focus({ preventScroll: true });
@@ -207,6 +260,7 @@ export function createReader(
     }
     if (dialog.classList.contains('folding')) return;
     dialog.classList.add('folding');
+    requestAnimationFrame(track);
     foldTimer = window.setTimeout(() => dialog.close(), 320);
   }
 
@@ -254,7 +308,12 @@ export function createReader(
     },
     get port() {
       if (!dialog.open || !dialog.classList.contains('port')) return null;
-      return { rect: portEl.getBoundingClientRect(), k };
+      const t = (performance.now() - openedAt - RIDE_DELAY) / RIDE;
+      const ride =
+        still() || !dialog.classList.contains('unfolding')
+          ? 1
+          : travel(Math.min(1, Math.max(0, t)));
+      return { rect: portEl.getBoundingClientRect(), k, ride };
     },
     copy,
   };

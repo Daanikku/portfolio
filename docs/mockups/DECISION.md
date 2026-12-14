@@ -2,6 +2,8 @@
 
 **Elegido:** idea C, "Mirilla" (`k-system-landing.html`). La ventana de un sistema tiene por cabecera una mirilla transparente con el sistema vivo y su nombre encima. Al leer, la mirilla se cierra en una franja y el sistema queda como insignia. Las ventanas de sección no cambian.
 
+**Ajuste (`l-porthole-flow.html`):** el sistema aterriza en el centro de la pantalla y la ventana se abre antes de que se detenga. La línea lima se dibuja a través de él (0.2 s) y luego se parte (0.65 s, `cubic-bezier(.65,0,.35,1)`). Mientras tanto, la mirilla sube con el sistema hasta su sitio. Es un solo movimiento, sin pausa.
+
 ---
 
 # Inicio v3 — universo (2026-12-09)

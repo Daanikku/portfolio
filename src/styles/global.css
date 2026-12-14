@@ -1183,12 +1183,96 @@ body.home {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+/* A system's window opens in one move with its system (docs/mockups/l-porthole-flow.html): the
+   line is drawn through the system as it lands on the screen's centre (0.2s), then parts on the
+   travel curve (0.65s) while the window's content rides up from the line, so the porthole
+   carries the system to its place (--d: from the line to its place, set by reader.ts, whose
+   RIDE_DELAY and RIDE are these two times). The name and the text come in behind it. */
 @media (prefers-reduced-motion: no-preference) {
   .reader.port[open] .rshade {
     animation: reader-dim 0.3s ease-out;
   }
+  .reader.port[open] .rwin {
+    animation: reader-port-part 0.65s cubic-bezier(0.65, 0, 0.35, 1) 0.2s both;
+  }
+  .reader.port.unfolding .rwin > * {
+    animation: reader-port-ride 0.65s cubic-bezier(0.65, 0, 0.35, 1) 0.2s both;
+  }
+  .reader.port[open] .rline {
+    animation:
+      reader-line-draw 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+      reader-port-line-a 0.65s cubic-bezier(0.65, 0, 0.35, 1) 0.2s both,
+      reader-out 0.15s linear 0.85s forwards;
+  }
+  .reader.port[open] .rline.b {
+    animation-name: reader-line-draw, reader-port-line-b, reader-out;
+  }
+  .reader.port.unfolding .rport > * {
+    animation: reader-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.5s backwards;
+  }
+  .reader.port.unfolding .rbody > * {
+    animation-delay: 0.56s;
+  }
+  .reader.port.unfolding .rbody > :nth-child(2) {
+    animation-delay: 0.62s;
+  }
+  .reader.port.unfolding .rbody > :nth-child(n + 3) {
+    animation-delay: 0.68s;
+  }
+  /* closing folds it like any window */
+  .reader.port.folding .rwin {
+    animation: reader-fold 0.32s linear forwards;
+  }
+  .reader.port.folding .rline {
+    animation: reader-line-fold 0.32s linear forwards;
+  }
+  .reader.port.folding .rline.b {
+    animation-name: reader-line-fold-b;
+  }
   .reader.port.folding .rshade {
     animation: reader-out 0.32s ease-in forwards;
+  }
+}
+@keyframes reader-port-part {
+  from {
+    clip-path: inset(50% 0 50% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes reader-port-ride {
+  from {
+    transform: translateY(var(--d, 0px));
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes reader-line-draw {
+  from {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+@keyframes reader-port-line-a {
+  from {
+    top: 50%;
+  }
+  to {
+    top: 0;
+  }
+}
+@keyframes reader-port-line-b {
+  from {
+    top: 50%;
+  }
+  to {
+    top: 100%;
   }
 }
 @media (max-width: 767px) {
