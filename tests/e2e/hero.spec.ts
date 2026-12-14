@@ -200,6 +200,7 @@ test('#contact opens the contact galaxy and its window, from the URL and from th
   const reader = page.locator('dialog[data-reader]');
   await expect(reader).toBeVisible();
   await expect(reader.locator('a[href="/cv/cv-en.pdf"]')).toBeAttached();
+  await expect(reader.locator('[data-port-title]')).toHaveText('Contact');
   const panel = page.locator('#p-contact');
   await page.keyboard.press('Escape');
   await expect(reader).toBeHidden();
@@ -227,11 +228,19 @@ test.describe('reader window', () => {
     const reader = page.locator('dialog[data-reader]');
     await expect(reader).toBeVisible();
     await expect(page).toHaveURL(/#about$/);
+    // it opened in one move: the galaxy landed on the screen's centre and rode up to its place
+    await expect(page.locator('.hero')).toHaveAttribute('data-land', 'centre');
+    const ride = await reader.evaluate((d) => Number.parseFloat(d.style.getPropertyValue('--d')));
+    expect(ride).toBeGreaterThan(0);
     await expect(reader.locator('[data-reader-crumb]')).toHaveText('universe / about');
     await expect(reader.locator('.prose-plain p').first()).toBeVisible();
     // the session's prompt lines belong to the page, not to the window
     await expect(reader.locator('.user, .tool')).toHaveCount(0);
-    await expect(page.locator('.hero')).toHaveAttribute('data-running', 'false');
+    // its head is a porthole onto its galaxy, which keeps running behind it
+    await expect(reader.locator('[data-reader-port]')).toBeVisible();
+    await expect(reader.locator('[data-port-title]')).toHaveText('About');
+    await expect(reader.locator('[data-port-kicker]')).toHaveText(/^galaxy · \d+ systems$/);
+    await expect(page.locator('.hero')).toHaveAttribute('data-running', 'true');
     // the section's panel and the dock step aside while the window is open
     await expect(page.locator('#p-about')).toHaveCSS('transform', /matrix\(1, 0, 0, 1, \d+/);
     await expect(page.locator('[data-dock]')).toHaveCSS('opacity', '0');
@@ -243,6 +252,7 @@ test.describe('reader window', () => {
     await expect(page.locator('[data-dock]')).toHaveCSS('opacity', '1');
     await expect(page).toHaveURL(/\/en\/$/);
     await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
+    await expect(page.locator('.hero')).toHaveAttribute('data-land', 'panel');
     await expect(page.locator('#p-about')).toBeVisible();
     await expect(go).toBeFocused();
   });
@@ -256,9 +266,14 @@ test.describe('reader window', () => {
     const reader = page.locator('dialog[data-reader]');
     await expect(reader).toBeVisible();
     await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
-    // a section's window has no porthole, and the universe holds still behind it
-    await expect(reader.locator('[data-reader-port]')).toBeHidden();
-    await expect(page.locator('.hero')).toHaveAttribute('data-running', 'false');
+    // a section's window has a porthole onto its galaxy too; the page's title repeats it
+    await expect(reader.locator('[data-reader-port]')).toBeVisible();
+    await expect(reader.locator('[data-port-title]')).toHaveText('Projects');
+    await expect(page.locator('.hero')).toHaveAttribute('data-running', 'true');
+    await expect(reader.locator('.page-top h1').first()).toBeAttached();
+    expect(
+      (await reader.locator('.page-top h1').first().boundingBox())?.height ?? 0,
+    ).toBeLessThanOrEqual(1);
     await reader.locator('a[href="/en/projects/agent-harness/"]').first().click();
     await expect(page).toHaveURL(/#projects\/agent-harness$/);
     await expect(reader).toBeVisible();
@@ -290,6 +305,108 @@ test.describe('reader window', () => {
     await expect(reader).toBeHidden();
   });
 
+  test('a project picked inside a window lands on the centre too, its category already open', async ({
+    page,
+  }) => {
+    await page.goto('/en/');
+    await ready(page);
+    await page.goto('/en/#projects/crispness-model');
+    const reader = page.locator('dialog[data-reader]');
+    const hero = page.locator('.hero');
+    await expect(reader).toBeVisible({ timeout: 10000 });
+    await expect(hero).toHaveAttribute('data-land', 'centre');
+    // up to the galaxy (its category stays open), then "see every project" and the project again
+    await reader.locator('[data-reader-up]').click();
+    await expect(hero).toHaveAttribute('data-lv', '1');
+    await expect(hero).toHaveAttribute('data-arm', 'crispness-model');
+    await page.locator('#p-projects .go[data-read]').click();
+    await expect(reader).toBeVisible();
+    await reader.locator('a[href="/en/projects/crispness-model/"]').first().click();
+    await expect(hero).toHaveAttribute('data-lv', '2');
+    await expect(reader).toBeVisible({ timeout: 10000 });
+    await expect(reader.locator('[data-port-title]')).toHaveText('crispness-model');
+    await expect(hero).toHaveAttribute('data-land', 'centre');
+    // the visitor's close puts it back beside its panel
+    await page.keyboard.press('Escape');
+    await expect(reader).toBeHidden();
+    await expect(hero).toHaveAttribute('data-land', 'panel');
+  });
+
+  test('a section that opens at its anchor opens with its porthole open', async ({ page }) => {
+    await page.goto('/en/#experience');
+    const reader = page.locator('dialog[data-reader]');
+    await expect(reader).toBeVisible({ timeout: 10000 });
+    await expect(reader.locator('#r-experience')).toBeAttached();
+    await expect(reader.locator('[data-port-title]')).toHaveText('Experience');
+    const port = reader.locator('[data-reader-port]');
+    await expect.poll(async () => (await port.boundingBox())?.height ?? 0).toBeGreaterThan(150);
+    // the anchor sits at the top of the text, under the porthole
+    const off = await reader
+      .locator('#r-experience')
+      .evaluate(
+        (el) =>
+          el.getBoundingClientRect().top -
+          (el.closest('[data-reader-body]') as HTMLElement).getBoundingClientRect().top,
+      );
+    expect(off).toBeGreaterThanOrEqual(0);
+    expect(off).toBeLessThan(80);
+    // and reading on from there closes it
+    await reader.locator('[data-reader-body]').evaluate((b) => b.scrollBy(0, 400));
+    await expect.poll(async () => (await port.boundingBox())?.height ?? 0).toBeLessThan(100);
+  });
+
+  test('Back while the galaxy glides in cancels its window', async ({ page }) => {
+    await page.goto('/en/');
+    await ready(page);
+    await page.locator('a.lbl[data-c="about"]').click({ force: true });
+    const go = page.locator('#p-about a.go');
+    await expect(go).toBeVisible();
+    await go.click();
+    await page.goBack();
+    await page.waitForTimeout(1200);
+    await expect(page.locator('dialog[data-reader]')).toBeHidden();
+    await expect(page.locator('.hero')).toHaveAttribute('data-land', 'panel');
+  });
+
+  test('reading while a category folds lets the fold finish', async ({ page }) => {
+    await page.goto('/en/');
+    await ready(page);
+    const hero = page.locator('.hero');
+    await page.locator('a.lbl[data-c="stack"]').click({ force: true });
+    await expect(page.locator('#p-stack')).toBeVisible();
+    await page.locator('.layer .cat[data-cat="ai"]').click({ force: true });
+    await expect(hero).toHaveAttribute('data-arm', 'ai');
+    await page.waitForTimeout(800);
+    // Esc folds the category (0.5 s); the window is asked for in the middle of it
+    await page.keyboard.press('Escape');
+    await page.locator('#p-stack a.go').click({ force: true });
+    const reader = page.locator('dialog[data-reader]');
+    await expect(reader).toBeVisible({ timeout: 5000 });
+    await expect(hero).toHaveAttribute('data-arm', '');
+  });
+
+  test('a short page read to its end keeps its porthole closed', async ({ page }) => {
+    await page.goto('/en/#projects');
+    const reader = page.locator('dialog[data-reader]');
+    await expect(reader).toBeVisible({ timeout: 10000 });
+    const body = reader.locator('[data-reader-body]');
+    await expect(body.locator('.page-top')).toBeAttached();
+    // only a little more than the porthole's closing scroll of text below the fold
+    await body.evaluate((b) => {
+      const text = document.createElement('div');
+      text.style.height = `${b.clientHeight + 260 - 64}px`;
+      b.replaceChildren(text);
+    });
+    await body.evaluate((b) => b.scrollTo(0, b.scrollHeight));
+    const port = reader.locator('[data-reader-port]');
+    await expect.poll(async () => (await port.boundingBox())?.height ?? 0).toBeLessThan(100);
+    await page.waitForTimeout(600);
+    expect((await port.boundingBox())?.height ?? 0).toBeLessThan(100);
+    // the closed porthole's badge is the galaxy's bullet
+    await expect(reader.locator('[data-port-mark]')).toHaveText('</>');
+    await expect(reader.locator('[data-port-mark]')).toHaveCSS('opacity', '1');
+  });
+
   test('from a standalone page the header goes to the universe', async ({ page }) => {
     await page.goto('/en/projects/');
     const about = page.locator('header nav a', { hasText: '/about' });
@@ -306,6 +423,7 @@ test.describe('reader window', () => {
     await expect(reader).toBeVisible({ timeout: 8000 });
     await expect(reader.locator('.rwin')).toHaveCSS('animation-name', 'none');
     await expect(reader.locator('#r-stack')).toBeAttached();
+    await expect(reader.locator('[data-reader-port]')).toBeVisible();
     // and closes at once, without folding
     await page.keyboard.press('Escape');
     await expect(reader).toBeHidden({ timeout: 100 });

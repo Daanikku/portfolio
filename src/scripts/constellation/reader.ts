@@ -22,8 +22,9 @@ export type ReaderView = {
   nodes?: Node[];
   /** The fallback page behind "open as a page"; none for contact, which has no page. */
   href?: string;
-  /** A system's window: its head is a porthole onto the system, under this kicker. */
-  port?: { kicker: string };
+  /** Its head is a porthole onto the system or galaxy, under this kicker; `mark`: a galaxy's
+   * bullet, its badge once reading has closed the porthole. */
+  port?: { kicker: string; mark?: string };
 };
 
 /** The porthole while a system's window is open: where it is, how far reading has closed it
@@ -48,6 +49,12 @@ function travel(x: number) {
     u = Math.min(1, Math.max(0, u - f / df));
   }
   return 3 * u * u * (1 - u) + u ** 3;
+}
+
+/** How far reading has closed the porthole: 0 where the window opened (a page may open at an
+ * anchor, far down), 1 after `closeAt` px of reading on from there. */
+export function portK(scrollTop: number, start: number, closeAt = 200) {
+  return Math.min(1, Math.max(0, (scrollTop - start) / closeAt));
 }
 
 export type Reader = {
@@ -86,6 +93,8 @@ export function createReader(
   /** How far reading has closed the porthole, and the scroll that closes it all the way. */
   let k = 0;
   const CLOSE_AT = 200;
+  /** The scroll the window opened at: the porthole closes from there. */
+  let start = 0;
   const cache = new Map<string, Promise<Document>>();
   let quiet = false;
   let token = 0;
@@ -181,7 +190,7 @@ export function createReader(
   body.addEventListener(
     'scroll',
     () => {
-      if (dialog.classList.contains('port')) setK(Math.min(1, body.scrollTop / CLOSE_AT));
+      if (dialog.classList.contains('port')) setK(portK(body.scrollTop, start, CLOSE_AT));
     },
     { passive: true },
   );
@@ -200,6 +209,8 @@ export function createReader(
       body.replaceChildren(...extract(doc));
       const at = view.page.anchor && body.querySelector(`#r-${CSS.escape(view.page.anchor)}`);
       body.scrollTop = at ? (at as HTMLElement).offsetTop - 24 : 0;
+      start = body.scrollTop;
+      setK(0);
     } catch {
       if (n === token) body.replaceChildren(status(copy.error, view.href ?? view.page.url));
     }
@@ -222,10 +233,12 @@ export function createReader(
     if (view.port) {
       (portEl.querySelector('[data-port-kicker]') as HTMLElement).textContent = view.port.kicker;
       (portEl.querySelector('[data-port-title]') as HTMLElement).textContent = view.title;
+      (portEl.querySelector('[data-port-mark]') as HTMLElement).textContent = view.port.mark ?? '';
     }
     pageLink.hidden = !view.href;
     pageLink.href = view.href ?? '/';
     body.scrollTop = 0;
+    start = 0;
     // reopened while folding: it stays open, unfolded
     clearTimeout(foldTimer);
     dialog.classList.remove('folding');

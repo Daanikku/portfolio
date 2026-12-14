@@ -1119,7 +1119,13 @@ body.home {
   display: none;
 }
 .reader.port {
+  --port-h: clamp(170px, 34svh, 320px);
   height: min(86svh, 980px);
+}
+/* closing the porthole hands its height to the text; the text gives it back as room below, so
+   a short page read to its end cannot run out of scroll and reopen it */
+.reader.port .rbody {
+  padding-bottom: calc(56px + var(--k, 0) * (var(--port-h) - 64px));
 }
 .reader.port::backdrop {
   background: none;
@@ -1140,7 +1146,7 @@ body.home {
   background: var(--surface);
 }
 .reader .rport {
-  --port-h: clamp(170px, 34svh, 320px);
+  position: relative;
   flex: none;
   display: flex;
   flex-direction: column;
@@ -1151,6 +1157,17 @@ body.home {
   border-bottom: 1px solid var(--border);
   /* a faint floor under the title, so it reads over the system */
   background: linear-gradient(to top, rgb(12 14 18 / 0.88), rgb(12 14 18 / 0) 60%);
+}
+/* a galaxy's badge: its bullet, where a system's badge sits (scene.ts, BADGE_X) */
+.reader .rport .pm {
+  position: absolute;
+  left: 40px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font: 500 15px / 1 var(--font-mono);
+  color: var(--accent);
+  text-shadow: 0 0 14px rgb(200 240 81 / 0.45);
+  opacity: calc(var(--k, 0) * 2 - 1);
 }
 .reader .rport .pk {
   height: calc((1 - var(--k, 0)) * 22px);
@@ -1173,6 +1190,7 @@ body.home {
 }
 /* the porthole carries the name: the text's own title stays for screen readers only */
 .reader.port .rbody .case-head h1,
+.reader.port .rbody .sec-head h1.repeat,
 .reader.port .rsys > .k:first-child,
 .reader.port .rsys h2 {
   position: absolute;
