@@ -10,6 +10,7 @@ import {
   ARM_WIND,
   buildGalaxy,
   categoriesOf,
+  categoryOf,
   chordPairs,
   filament,
   type GalaxyCategory,
@@ -25,6 +26,8 @@ import {
   spiral,
   systemsOf,
 } from './layout';
+import { createReader, type ReaderView } from './reader';
+import { pageFor, parseHash, type Route, routeOfLink, sameRoute, toHash } from './route';
 import { planRun, type RunEvent, scheduleRun } from './run';
 
 export type Config = {
@@ -40,6 +43,9 @@ export type Config = {
   /** Tool id → its label. */
   tools: Record<string, string>;
   hrefs: Record<SectionId, string>;
+  /** The locale's root (`/en/`) and the projects with a case study: the reader window's pages. */
+  base: string;
+  projects: string[];
   /** `cats`: the panel's back button while a category of a crowded galaxy is open. */
   copy: { open: string; cats: string; kinds: Record<OrbitKind, string> };
 };
@@ -528,6 +534,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     details.set(i, d);
     return d;
   }
+  /** The category a system unfolds from in a crowded galaxy; none for a system on its own. */
+  const catFor = (D: Detail, s: { a: number }) => (D.grouped ? categoryOf(D.cats, s.a) : undefined);
   const place3 = (s: { a: number; u: number }, out: THREE.Vector3, D: Detail) =>
     out.set(...spiral(s.a, Math.max(1, D.arms.length), s.u, DET_R, galTime));
 
@@ -810,15 +818,18 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     if (now) el.hidden = true;
   }
 
-  function enterGalaxy(i: number) {
+  /** `then` runs once the galaxy's panel is open: the reader window, on a route's way in. */
+  function enterGalaxy(i: number, then?: () => void) {
     if (anim || i < 0) return;
     if (state.lv === 2) return;
     if (state.lv === 1) {
       if (state.sec === i) return;
       // another galaxy from inside one: go home first, then jump
-      back(() => enterGalaxy(i));
+      back(() => enterGalaxy(i, then));
       return;
     }
+    const page = pageFor({ sec: ids[i] as SectionId }, config.hrefs, config.base, config.projects);
+    if (page) reader.prefetch(page.url);
     touched();
     stash = { th: rig.th, ph: rig.ph, r: rig.r };
     const D = detail(i);
@@ -837,11 +848,17 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       shared.uWarp.value = 0;
       aim();
       openPanel(panels[i] as HTMLElement);
+      then?.();
     });
   }
-  function enterSystem(sys: GalaxySystem & { pos: THREE.Vector3 }) {
+  /** Picked by the visitor, a system opens straight into the reader window once it lands. */
+  function enterSystem(sys: GalaxySystem & { pos: THREE.Vector3 }, then?: () => void) {
     if (anim || state.lv !== 1) return;
     const i = state.sec;
+    const route: Route = { sec: ids[i] as SectionId, sys: sys.label };
+    const page = pageFor(route, config.hrefs, config.base, config.projects);
+    if (page) reader.prefetch(page.url);
+    const done = then ?? (() => read(route, 'push'));
     const orbit = buildSystem(i, sys);
     fillSystemPanel(i, sys, orbit);
     closePanel(panels[i] as HTMLElement);
@@ -852,6 +869,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       (panels[i] as HTMLElement).hidden = true;
       aim();
       openPanel(spanel);
+      done();
     });
   }
   /** A category ⇄ its systems, inside the galaxy: no camera move, only the arms and chips. */
@@ -859,11 +877,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     catMix = p;
     set(detail(i).pts, 'uArmDim', ease(p));
   };
-  function enterCategory(a: number) {
+  function enterCategory(a: number, then?: () => void) {
     if (anim || state.lv !== 1 || state.arm === a) return;
     const i = state.sec;
     const D = detail(i);
-    if (!D.grouped) return;
+    if (!catFor(D, { a })) return;
     touched();
     state = { ...state, arm: a };
     set(D.pts, 'uArmSel', a);
@@ -871,6 +889,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     play(catF(i), 0.7, 0, 1, () => {
       const first = tags.find((t) => t.kind === 'sys' && t.s?.a === a);
       first?.el.focus({ preventScroll: true });
+      then?.();
     });
   }
   function leaveCategory(then?: () => void) {
@@ -1028,8 +1047,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       }),
     );
     const go = spanel.querySelector('[data-sys-go]') as HTMLAnchorElement;
-    go.href = config.hrefs[id];
-    go.textContent = `${config.copy.open} ./${id} →`;
+    go.href = toHash({ sec: id, sys: sys.label });
+    go.textContent = `${reader.copy.open} →`;
   }
   /** The open category, everywhere but the scene: the hero's data-arm, the core's crumb, the
    * panel's back button and its row for that category, and which chips take focus. */
@@ -1051,9 +1070,179 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       if (t.kind === 'cat' && t.c) {
         t.el.inert = state.arm >= 0;
         t.el.setAttribute('aria-expanded', String(t.c.a === state.arm));
-      } else if (t.kind === 'sys' && t.s && D?.grouped) t.el.inert = t.s.a !== state.arm;
+      } else if (t.kind === 'sys' && t.s && D?.grouped)
+        // a system on its own steps aside, like the other chips, while a category is open
+        t.el.inert = catFor(D, t.s) ? t.s.a !== state.arm : state.arm >= 0;
     }
   }
+  // ---------------------------------------------------------------- reader window
+  const dialog = root.querySelector('[data-reader]') as HTMLDialogElement;
+  /** The route the window shows (its hash is in the URL while it is open). */
+  let reading: Route | null = null;
+  const reader = createReader(dialog, {
+    follow(url) {
+      // a tool chip (`/projects/?tool=llms`) is that tool's system in the stack galaxy
+      const tool = config.tools[url.searchParams.get('tool') ?? ''];
+      const r = tool
+        ? { sec: 'stack' as const, sys: tool }
+        : routeOfLink(url.pathname, url.hash, config.base, config.projects);
+      if (!r) return false;
+      goTo(r);
+      return true;
+    },
+    onClose(quiet) {
+      const r = reading;
+      reading = null;
+      setRunning();
+      if (quiet) return;
+      // the visitor closed it: the URL forgets the route, the reader stays where they are
+      // (never Back: an earlier entry may be another route, and would travel there)
+      if (sameRoute(parseHash(location.hash), r))
+        history.replaceState(null, '', location.pathname + location.search);
+      const panel = state.lv === 2 ? spanel : panels[state.sec];
+      panel?.querySelector<HTMLElement>('.go')?.focus({ preventScroll: true });
+    },
+    onUp() {
+      reader.close();
+      back();
+    },
+  });
+
+  function viewFor(r: Route): ReaderView {
+    const i = ids.indexOf(r.sec);
+    const name = config.names[i] ?? r.sec;
+    const page = pageFor(r, config.hrefs, config.base, config.projects);
+    const crumb = [reader.copy.universe, name.toLowerCase(), ...(r.sys ? [r.sys] : [])];
+    const title = r.sys ?? name;
+    const href = page
+      ? page.url + (page.anchor ? `#${page.anchor}` : '')
+      : config.hrefs[r.sec]?.startsWith('/')
+        ? config.hrefs[r.sec]
+        : undefined;
+    const view = { crumb, title, up: !!r.sys, href };
+    if (page) return { ...view, page };
+    const box = document.createElement('div');
+    box.className = 'rsys';
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text: string, cls?: string) => {
+      const n = document.createElement(tag);
+      n.textContent = text;
+      if (cls) n.className = cls;
+      return n;
+    };
+    if (!r.sys) {
+      // contact: the panel's own content, without its navigation
+      for (const n of (panels[i] as HTMLElement).children) {
+        if (n.matches('[data-back], p.sys')) continue;
+        const c = n.cloneNode(true) as HTMLElement;
+        c.removeAttribute('id');
+        box.append(c);
+      }
+      box.prepend(el('p', name, 'k'));
+      return { ...view, nodes: [box] };
+    }
+    const D = detail(i);
+    const sys = D.systems.find((x) => x.label === r.sys);
+    const kind = r.sec === 'projects' ? 'project' : r.sec === 'stack' ? 'tool' : 'item';
+    box.append(el('p', `${name} · ${config.copy.kinds[kind]}`, 'k'), el('h2', r.sys));
+    if (sys) {
+      const orbit = orbitFor(r.sec, sys, D.systems, config.uses, (t) => config.tools[t] ?? t);
+      if (orbit.length) {
+        box.append(el('p', reader.copy.orbit, 'k'));
+        const ul = document.createElement('ul');
+        ul.className = 'rows';
+        for (const o of orbit) {
+          const to: Route =
+            o.kind === 'project'
+              ? { sec: 'projects', sys: o.label }
+              : o.kind === 'tool'
+                ? { sec: 'stack', sys: o.label }
+                : { sec: r.sec, sys: o.label };
+          const li = document.createElement('li');
+          const a = el('a', o.label);
+          a.href = toHash(to);
+          li.append(a, el('span', config.copy.kinds[o.kind]));
+          ul.append(li);
+        }
+        box.append(ul);
+      }
+    }
+    const go = el('a', `${config.copy.open} ./${r.sec} →`, 'go');
+    go.href = toHash({ sec: r.sec });
+    box.append(go);
+    return { ...view, nodes: [box] };
+  }
+
+  /** Open the window on `r`, where the scene already is. `push`: a new history entry (Back
+   * closes it); `replace`: the window moved on from a route that already had one. */
+  function read(r: Route, mode: 'push' | 'replace' | 'none') {
+    if (mode !== 'none' && !sameRoute(parseHash(location.hash), r)) {
+      if (mode === 'push') history.pushState(null, '', toHash(r));
+      else history.replaceState(null, '', toHash(r));
+    }
+    reading = r;
+    reader.open(viewFor(r));
+    setRunning();
+  }
+
+  /** Travel from wherever the scene is to `r`'s galaxy (and system), the way a visitor would. */
+  function travel(r: Route, then: () => void) {
+    if (anim) {
+      setTimeout(() => travel(r, then), 120);
+      return;
+    }
+    const i = ids.indexOf(r.sec);
+    const page = pageFor(r, config.hrefs, config.base, config.projects);
+    if (page) reader.prefetch(page.url);
+    const again = () => travel(r, then);
+    if (state.lv === 0) {
+      enterGalaxy(i, again);
+      return;
+    }
+    if (state.sec !== i) {
+      back(again);
+      return;
+    }
+    const D = detail(i);
+    const sys = r.sys ? D.systems.find((x) => x.label === r.sys) : undefined;
+    if (state.lv === 2) {
+      if (sys && state.sys?.label === sys.label) then();
+      else back(again);
+      return;
+    }
+    if (!sys) {
+      then();
+      return;
+    }
+    // a crowded galaxy: through the system's category, as a visitor would (a system on its own
+    // needs every category closed)
+    const want = catFor(D, sys) ? sys.a : -1;
+    if (state.arm !== want) {
+      if (state.arm >= 0) back(again);
+      else enterCategory(sys.a, again);
+      return;
+    }
+    enterSystem(sys, then);
+  }
+
+  /** A link inside the window: travel on; the window's history entry now points there. */
+  function goTo(r: Route) {
+    reader.close(true);
+    travel(r, () => read(r, 'replace'));
+  }
+
+  for (const a of root.querySelectorAll<HTMLAnchorElement>('.cpanel .go[data-read]'))
+    on(a, 'click', (e: MouseEvent) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      read({ sec: a.dataset.read as SectionId }, 'push');
+    });
+  on(spanel.querySelector('[data-sys-go]') as HTMLElement, 'click', (e: MouseEvent) => {
+    const r = parseHash((e.currentTarget as HTMLAnchorElement).hash);
+    if (!r || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    read(r, 'push');
+  });
+
   // ---------------------------------------------------------------- labels, panels, keys
   let keyHover = -1;
   let sysHover = '';
@@ -1081,9 +1270,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       const D = detail(state.sec);
       const s = D.systems.find((x) => x.id && x.id === e.detail);
       // a tool of a closed category lights its category's chip
-      const closed = !!s && D.grouped && s.a !== state.arm;
+      const c = s && catFor(D, s);
+      const closed = !!c && s.a !== state.arm;
       sysHover = s && !closed ? s.label : '';
-      catHover = s && closed ? (D.cats[s.a]?.name ?? '') : '';
+      catHover = closed ? c.name : '';
     } else
       keyHover =
         e.detail && Object.values(config.uses).some((u) => u.includes(e.detail as string))
@@ -1092,7 +1282,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   });
   for (const b of root.querySelectorAll('[data-back]')) on(b, 'click', () => back());
   on(document, 'keydown', (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && state.lv > 0) back();
+    // with the reader window open, Esc belongs to it (the dialog closes itself)
+    if (e.key === 'Escape' && state.lv > 0 && !reader.isOpen) back();
   });
 
   // ---------------------------------------------------------------- pointer
@@ -1294,7 +1485,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   let onScreen = true;
   let raf = 0;
   let t0 = performance.now();
-  const running = () => visible && onScreen;
+  // the reader window holds the universe still behind it: one dimmed frame, no GPU work
+  const running = () => visible && onScreen && !reader.isOpen;
   const setRunning = () => {
     hero.dataset.running = String(running());
     if (running() && !raf) {
@@ -1419,9 +1611,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           put(t.el, tmp, 'translate(-15px, -50%)');
           o *= sm(t.c.u - 0.05, t.c.u + 0.05, reveal * 1.08) * (1 - sm(0, 0.6, catMix));
           t.el.classList.toggle('hot', (catHover || canvasCat) === t.c.name);
-        } else if (t.s && D.grouped) {
+        } else if (t.s && catFor(D, t.s)) {
           // a system of a crowded galaxy leaves its category's chip, one after another
-          const c = D.cats[t.s.a];
+          const c = catFor(D, t.s);
           const f = (t.k ?? 0) / Math.max(1, (t.n ?? 1) - 1);
           const q = t.s.a === state.arm && c ? sm(0.25 + f * 0.3, 0.65 + f * 0.3, catMix) : 0;
           if (c) tmp.lerpVectors(c.pos, t.s.pos, easeOut(q));
@@ -1436,6 +1628,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         } else if (t.s) {
           put(t.el, t.s.pos, 'translate(-15px, -50%)');
           o *= sm(t.s.u - 0.05, t.s.u + 0.05, reveal * 1.08);
+          // on its own in a crowded galaxy: it fades with the chips while a category is open
+          if (D.grouped) o *= 1 - sm(0, 0.6, catMix);
           t.el.classList.toggle('hot', (sysHover || canvasSys) === t.s.label);
         }
         t.el.style.opacity = o.toFixed(3);
@@ -1457,16 +1651,18 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
               canvasCat = c.name;
             }
           }
-        else
-          for (const s of D.systems) {
-            if (D.grouped && s.a !== state.arm) continue;
-            const sp = project(s.pos);
-            const d = Math.hypot(sp.x - pointer.x, sp.y - pointer.y);
-            if (d < sd) {
-              sd = d;
-              canvasSys = s.label;
-            }
+        for (const s of D.systems) {
+          // a crowded galaxy: the systems on their own while its categories show, else the
+          // open category's
+          if (D.grouped && (catFor(D, s) ? s.a !== state.arm : state.arm >= 0)) continue;
+          const sp = project(s.pos);
+          const d = Math.hypot(sp.x - pointer.x, sp.y - pointer.y);
+          if (d < sd) {
+            sd = d;
+            canvasSys = s.label;
+            canvasCat = '';
           }
+        }
       }
     }
     if (systemGroup.visible) {
@@ -1496,16 +1692,18 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   setRunning();
   run('intro');
 
-  // The home has no footer: `#contact` (the header link, a shared URL) opens the contact galaxy.
-  // The hash is cleared so the same link works again.
+  // ---------------------------------------------------------------- routes (the URL hash)
+  // `#about`, `#projects/agent-harness`: travel there as if by hand, then open the window. The
+  // header links, shared URLs and links inside the window all come in this way.
   const fromHash = () => {
-    if (location.hash !== '#contact') return;
-    history.replaceState(null, '', location.pathname + location.search);
-    const i = ids.indexOf('contact');
-    if (state.sec === i) return;
-    if (state.lv === 2) back(() => back(() => enterGalaxy(i)));
-    else if (state.lv === 1) back(() => enterGalaxy(i));
-    else enterGalaxy(i);
+    const r = parseHash(location.hash);
+    if (!r) {
+      reader.close(true);
+      return;
+    }
+    if (reader.isOpen && sameRoute(r, reading)) return;
+    reader.close(true);
+    travel(r, () => read(r, 'none'));
   };
   on(window, 'hashchange', fromHash);
   fromHash();

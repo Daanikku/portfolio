@@ -18,7 +18,12 @@ const idle = (fn: () => void) =>
     : setTimeout(fn, 200);
 
 export function bootConstellation(root: HTMLElement): void {
-  const fail = () => document.documentElement.classList.add('no-gl');
+  const fail = () => {
+    document.documentElement.classList.add('no-gl');
+    // no universe to travel in: the header links go back to the real pages (Header.astro)
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('header.bar a[data-page]'))
+      a.setAttribute('href', a.dataset.page as string);
+  };
   if (!webgl()) {
     fail();
     return;

@@ -788,7 +788,7 @@ body.home {
   font-size: 12px;
   color: var(--accent);
 }
-.cpanel .go {
+:is(.cpanel, .reader) .go {
   display: inline-flex;
   padding: 14px 16px;
   font-size: 13px;
@@ -798,12 +798,219 @@ body.home {
     background 0.2s,
     transform 0.15s;
 }
-.cpanel .go:hover {
+:is(.cpanel, .reader) .go:hover {
   background: var(--accent-fill);
   transform: translateY(-1px);
 }
-.cpanel .go:active {
+:is(.cpanel, .reader) .go:active {
   transform: translateY(1px);
+}
+/* the reader window: the full text over the universe, which dims behind it and holds still */
+.reader {
+  width: min(960px, calc(100vw - 2 * var(--pad)));
+  /* a modal dialog is pinned top and bottom: auto would stretch it */
+  height: fit-content;
+  min-height: min(420px, 86svh);
+  max-width: none;
+  max-height: min(86svh, 980px);
+  margin: auto;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.reader:not([open]) {
+  display: none;
+}
+.reader::backdrop {
+  background: rgb(7 8 11 / 0.74);
+}
+.reader[open] {
+  animation: reader-in 0.22s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+.reader[open]::backdrop {
+  animation: reader-dim 0.3s ease-out;
+}
+@keyframes reader-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes reader-dim {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader[open],
+  .reader[open]::backdrop {
+    animation: none;
+  }
+}
+.reader .rbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 0 8px 0 20px;
+  border-bottom: 1px solid var(--border);
+  font: var(--fs-xs) / 1.3 var(--font-mono);
+  color: var(--dim);
+}
+.reader .crumb {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.reader .crumb b {
+  font-weight: 400;
+  color: var(--accent);
+}
+.reader .ract {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.reader .ract > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.reader .ract > :hover {
+  color: var(--fg);
+}
+.reader .ract > [hidden] {
+  display: none;
+}
+.reader .rbody {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 0 56px;
+  outline: none;
+}
+/* a page's own top spacing makes room for the site header; the window has none */
+.reader .rbody .page-top {
+  padding-top: 32px;
+}
+.reader .rbody section.block {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.reader .rbody .sec-head {
+  margin-top: 0;
+}
+.reader .rstatus {
+  padding: 32px var(--pad);
+  color: var(--muted);
+  font: var(--fs-sm) / 1.6 var(--font-mono);
+}
+.reader .rstatus a {
+  color: var(--accent);
+}
+/* a system without a page of its own: its name and what orbits it */
+.reader .rsys {
+  padding: 32px var(--pad) 0;
+  max-width: 640px;
+}
+.reader .rsys .k {
+  margin: 0 0 10px;
+  font: 11px / 1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.reader .rsys h2 {
+  margin: 0 0 28px;
+  font: 600 clamp(36px, 6vw, 64px) / 0.95 var(--display);
+  font-stretch: 78%;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.reader .rsys .rows {
+  list-style: none;
+  margin: 0 0 32px;
+  padding: 0;
+  font-size: var(--fs-sm);
+}
+.reader .rsys .rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.reader .rsys .rows li > * {
+  padding: 13px 0;
+}
+.reader .rsys .rows li > :last-child {
+  color: var(--dim);
+}
+.reader .rsys .rows a {
+  color: var(--fg);
+  transition: color 0.2s;
+}
+.reader .rsys .rows a:hover {
+  color: var(--accent);
+}
+.reader .rsys > p {
+  color: var(--muted);
+  font: var(--fs-md) / 1.6 var(--font-sans);
+}
+/* while the window is open the section's panel slides out and the dock drops away, so only the
+   window stands over the galaxy; both come back when it closes */
+.dock {
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.7, 0.1, 1),
+    opacity 0.3s;
+}
+.reading .cpanel.open {
+  transform: translateX(100%);
+}
+.reading .dock {
+  transform: translateY(100%);
+  opacity: 0;
+}
+@media (max-width: 767px) {
+  .reading .cpanel.open {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cpanel,
+  .dock {
+    transition: none;
+  }
+}
+@media (max-width: 767px) {
+  .reader {
+    width: 100vw;
+    height: 100svh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .reader .rbar {
+    padding-left: var(--pad);
+  }
+  .reader [data-reader-page] {
+    display: none;
+  }
 }
 @media (max-width: 1023px) {
   .js .hint {

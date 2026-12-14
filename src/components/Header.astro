@@ -7,11 +7,14 @@ type Props = { locale: Locale; alternates: Partial<Record<Locale, string>> };
 const { locale, alternates } = Astro.props;
 
 const path = Astro.url.pathname.replace(/\/?$/, '/');
+// `route`: the galaxy the link travels to in the home's universe (the reader window opens there).
+// The hrefs are the real pages, so without WebGL (or JS) the links still work.
 const links = [
-  { href: localizePath('/projects', locale), label: t(locale, 'nav.projects') },
-  { href: localizePath('/about', locale), label: t(locale, 'nav.about') },
-  { href: '#contact', label: t(locale, 'nav.contact') },
+  { href: localizePath('/projects', locale), label: t(locale, 'nav.projects'), route: 'projects' },
+  { href: localizePath('/about', locale), label: t(locale, 'nav.about'), route: 'about' },
+  { href: '#contact', label: t(locale, 'nav.contact'), route: 'contact' },
 ];
+const home = localizePath('/', locale);
 ---
 
 <header class="bar">
@@ -19,7 +22,11 @@ const links = [
   <nav aria-label="Primary">
     {
       links.map((l) => (
-        <a href={l.href} aria-current={path.startsWith(l.href) ? 'page' : undefined}>
+        <a
+          href={l.href}
+          data-route={`${home}#${l.route}`}
+          aria-current={path.startsWith(l.href) ? 'page' : undefined}
+        >
           /{l.label.toLowerCase()}
         </a>
       ))
@@ -30,3 +37,12 @@ const links = [
     <LangSwitch locale={locale} alternates={alternates} />
   </div>
 </header>
+
+<script is:inline>
+  // With WebGL2 the universe can take the visitor there: the header links travel to the galaxy.
+  if (window.WebGL2RenderingContext)
+    for (const a of document.querySelectorAll('header.bar a[data-route]')) {
+      a.dataset.page = a.getAttribute('href');
+      a.setAttribute('href', a.dataset.route);
+    }
+</script>
