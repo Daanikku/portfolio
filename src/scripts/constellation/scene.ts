@@ -26,7 +26,7 @@ import {
   spiral,
   systemsOf,
 } from './layout';
-import { createReader, type ReaderView } from './reader';
+import { createReader, type Porthole, type ReaderView } from './reader';
 import { pageFor, parseHash, type Route, routeOfLink, sameRoute, toHash } from './route';
 import { planRun, type RunEvent, scheduleRun } from './run';
 
@@ -199,6 +199,11 @@ const sm = (a: number, b: number, t: number) => {
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const easeBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
+const lerp = THREE.MathUtils.lerp;
+/** The closed porthole's badge: its centre from the porthole's left edge, and its outer orbit's
+ * radius (px). The porthole's title moves right to make room (global.css, .rport). */
+const BADGE_X = 40;
+const BADGE_R = 18;
 
 function glyphAtlas(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -1093,6 +1098,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     onClose(quiet) {
       const r = reading;
       reading = null;
+      // the porthole held the system: back to where it rests beside its panel
+      aim();
       setRunning();
       if (quiet) return;
       // the visitor closed it: the URL forgets the route, the reader stays where they are
@@ -1119,7 +1126,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       : config.hrefs[r.sec]?.startsWith('/')
         ? config.hrefs[r.sec]
         : undefined;
-    const view = { crumb, title, up: !!r.sys, href };
+    const kind = r.sec === 'projects' ? 'project' : r.sec === 'stack' ? 'tool' : 'item';
+    // a system's window opens its head onto the system (the frame loop keeps it in view)
+    const port = r.sys ? { kicker: `${name} · ${config.copy.kinds[kind]}` } : undefined;
+    const view = { crumb, title, up: !!r.sys, href, port };
     if (page) return { ...view, page };
     const box = document.createElement('div');
     box.className = 'rsys';
@@ -1142,7 +1152,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     }
     const D = detail(i);
     const sys = D.systems.find((x) => x.label === r.sys);
-    const kind = r.sec === 'projects' ? 'project' : r.sec === 'stack' ? 'tool' : 'item';
     box.append(el('p', `${name} · ${config.copy.kinds[kind]}`, 'k'), el('h2', r.sys));
     if (sys) {
       const orbit = orbitFor(r.sec, sys, D.systems, config.uses, (t) => config.tools[t] ?? t);
@@ -1485,8 +1494,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   let onScreen = true;
   let raf = 0;
   let t0 = performance.now();
-  // the reader window holds the universe still behind it: one dimmed frame, no GPU work
-  const running = () => visible && onScreen && !reader.isOpen;
+  // the reader window holds the universe still behind it (one dimmed frame, no GPU work), but
+  // a system's window keeps its system alive in the porthole
+  const running = () => visible && onScreen && (!reader.isOpen || !!reader.port);
   const setRunning = () => {
     hero.dataset.running = String(running());
     if (running() && !raf) {
@@ -1507,6 +1517,21 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   ro.observe(hero);
   resize();
 
+  /** Frames the system in the reader's porthole: centred in it and sized to it while it is
+   * open, a badge at its left end once reading has closed it. */
+  const TAN = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  function framePort({ rect, k }: Porthole) {
+    const h = hero.getBoundingClientRect();
+    const x = lerp(rect.left + rect.width / 2, rect.left + BADGE_X, k) - h.left;
+    const y = rect.top + rect.height * lerp(0.42, 0.5, k) - h.top;
+    // the outer orbit's radius on screen
+    const px = lerp(Math.min(rect.height * 0.68, rect.width * 0.34), BADGE_R, k);
+    const R = planets.at(-1)?.r ?? 8;
+    goal.r = (R * H) / (2 * px * TAN);
+    goal.ox = W / 2 - x;
+    goal.oy = H / 2 - y;
+  }
+
   function frame(now: number) {
     raf = 0;
     const raw = (now - t0) / 1000;
@@ -1516,6 +1541,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     const time = shared.uTime.value;
     // the jumps play clean: the name and the overlay text step aside until the camera lands
     hero.classList.toggle('is-moving', anim !== null);
+    const port = state.lv === 2 && !anim ? reader.port : null;
+    if (port) framePort(port);
 
     if (anim) {
       anim.t = Math.min(1, anim.t + Math.min(0.25, raw) / anim.dur);
@@ -1536,11 +1563,12 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         if (!reduce && Math.abs(rig.vt) < 0.0004)
           rig.th += dt * (state.lv === 0 ? 0.03 : state.lv === 1 ? 0.012 : 0.03);
       }
-      const k = reduce ? 1 : 1 - 0.025 ** dt;
-      rig.r += (goal.r - rig.r) * k * (rig.r > 300 ? 0.55 : 1);
+      // the porthole follows the reader's scroll, so the camera follows it closely
+      const k = reduce ? 1 : 1 - (port ? 0.0004 : 0.025) ** dt;
+      rig.r += (goal.r - rig.r) * k * (rig.r > 300 && !port ? 0.55 : 1);
       if (state.lv === 1 && !reduce) galTime += dt;
     }
-    const k = reduce ? 1 : 1 - 0.03 ** dt;
+    const k = reduce ? 1 : 1 - (port ? 0.0004 : 0.03) ** dt;
     rig.ox += (goal.ox - rig.ox) * k;
     rig.oy += (goal.oy - rig.oy) * k;
     placeCamera();
@@ -1672,7 +1700,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         if (t.kind !== 'planet' || !t.p) continue;
         tmp.copy(t.p.pos).multiplyScalar(s).add(systemGroup.position);
         put(t.el, tmp, 'translate(10px, -50%)');
-        t.el.style.opacity = sm(0.6, 1, s).toFixed(3);
+        // a closed porthole is a badge: no names
+        t.el.style.opacity = (sm(0.6, 1, s) * (port ? 1 - sm(0.1, 0.5, port.k) : 1)).toFixed(3);
       }
     }
     canvas.style.cursor = dragging

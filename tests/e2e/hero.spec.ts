@@ -90,6 +90,12 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   await expect(reader.locator('.rsys h2')).toHaveText('llms');
   await expect(reader.locator('.rows li').first()).toContainText('agent-harness');
   await expect(page).toHaveURL(/#stack\/llms$/);
+  // its head is a porthole onto the system, which keeps running behind it
+  const port = reader.locator('[data-reader-port]');
+  await expect(port).toBeVisible();
+  await expect(port.locator('[data-port-title]')).toHaveText('llms');
+  await expect(reader.locator('[data-reader-shade]')).toBeVisible();
+  await expect(page.locator('.hero')).toHaveAttribute('data-running', 'true');
   await page.keyboard.press('Escape');
   await expect(reader).toBeHidden();
   await expect(page).toHaveURL(/\/en\/$/);
@@ -247,11 +253,20 @@ test.describe('reader window', () => {
     const reader = page.locator('dialog[data-reader]');
     await expect(reader).toBeVisible();
     await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
+    // a section's window has no porthole, and the universe holds still behind it
+    await expect(reader.locator('[data-reader-port]')).toBeHidden();
+    await expect(page.locator('.hero')).toHaveAttribute('data-running', 'false');
     await reader.locator('a[href="/en/projects/agent-harness/"]').first().click();
     await expect(page).toHaveURL(/#projects\/agent-harness$/);
     await expect(reader).toBeVisible();
     await expect(page.locator('.hero')).toHaveAttribute('data-lv', '2');
     await expect(reader.locator('h1')).toContainText(/agent harness/i);
+    // reading closes the porthole into a badge
+    const port = reader.locator('[data-reader-port]');
+    await expect(port).toBeVisible();
+    const open = (await port.boundingBox())?.height ?? 0;
+    await reader.locator('[data-reader-body]').evaluate((b) => b.scrollTo(0, 400));
+    await expect.poll(async () => (await port.boundingBox())?.height ?? 0).toBeLessThan(open / 2);
     await expect(reader.locator('[data-reader-up]')).toBeVisible();
     // "← galaxy" closes the window and climbs to the galaxy
     await reader.locator('[data-reader-up]').click();

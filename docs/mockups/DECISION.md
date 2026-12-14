@@ -1,3 +1,9 @@
+# Aterrizar en un sistema — decisión (2026-12-14)
+
+**Elegido:** idea C, "Mirilla" (`k-system-landing.html`). La ventana de un sistema tiene por cabecera una mirilla transparente con el sistema vivo y su nombre encima. Al leer, la mirilla se cierra en una franja y el sistema queda como insignia. Las ventanas de sección no cambian.
+
+---
+
 # Inicio v3 — universo (2026-12-09)
 
 **Elegido:** `i-universe.html`. Reemplaza el hero de "Inicio v2"; tokens, fuentes y dock no cambian.

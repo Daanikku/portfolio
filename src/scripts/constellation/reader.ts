@@ -22,7 +22,13 @@ export type ReaderView = {
   nodes?: Node[];
   /** The fallback page behind "open as a page"; none for contact, which has no page. */
   href?: string;
+  /** A system's window: its head is a porthole onto the system, under this kicker. */
+  port?: { kicker: string };
 };
+
+/** The porthole while a system's window is open: where it is, and how far reading has closed
+ * it (0 open, 1 a badge). The scene frames the system in it. */
+export type Porthole = { rect: DOMRect; k: number };
 
 export type Reader = {
   open(view: ReaderView): void;
@@ -30,6 +36,7 @@ export type Reader = {
   close(quiet?: boolean): void;
   prefetch(url: string): void;
   readonly isOpen: boolean;
+  readonly port: Porthole | null;
   readonly copy: ReaderCopy;
 };
 
@@ -47,6 +54,11 @@ export function createReader(
   const crumb = dialog.querySelector('[data-reader-crumb]') as HTMLElement;
   const up = dialog.querySelector('[data-reader-up]') as HTMLButtonElement;
   const pageLink = dialog.querySelector('[data-reader-page]') as HTMLAnchorElement;
+  const portEl = dialog.querySelector('[data-reader-port]') as HTMLElement;
+  const shade = dialog.querySelector('[data-reader-shade]') as HTMLElement;
+  /** How far reading has closed the porthole, and the scroll that closes it all the way. */
+  let k = 0;
+  const CLOSE_AT = 200;
   const cache = new Map<string, Promise<Document>>();
   let quiet = false;
   let token = 0;
@@ -108,6 +120,27 @@ export function createReader(
     return p;
   }
 
+  /** The shade dims the whole screen but the porthole: a rectangle with a rectangular hole. */
+  function cut() {
+    if (!dialog.classList.contains('port')) return;
+    const r = portEl.getBoundingClientRect();
+    const [x0, y0, x1, y1] = [r.left, r.top, r.right, r.bottom].map((v) => `${Math.round(v)}px`);
+    shade.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x0} ${y0}, ${x1} ${y0}, ${x1} ${y1}, ${x0} ${y1}, ${x0} ${y0})`;
+  }
+  function setK(v: number) {
+    k = v;
+    dialog.style.setProperty('--k', v.toFixed(3));
+    cut();
+  }
+  new ResizeObserver(cut).observe(dialog);
+  body.addEventListener(
+    'scroll',
+    () => {
+      if (dialog.classList.contains('port')) setK(Math.min(1, body.scrollTop / CLOSE_AT));
+    },
+    { passive: true },
+  );
+
   async function fill(view: ReaderView, n: number) {
     if (view.nodes) {
       body.replaceChildren(...view.nodes);
@@ -139,6 +172,12 @@ export function createReader(
     dialog.setAttribute('aria-label', view.title);
     crumb.style.setProperty('--n', String(crumb.textContent?.length ?? 0));
     up.hidden = !view.up;
+    dialog.classList.toggle('port', !!view.port);
+    portEl.hidden = !view.port;
+    if (view.port) {
+      (portEl.querySelector('[data-port-kicker]') as HTMLElement).textContent = view.port.kicker;
+      (portEl.querySelector('[data-port-title]') as HTMLElement).textContent = view.title;
+    }
     pageLink.hidden = !view.href;
     pageLink.href = view.href ?? '/';
     body.scrollTop = 0;
@@ -152,6 +191,7 @@ export function createReader(
       dialog.showModal();
       document.documentElement.classList.add('reading');
     }
+    setK(0);
     body.focus({ preventScroll: true });
     void fill(view, n);
   }
@@ -211,6 +251,10 @@ export function createReader(
     prefetch: (url) => void fetchDoc(url).catch(() => {}),
     get isOpen() {
       return dialog.open;
+    },
+    get port() {
+      if (!dialog.open || !dialog.classList.contains('port')) return null;
+      return { rect: portEl.getBoundingClientRect(), k };
     },
     copy,
   };

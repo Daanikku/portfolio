@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K — Aterrizar en un sistema: 4 ideas · Daniel Cardona</title>
+<meta name="description" content="Mockup: cuatro formas de relacionar el sistema (el mundo) con la ventana lectora al seleccionar un elemento de una galaxia.">
+<style>
+@font-face{font-family:"JetBrains Mono";src:url("../../public/fonts/jetbrains-mono-latin.woff2") format("woff2");font-weight:100 800}
+@font-face{font-family:"Instrument Sans";src:url("../../public/fonts/instrument-sans-latin.woff2") format("woff2");font-weight:400 700;font-stretch:75% 100%}
+@font-face{font-family:"Inter";src:url("../../public/fonts/inter-latin.woff2") format("woff2");font-weight:100 900}
+:root{
+  --bg:#07080b; --surface:#0c0e12; --surface-2:#12151b; --term:#090a0d; --fg:#e9edf2; --muted:#9aa3b0; --dim:#7a8392;
+  --border:#1b1f27; --grey:#4a515d; --accent:#c8f051; --signal:#e6ff2e; --on-accent:#0a0b0e;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  --sans:"Inter",system-ui,sans-serif;
+  --display:"Instrument Sans",system-ui,sans-serif;
+  --notes:360px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.55 var(--mono);overflow:hidden}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* ---------- page: stage + notes (the notes are not part of the design) ---------- */
+.page{display:grid;grid-template-columns:1fr var(--notes);height:100%}
+.stage{position:relative;overflow:hidden;background:var(--bg);border-right:1px solid var(--border)}
+#field{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hdr{position:absolute;inset:0 0 auto;z-index:6;display:flex;justify-content:space-between;align-items:center;height:52px;padding:0 24px;
+  font:12px/1 var(--mono);color:var(--muted);pointer-events:none}
+.hdr b{color:var(--fg);font-weight:500}
+.hdr nav{display:flex;gap:18px}
+.notes{display:flex;flex-direction:column;gap:18px;padding:22px 22px 24px;overflow:auto;background:var(--surface)}
+.notes .k{margin:0;font:11px/1 var(--mono);color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--border)}
+.seg button{min-height:44px;background:none;border:0;border-right:1px solid var(--border);color:var(--muted);cursor:pointer;transition:color .2s,background .2s}
+.seg button:last-child{border-right:0}
+.seg button:hover{color:var(--fg)}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.row{display:flex;gap:8px}
+.row button{flex:1;min-height:44px;background:var(--surface-2);border:1px solid var(--border);color:var(--muted);cursor:pointer;transition:color .2s,border-color .2s,transform .15s}
+.row button:hover{color:var(--fg);border-color:var(--grey)}
+.row button:active{transform:translateY(1px)}
+.notes h1{margin:0;font:600 30px/1 var(--display);font-stretch:78%;text-transform:uppercase;letter-spacing:.02em}
+.notes p{margin:0;font:13.5px/1.6 var(--sans);color:var(--muted)}
+.notes p b{color:var(--fg);font-weight:500}
+.notes ol{margin:0;padding-left:18px;font:13px/1.55 var(--sans);color:var(--muted)}
+.notes ol li{margin-bottom:6px}
+.notes dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font:12px/1.45 var(--mono)}
+.notes dt{color:var(--dim)} .notes dd{margin:0;color:var(--fg)}
+.problem{padding:12px 14px;border:1px dashed var(--grey);font:12.5px/1.55 var(--sans);color:var(--muted)}
+.problem b{color:var(--fg);font-weight:500}
+
+/* ---------- the reader window (as in global.css) ---------- */
+.dim{position:absolute;inset:0;z-index:3;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .4s}
+.win{position:absolute;z-index:4;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  overflow:hidden;opacity:0;pointer-events:none}
+.win.on{opacity:1;pointer-events:auto}
+.rbar{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:0 10px 0 16px;border-bottom:1px solid var(--border);
+  background:var(--surface);font:11.5px/1 var(--mono);color:var(--dim);flex:none;position:relative;z-index:2}
+.rbar b{color:var(--accent);font-weight:400}
+.ract{display:flex;gap:4px;white-space:nowrap}
+.rbar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ract span{display:inline-flex;align-items:center;min-height:30px;padding:0 9px;border:1px solid transparent;color:var(--muted)}
+.ract span:hover{border-color:var(--grey);color:var(--fg)}
+.rbody{position:relative;flex:1;overflow:auto;padding:30px 40px 60px;scrollbar-width:thin;scrollbar-color:var(--grey) transparent}
+.rbody .kick{margin:0 0 14px;font:11px/1 var(--mono);letter-spacing:.1em;color:var(--dim);text-transform:uppercase}
+.rbody .kick a{color:var(--accent)}
+.rbody h2{margin:0 0 14px;font:700 clamp(36px,4.2vw,58px)/.9 var(--display);font-stretch:76%;text-transform:uppercase;letter-spacing:.01em}
+.rbody .lede{max-width:56ch;margin:0 0 18px;font:14px/1.6 var(--mono);color:var(--muted)}
+.rbody .meta{display:flex;flex-wrap:wrap;align-items:end;gap:10px 24px;margin:0 0 30px}
+.rbody .metric b{display:block;font:600 18px/1 var(--mono);color:var(--accent)}
+.rbody .metric small{font:11px/1 var(--mono);color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:0 9px;border:1px solid var(--border);font:11.5px/1 var(--mono);color:var(--muted);
+  transition:border-color .2s,color .2s,background .2s}
+.chip i{width:6px;height:6px;border-radius:50%;background:var(--grey);transition:background .2s}
+.chip.lit{border-color:var(--accent);color:var(--fg)} .chip.lit i{background:var(--accent)}
+.rbody h3{margin:34px 0 10px;font:700 30px/1 var(--display);font-stretch:76%;text-transform:uppercase}
+.rbody p.t{max-width:64ch;margin:0 0 12px;font:15px/1.65 var(--sans);color:#c9d0d9}
+
+/* ---------- B: the line the window parts from ---------- */
+.span{position:absolute;z-index:5;height:2px;background:var(--accent);box-shadow:0 0 12px var(--accent);transform-origin:left center;opacity:0;pointer-events:none}
+
+/* ---------- C: the porthole ---------- */
+.win.port{background:none;box-shadow:0 0 0 200vmax rgb(7 8 11 / .62)}
+.win.port .rbody{background:var(--surface)}
+.porthole{position:relative;flex:none;height:var(--ph,300px);border-bottom:1px solid var(--border);background:radial-gradient(ellipse at 50% 55%,transparent 40%,rgb(12 14 18 / .55))}
+.porthole .ttl{position:absolute;left:40px;bottom:18px;right:40px;display:flex;justify-content:space-between;align-items:end;gap:20px}
+.porthole .ttl h2{margin:0;font:700 56px/.9 var(--display);font-stretch:76%;text-transform:uppercase;letter-spacing:.01em}
+.porthole .kick{margin:0 0 10px;font:11px/1 var(--mono);letter-spacing:.1em;color:var(--dim);text-transform:uppercase;overflow:hidden}
+.paper{background:var(--surface);padding:26px 40px 60px;min-height:100%}
+
+/* ---------- D: the dossier card ---------- */
+.card{position:absolute;z-index:4;width:340px;padding:18px 18px 16px;background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s cubic-bezier(.2,.7,.1,1);pointer-events:none}
+.card.on{opacity:1;transform:none;pointer-events:auto}
+.card .kick{margin:0 0 10px;font:11px/1 var(--mono);letter-spacing:.1em;color:var(--dim);text-transform:uppercase}
+.card h2{margin:0 0 8px;font:700 30px/.95 var(--display);font-stretch:76%;text-transform:uppercase}
+.card p{margin:0 0 14px;font:13px/1.55 var(--sans);color:var(--muted)}
+.card .metric{margin:0 0 14px}
+.card .metric b{display:block;font:600 15px/1 var(--mono);color:var(--accent)}
+.card .metric small{font:11px/1 var(--mono);color:var(--dim)}
+.card .chips{margin:0 0 16px}
+.card .go{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;padding:0 14px;background:var(--accent);border:0;
+  color:var(--on-accent);font:500 13px/1 var(--mono);cursor:pointer;transition:transform .15s,background .2s}
+.card .go:hover{transform:translateY(-1px);background:var(--signal)}
+.card .go:active{transform:translateY(1px)}
+.card .go kbd{font:11px/1 var(--mono);opacity:.7}
+.morph{position:absolute;z-index:5;border:1px solid var(--border);border-radius:10px;background:var(--surface);pointer-events:none;opacity:0}
+
+.cue{position:absolute;z-index:6;left:50%;bottom:22px;transform:translateX(-50%);padding:8px 12px;border:1px solid var(--border);background:var(--surface);
+  font:11.5px/1 var(--mono);color:var(--dim);opacity:0;transition:opacity .3s}
+.cue.on{opacity:1}
+
+@media (max-width:1100px){:root{--notes:300px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="stage" id="stage">
+    <canvas id="field" aria-hidden="true"></canvas>
+    <div class="hdr"><b>daniel cardona</b><nav><span>/projects</span><span>/about</span><span>/contact</span></nav><span>open to work · en / es</span></div>
+    <div class="dim" id="dim"></div>
+    <i class="span" id="span"></i>
+    <i class="morph" id="morph"></i>
+
+    <!-- D: the dossier on the star -->
+    <aside class="card" id="card" aria-label="crispness-model">
+      <p class="kick">projects · project · 2026</p>
+      <h2>Crispness model</h2>
+      <p>Predicting potato-chip crispness from baking temperature. 150 phone-measured samples, 8 models compared, and a desktop app.</p>
+      <div class="metric"><b>1.07 dB · cubic</b><small>best cross-validated RMSE</small></div>
+      <div class="chips" data-chips></div>
+      <button class="go" type="button" id="cardGo">read the case study → <kbd>enter</kbd></button>
+    </aside>
+
+    <!-- the reader window -->
+    <section class="win" id="win" aria-label="crispness-model">
+      <div class="rbar"><span>universe / projects / <b>crispness-model</b></span>
+        <span class="ract"><span>← galaxy</span><span>open as a page ↗</span><span>esc ✕</span></span></div>
+      <div class="rbody" id="rbody"></div>
+    </section>
+    <p class="cue" id="cue"></p>
+  </div>
+
+  <aside class="notes">
+    <p class="k">K · aterrizar en un sistema</p>
+    <div class="seg" role="group" aria-label="Idea">
+      <button type="button" data-idea="A" aria-pressed="true">A</button>
+      <button type="button" data-idea="B" aria-pressed="false">B</button>
+      <button type="button" data-idea="C" aria-pressed="false">C</button>
+      <button type="button" data-idea="D" aria-pressed="false">D</button>
+    </div>
+    <div class="row"><button type="button" id="replay">↻ repetir</button><button type="button" id="now">ver estado final</button></div>
+    <h1 id="nTitle"></h1>
+    <p id="nLede"></p>
+    <ol id="nSteps"></ol>
+    <dl id="nDl"></dl>
+    <p class="problem"><b>Hoy:</b> la galaxia cae en el pozo, el sistema florece y, en el mismo instante en que aterriza, la ventana lo tapa al 74 % de oscuridad. El mundo al que viajaste no se llega a ver y la ventana no dice de dónde salió.</p>
+  </aside>
+</div>
+
+<script>
+const IDEAS = {
+  A: {
+    title: 'Órbita lateral',
+    lede: 'El sistema no se tapa: la cámara lo corre a la izquierda y la ventana se acopla a la derecha como su ficha. <b>El mundo es el índice, la ventana el texto.</b> Las herramientas del texto y los planetas son la misma cosa: pasar por una ilumina la otra.',
+    steps: ['El pozo gravitacional termina con el sistema en el tercio izquierdo (offset de cámara, como ya hace aim()).', 'La ventana entra desde el borde derecho, sin fondo oscuro: la escena sigue a 100 % y sigue orbitando, más lenta.', 'Hover en un chip del texto ↔ el planeta se enciende y un hilo los une. Clic en un planeta = viajar a ese sistema.'],
+    dl: [['Coherencia', 'alta: lado a lado, nada se oculta'], ['Cambio en scene.ts', 'medio: offset nuevo, puente chip↔planeta'], ['Móvil', 'sistema arriba (30 %), hoja abajo'], ['Riesgo', 'el render no se pausa: coste de GPU']],
+  },
+  B: {
+    title: 'Nace de la estrella',
+    lede: 'La ventana ya se abre como un span de traza. Aquí <b>el span arranca en la estrella del sistema</b>: la línea lima sale de </> y se abre en la ventana, con los anillos alrededor como marco. Al cerrar, se pliega de vuelta a la estrella.',
+    steps: ['El sistema aterriza centrado y crece hasta que sus órbitas exteriores rebasan el tamaño de la ventana.', 'La estrella pulsa; de ella sale la línea lima, que se estira y se parte en la ventana (la animación actual, con origen en la estrella).', 'Fondo atenuado solo al 35 %: los planetas siguen girando alrededor y por detrás del borde.'],
+    dl: [['Coherencia', 'alta: la ventana es el interior de la estrella'], ['Cambio en scene.ts', 'bajo: origen de la animación + escala'], ['Móvil', 'la línea nace igual, ventana casi a pantalla'], ['Riesgo', 'los anillos tapados por la ventana se leen menos']],
+  },
+  C: {
+    title: 'Mirilla',
+    lede: 'La ventana trae el mundo dentro: <b>su cabecera es una mirilla transparente</b> por la que se ve el sistema vivo, con el título encima. Al bajar a leer, la mirilla se cierra a una franja y el sistema queda como insignia.',
+    steps: ['El pozo termina con el sistema encuadrado justo donde estará la cabecera de la ventana.', 'La ventana se abre alrededor: el marco, la barra y el papel suben desde abajo; la cabecera queda hueca.', 'Al hacer scroll, la mirilla pasa de 300 px a 64 px (el demo baja solo a los 2 s).'],
+    dl: [['Coherencia', 'muy alta: el mundo es la portada del texto'], ['Cambio en scene.ts', 'medio-alto: encuadre ligado al scroll'], ['Móvil', 'mirilla de 200 px, mismo cierre'], ['Riesgo', 'texto sobre escena viva: contraste']],
+  },
+  D: {
+    title: 'Dos tiempos',
+    lede: 'Seleccionar es <b>aterrizar</b>, no leer. El sistema queda a la vista con una ficha anclada a la estrella (resumen, métrica, órbita). "Read the case study" convierte esa ficha en la ventana. Un enlace con hash (#projects/…) sigue abriendo directo.',
+    steps: ['El sistema aterriza; un hilo sale de la estrella y la ficha aparece junto a ella.', 'La ficha ya es la información: qué es, la cifra, con qué se hizo. Enter o el botón para leer todo.', 'La ficha se expande (shared element) hasta ser la ventana; al cerrar, vuelve a encogerse en la ficha.'],
+    dl: [['Coherencia', 'alta: primero el lugar, luego el texto'], ['Cambio en scene.ts', 'medio: ficha nueva, morph de ventana'], ['Móvil', 'ficha como hoja inferior (ya existe #p-system)'], ['Riesgo', 'un clic más para leer']],
+  },
+};
+
+const TOOLS = ['python', 'scikit-learn', 'numpy', 'pandas', 'matplotlib'];
+const BODY = `
+  <p class="kick">case study · <a>← all projects</a></p>
+  <h2>Crispness model</h2>
+  <p class="lede">Predicting potato-chip crispness from baking temperature. 150 phone-measured samples, 8 models compared, and a desktop app.</p>
+  <div class="meta"><div class="metric"><b>1.07 dB · cubic</b><small>best cross-validated RMSE</small></div><div class="chips" data-chips></div></div>
+  <h3>TL;DR</h3>
+  <p class="t">How crisp is a potato slice, given how hot it was baked? A cubic polynomial predicts it within 1.07 dB under cross-validation, 19% better than a straight line. The tree models looked better, but only because they memorised the data.</p>
+  <h3>Problem</h3>
+  <p class="t">A team project for the Modelling course (Challenge 1, March 2026). The question: does baking temperature predict crispness well enough to model it, and which kind of model does it best?</p>
+  <h3>Data</h3>
+  <p class="t">Thin potato slices baked in an air fryer at 80 to 185 °C. Crispness is the peak loudness of the snap, measured 2 cm from a phone microphone: 150 measurements at 106 temperatures, from 32 to 56 dB.</p>
+  <h3>Models</h3>
+  <p class="t">A Tkinter desktop app loads the CSV, trains eight models, plots them and exports a PDF report.</p>`;
+
+const $ = (s) => document.querySelector(s);
+const stage = $('#stage'), cv = $('#field'), ctx = cv.getContext('2d');
+const win = $('#win'), rbody = $('#rbody'), dim = $('#dim'), span = $('#span'), card = $('#card'), morph = $('#morph'), cue = $('#cue');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W = 0, H = 0, DPR = 1, FL = .34, cK = 0;
+let idea = 'A';
+let lit = -1;            // the lit planet (A: chip hover)
+
+function chipsHTML() {
+  return TOOLS.map((t, i) => `<span class="chip" data-i="${i}"><i></i>${t}</span>`).join('');
+}
+card.querySelector('[data-chips]').innerHTML = chipsHTML();
+
+// ---------------------------------------------------------------- field
+const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+const GLYPHS = '{}<>/;=()[]01λ*#'.split('');
+const stars = Array.from({ length: 260 }, () => ({ x: rnd(), y: rnd(), r: rnd() * 1.1 + .2, a: rnd() * .5 + .15 }));
+const gal = Array.from({ length: 1100 }, () => {
+  const arm = rnd() < .5 ? 0 : 1, u = Math.pow(rnd(), .8);
+  return { arm, u, j: (rnd() - .5) * (0.25 + u * .5), g: rnd() < .45 ? GLYPHS[(rnd() * GLYPHS.length) | 0] : null,
+    s: rnd() * 1.2 + .4, lime: rnd() < .12, a: rnd() * .5 + .3 };
+});
+const belt = Array.from({ length: 120 }, () => ({ t: rnd() * Math.PI * 2, r: 26 + rnd() * 16, y: (rnd() - .5) * 4, g: GLYPHS[(rnd() * GLYPHS.length) | 0], lime: rnd() < .3 }));
+const planets = TOOLS.map((label, j) => ({ label, r: 74 + j * 38, rot: [-.14, .1, -.22, .16, -.05][j], phase: rnd() * 6.28, speed: 1.2 / Math.pow((74 + j * 38) / 80, 1.5) }));
+
+function resize() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  W = stage.clientWidth; H = stage.clientHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  layout(true);
+}
+
+// ---------------------------------------------------------------- timeline
+// p: 0..1 swirl (1.9 s) · q: 0..1 the idea's own phase (1.2 s) · scroll (C)
+const T = { start: 0, swirl: 1.9, phase: 1.4 };
+let t0 = performance.now(), sysT = 0, last = t0;
+const ease = (x) => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+const easeBack = (x) => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// geometry per idea, recomputed on resize: where the system lands, its scale, the window box
+let G = {};
+function layout() {
+  const pad = 24, top = 64;
+  const chip = { x: W * .42, y: H * .56 };          // the system's chip in the galaxy
+  const galC = { x: W * .5, y: H * .5 };
+  const base = { galC, chip };
+  if (idea === 'A') {
+    const ww = Math.min(600, W * .5);
+    const room = W - ww - pad * 3;
+    G = { ...base, sys: { x: pad + room / 2, y: H * .54 }, scale: Math.min(1.1, room / 620),
+      win: { x: W - ww - pad, y: top, w: ww, h: H - top - pad }, dim: 0 };
+  } else if (idea === 'B') {
+    const ww = Math.min(700, W - 220), wh = Math.min(540, H - 170);
+    G = { ...base, sys: { x: W / 2, y: H / 2 + 8 }, scale: 1, big: (ww * .7) / 226, flat: .74,
+      win: { x: (W - ww) / 2, y: (H - wh) / 2 + 8, w: ww, h: wh }, dim: .2 };
+  } else if (idea === 'C') {
+    const ww = Math.min(860, W - 80), wh = H - top - pad;
+    G = { ...base, sys: { x: W / 2, y: top + 44 + 150 }, scale: .95, port: true,
+      win: { x: (W - ww) / 2, y: top, w: ww, h: wh }, dim: 0 };
+  } else {
+    G = { ...base, sys: { x: W * .36, y: H * .54 }, scale: .95,
+      card: { x: W * .36 + 230, y: H * .54 - 190 },
+      win: { x: (W - Math.min(860, W - 80)) / 2, y: 64, w: Math.min(860, W - 80), h: H - 88 }, dim: .6 };
+  }
+  placeWin();
+}
+function placeWin() {
+  const b = G.win;
+  Object.assign(win.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' });
+  if (G.card) Object.assign(card.style, { left: Math.min(G.card.x, W - 360) + 'px', top: G.card.y + 'px' });
+}
+
+function buildWin() {
+  win.className = 'win';
+  win.style.clipPath = '';
+  win.style.transform = '';
+  win.style.transition = '';
+  win.querySelector('#ph')?.remove();
+  cK = 0;
+  if (idea === 'C') {
+    win.classList.add('port');
+    rbody.insertAdjacentHTML('beforebegin', `<div class="porthole" id="ph"><div class="ttl"><div><p class="kick">case study · <a style="color:var(--accent)">← all projects</a></p><h2>Crispness model</h2></div></div></div>`);
+    rbody.innerHTML = BODY.replace(/<p class="kick">.*?<\/p>\s*<h2>.*?<\/h2>/s, '');
+  } else rbody.innerHTML = BODY;
+  rbody.scrollTop = 0;
+  rbody.querySelectorAll('[data-chips]').forEach((c) => (c.innerHTML = chipsHTML()));
+  for (const c of [...rbody.querySelectorAll('.chip'), ...card.querySelectorAll('.chip')]) {
+    c.addEventListener('mouseenter', () => setLit(+c.dataset.i, true));
+    c.addEventListener('mouseleave', () => setLit(-1, true));
+  }
+}
+let userLit = false;
+function setLit(i, user) {
+  if (user) userLit = i >= 0;
+  lit = i;
+  document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('lit', +c.dataset.i === i));
+}
+
+// ---------------------------------------------------------------- choreography
+let phaseDone = false;
+function replay(final = false) {
+  layout();
+  buildWin();
+  win.classList.remove('on');
+  card.classList.remove('on');
+  dim.style.opacity = 0;
+  span.style.opacity = 0;
+  morph.style.opacity = 0;
+  cue.classList.remove('on');
+  setLit(-1);
+  phaseDone = false;
+  dStage = 0;
+  t0 = performance.now() - (final || reduce ? 99999 : 0);
+}
+
+let dStage = 0; // D: 0 landing · 1 card · 2 window
+function phase(q, now) {
+  // q: 0..1 after the system lands
+  const b = G.win;
+  if (idea === 'A') {
+    const k = easeOut(sm(0, .7, q));
+    win.classList.add('on');
+    win.style.transform = `translateX(${(1 - k) * (b.w + 40)}px)`;
+    dim.style.opacity = 0;
+    if (q >= 1 && !userLit) setLit(Math.floor(now / 1600) % TOOLS.length); // demo: cycles the bridge
+  } else if (idea === 'B') {
+    // the line leaves the star, reaches the window's width, then parts into it
+    const s = G.sys;
+    const k1 = easeOut(sm(.1, .45, q)), k2 = ease(sm(.45, .85, q));
+    dim.style.opacity = G.dim * sm(0, .4, q);
+    span.style.opacity = q < .9 ? 1 : 1 - sm(.9, 1, q);
+    const len = b.w * k1;
+    const half = (b.h / 2) * k2;
+    span.style.left = s.x - len / 2 + 'px'; span.style.width = len + 'px';
+    span.style.top = s.y - 1 - half + 'px';
+    span.style.boxShadow = `0 ${half * 2}px 0 var(--accent), 0 0 12px var(--accent)`;
+    if (k2 > 0) {
+      win.classList.add('on');
+      const ins = (1 - k2) * 50;
+      win.style.clipPath = `inset(${ins}% 0 ${ins}% 0 round 10px)`;
+    }
+  } else if (idea === 'C') {
+    const k = easeOut(sm(0, .8, q));
+    dim.style.opacity = G.dim * sm(0, .5, q);
+    win.classList.add('on');
+    // the frame closes in around the porthole: the paper rises from below
+    const paper = rbody;
+    const ph = win.querySelector('#ph');
+    win.style.borderColor = `rgba(200,240,81,${.4 * (1 - k)})`;
+    if (paper) paper.style.transform = `translateY(${(1 - k) * 120}px)`;
+    if (paper) paper.style.opacity = k;
+    if (ph) ph.querySelector('.ttl').style.opacity = sm(.4, 1, q);
+    win.querySelector('.rbar').style.opacity = k;
+    if (q >= 1 && !phaseDone) {
+      phaseDone = true;
+      cue.textContent = 'scroll: la mirilla se cierra';
+      cue.classList.add('on');
+      if (!reduce) setTimeout(() => { if (idea === 'C') smoothScroll(rbody, 340, 900); }, 1800);
+    }
+  } else {
+    if (dStage === 0) {
+      card.classList.add('on');
+      dStage = 1;
+      cue.textContent = 'pulsa "read the case study" (o Enter)';
+      cue.classList.add('on');
+    }
+  }
+}
+function smoothScroll(el, to, dur) {
+  const from = el.scrollTop, s = performance.now();
+  const step = (n) => { const k = clamp((n - s) / dur); el.scrollTop = from + (to - from) * ease(k); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+rbody.addEventListener('scroll', () => {
+  const ph = win.querySelector('#ph');
+  if (!ph) return;
+  const k = clamp(rbody.scrollTop / 260);
+  cK = k;
+  ph.style.transition = 'none';
+  ph.style.setProperty('--ph', lerp(300, 64, k) + 'px');
+  const h2 = ph.querySelector('h2'), kick = ph.querySelector('.kick');
+  h2.style.fontSize = lerp(56, 26, k) + 'px';
+  kick.style.opacity = 1 - k;
+  kick.style.height = (1 - k) * 21 + 'px';
+  ph.querySelector('.ttl').style.bottom = lerp(18, 16, k) + 'px';
+  ph.querySelector('.ttl').style.left = lerp(40, 92, k) + 'px';
+  if (k > .1) cue.classList.remove('on');
+});
+
+// D: the card becomes the window
+function openFromCard() {
+  if (idea !== 'D' || dStage !== 1) return;
+  dStage = 2;
+  cue.classList.remove('on');
+  const a = card.getBoundingClientRect(), s = stage.getBoundingClientRect(), b = G.win;
+  const from = { x: a.left - s.left, y: a.top - s.top, w: a.width, h: a.height };
+  card.classList.remove('on');
+  const dur = reduce ? 1 : 520, t = performance.now();
+  morph.style.opacity = 1;
+  const step = (n) => {
+    const k = ease(clamp((n - t) / dur));
+    Object.assign(morph.style, { left: lerp(from.x, b.x, k) + 'px', top: lerp(from.y, b.y, k) + 'px', width: lerp(from.w, b.w, k) + 'px', height: lerp(from.h, b.h, k) + 'px' });
+    dim.style.opacity = G.dim * k;
+    if (k < 1) requestAnimationFrame(step);
+    else { morph.style.opacity = 0; win.classList.add('on'); }
+  };
+  requestAnimationFrame(step);
+}
+$('#cardGo').addEventListener('click', openFromCard);
+addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && idea === 'D' && dStage === 1) openFromCard();
+  if (e.key === 'Escape') {
+    if (idea === 'D' && dStage === 2) { win.classList.remove('on'); dim.style.opacity = 0; card.classList.add('on'); dStage = 1; }
+    else replay(true);
+  }
+});
+
+// ---------------------------------------------------------------- draw
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const el = (now - t0) / 1000;
+  const p = clamp((el - .5) / T.swirl);                  // the gravity well
+  const q = clamp((el - .5 - T.swirl) / T.phase);        // the idea's own phase
+  // A keeps orbiting (slower), B and C orbit behind a dim, D orbits
+  sysT += dt * (idea === 'A' && q >= 1 ? .55 : 1);
+
+  ctx.clearRect(0, 0, W, H);
+  for (const s of stars) { ctx.globalAlpha = s.a; ctx.fillStyle = '#9aa3b0'; ctx.fillRect(s.x * W, s.y * H, s.r, s.r); }
+
+  // the galaxy spirals into the chip, which travels to where the system lands
+  if (G.port) { // C: the system sits in the porthole, and shrinks into its badge as it closes
+    const ph = lerp(300, 64, cK);
+    G.sys = { x: lerp(W / 2, G.win.x + 50, cK), y: G.win.y + 45 + ph / 2 };
+    G.scale = lerp(.95, .09, cK);
+  }
+  const F = { x: lerp(G.chip.x, G.sys.x, ease(sm(0, .8, p))), y: lerp(G.chip.y, G.sys.y, ease(sm(0, .8, p))) };
+  const sw = ease(sm(0, .72, p));
+  if (p < .999) {
+    const R = Math.min(W, H) * .44;
+    ctx.font = '10px "JetBrains Mono"';
+    for (const g of gal) {
+      const ang = g.arm * Math.PI + g.u * 4.4 + now / 9000 + sw * (1 - g.u) * 5;
+      const r = g.u * R;
+      let x = G.galC.x + Math.cos(ang + g.j) * r, y = G.galC.y + Math.sin(ang + g.j) * r * .62;
+      x = lerp(x, F.x, sw); y = lerp(y, F.y, sw);
+      ctx.globalAlpha = g.a * (1 - sw * .9);
+      ctx.fillStyle = g.lime ? '#c8f051' : '#9aa3b0';
+      if (g.g && sw < .6) ctx.fillText(g.g, x, y); else ctx.fillRect(x, y, g.s, g.s);
+    }
+    if (p < .05) { // the chip being picked
+      ctx.globalAlpha = 1;
+      chipAt(G.chip.x, G.chip.y, 'crispness-model', true);
+      ctx.globalAlpha = .9; chipAt(G.chip.x - 30, G.chip.y - 46, 'agent-harness', false);
+      ctx.globalAlpha = .9; chipAt(G.chip.x + 170, G.chip.y + 40, 'heim', false);
+      ctx.globalAlpha = 1;
+      ctx.font = '700 44px "Instrument Sans"'; ctx.fillStyle = '#e9edf2'; ctx.textAlign = 'center';
+      ctx.fillText('PROJECTS', G.galC.x, G.galC.y - 4); ctx.textAlign = 'left';
+    }
+  }
+  // the system blooms
+  const bloom = Math.max(0, easeBack(sm(.48, 1, p)));
+  // B: once the window parts, the system grows and tips toward the visitor, so its outer orbits frame the window
+  const grow = G.big ? ease(sm(.35, 1, q)) : 0;
+  FL = lerp(.34, G.flat ?? .34, grow);
+  if (p > .45) drawSystem(F.x, F.y, G.scale * bloom * lerp(1, G.big ?? 1, grow), now, q);
+
+  if (p >= 1) phase(q, now);
+  requestAnimationFrame(frame);
+}
+function chipAt(x, y, text, on) {
+  ctx.font = '12px "JetBrains Mono"';
+  const w = ctx.measureText(text).width + 30;
+  ctx.fillStyle = '#0c0e12'; ctx.strokeStyle = on ? '#c8f051' : '#1b1f27';
+  ctx.beginPath(); ctx.roundRect(x - 10, y - 14, w, 28, 14); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = on ? '#c8f051' : '#4a515d'; ctx.beginPath(); ctx.arc(x + 4, y, 3, 0, 7); ctx.fill();
+  ctx.fillStyle = on ? '#e9edf2' : '#9aa3b0'; ctx.fillText(text, x + 14, y + 4);
+}
+function planetPos(pl, cx, cy, s) {
+  const a = pl.phase + sysT * pl.speed * .35;
+  const x = Math.cos(a) * pl.r, y = Math.sin(a) * pl.r * FL;
+  const c = Math.cos(pl.rot), sn = Math.sin(pl.rot);
+  return { x: cx + (x * c - y * sn) * s, y: cy + (x * sn + y * c) * s, behind: Math.sin(a) < 0 };
+}
+function drawSystem(cx, cy, s, now, q) {
+  if (s <= .001) return;
+  // rings
+  for (const pl of planets) {
+    ctx.globalAlpha = G.big ? .45 : .22; ctx.strokeStyle = G.big && pl === planets[planets.length - 1] ? '#c8f051' : '#9aa3b0'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(cx, cy, pl.r * s, pl.r * FL * s, pl.rot, 0, Math.PI * 2); ctx.stroke();
+  }
+  // belt
+  ctx.font = `${Math.max(7, 9 * Math.min(s, 1.4))}px "JetBrains Mono"`;
+  for (const b of belt) {
+    const a = b.t + sysT * .25;
+    ctx.globalAlpha = .55; ctx.fillStyle = b.lime ? '#c8f051' : '#7a8392';
+    ctx.fillText(b.g, cx + Math.cos(a) * b.r * s, cy + (Math.sin(a) * b.r * .34 + b.y) * s);
+  }
+  // the star
+  const pulse = idea === 'B' ? 1 + .5 * Math.max(0, 1 - Math.abs(q - .08) / .08) : 1;
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 34 * s * pulse);
+  g.addColorStop(0, 'rgba(200,240,81,.55)'); g.addColorStop(1, 'rgba(200,240,81,0)');
+  ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 34 * s * pulse, 0, 7); ctx.fill();
+  ctx.font = `700 ${Math.round(16 * Math.min(1.6, s) * pulse)}px "JetBrains Mono"`; ctx.fillStyle = '#e6ff2e'; ctx.textAlign = 'center';
+  ctx.fillText('</>', cx, cy + 5 * Math.min(1.6, s)); ctx.textAlign = 'left';
+  // planets, spokes, names
+  planets.forEach((pl, j) => {
+    const P = planetPos(pl, cx, cy, s);
+    const on = j === lit;
+    ctx.globalAlpha = on ? .9 : .3; ctx.strokeStyle = on ? '#c8f051' : '#7a8392'; ctx.lineWidth = on ? 1.5 : 1;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(P.x, P.y); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.fillStyle = on ? '#c8f051' : '#e9edf2';
+    ctx.beginPath(); ctx.arc(P.x, P.y, on ? 6 : 4, 0, 7); ctx.fill();
+    if (on) { ctx.strokeStyle = 'rgba(200,240,81,.4)'; ctx.beginPath(); ctx.arc(P.x, P.y, 11, 0, 7); ctx.stroke(); }
+    if (s < .4) return; // a badge: no names
+    ctx.font = '11px "JetBrains Mono"'; ctx.fillStyle = on ? '#e9edf2' : '#9aa3b0';
+    ctx.fillText(pl.label, P.x + 10, P.y - 8);
+    ctx.fillStyle = '#7a8392'; ctx.fillText(' // tool', P.x + 10 + ctx.measureText(pl.label).width, P.y - 8);
+    if (on && idea === 'A' && q >= 1) bridge(P, j);
+  });
+  // D: the thread from the star to the card
+  if (idea === 'D' && dStage >= 1 && dStage < 2) {
+    const c = card.getBoundingClientRect(), st = stage.getBoundingClientRect();
+    ctx.globalAlpha = .7; ctx.strokeStyle = '#c8f051'; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.moveTo(cx + 14, cy - 10); ctx.lineTo(c.left - st.left, c.top - st.top + 40); ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.globalAlpha = 1;
+}
+// A: the thread between a chip in the text and its planet
+function bridge(P, j) {
+  const chip = rbody.querySelector(`.chip[data-i="${j}"]`);
+  if (!chip) return;
+  const c = chip.getBoundingClientRect(), st = stage.getBoundingClientRect();
+  const x = c.left - st.left, y = c.top - st.top + c.height / 2;
+  if (y < G.win.y + 44 || y > G.win.y + G.win.h) return;
+  ctx.globalAlpha = .55; ctx.strokeStyle = '#c8f051'; ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
+  ctx.beginPath(); ctx.moveTo(P.x + 6, P.y);
+  ctx.bezierCurveTo(lerp(P.x, x, .5), P.y, lerp(P.x, x, .5), y, G.win.x, y); ctx.stroke(); ctx.setLineDash([]);
+}
+
+// ---------------------------------------------------------------- notes
+function notes() {
+  const n = IDEAS[idea];
+  $('#nTitle').textContent = `${idea} · ${n.title}`;
+  $('#nLede').innerHTML = n.lede;
+  $('#nSteps').innerHTML = n.steps.map((s) => `<li>${s}</li>`).join('');
+  $('#nDl').innerHTML = n.dl.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+}
+document.querySelectorAll('[data-idea]').forEach((b) => b.addEventListener('click', () => {
+  idea = b.dataset.idea;
+  document.querySelectorAll('[data-idea]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  notes(); replay();
+}));
+$('#replay').addEventListener('click', () => replay());
+$('#now').addEventListener('click', () => replay(true));
+const q = new URLSearchParams(location.search);
+if (IDEAS[q.get('idea')]) { idea = q.get('idea'); document.querySelectorAll('[data-idea]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.idea === idea))); }
+new ResizeObserver(resize).observe(stage);
+notes();
+resize();
+replay(q.has('final'));
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

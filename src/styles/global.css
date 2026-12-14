@@ -1110,6 +1110,99 @@ body.home {
 .reader .rstatus a {
   color: var(--accent);
 }
+/* A system's window (.port): its head is a porthole onto the live system, which the scene frames
+   in it (docs/mockups/k-system-landing.html, C). The backdrop would dim the porthole too, so the
+   shade dims the screen instead, with the porthole cut out of it (reader.ts). Reading closes
+   the porthole into a badge: --k runs from 0 (open) to 1 (closed). */
+.reader .rshade,
+.reader .rport[hidden] {
+  display: none;
+}
+.reader.port {
+  height: min(86svh, 980px);
+}
+.reader.port::backdrop {
+  background: none;
+}
+.reader.port .rshade {
+  display: block;
+  position: fixed;
+  inset: 0;
+  background: rgb(7 8 11 / 0.74);
+  pointer-events: none;
+}
+.reader.port .rwin {
+  position: relative;
+  background: none;
+}
+.reader.port .rbar,
+.reader.port .rbody {
+  background: var(--surface);
+}
+.reader .rport {
+  --port-h: clamp(170px, 34svh, 320px);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: calc(var(--port-h) - var(--k, 0) * (var(--port-h) - 64px));
+  padding: 0 var(--pad) calc(20px - var(--k, 0) * 6px) calc(var(--pad) + var(--k, 0) * 52px);
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  /* a faint floor under the title, so it reads over the system */
+  background: linear-gradient(to top, rgb(12 14 18 / 0.88), rgb(12 14 18 / 0) 60%);
+}
+.reader .rport .pk {
+  height: calc((1 - var(--k, 0)) * 22px);
+  margin: 0;
+  overflow: hidden;
+  font: 11px / 1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+  opacity: calc(1 - var(--k, 0) * 2);
+}
+.reader .rport .pt {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 600 calc(clamp(36px, 6vw, 60px) * (1 - var(--k, 0) * 0.6)) / 0.95 var(--display);
+  font-stretch: 78%;
+  text-transform: uppercase;
+}
+/* the porthole carries the name: the text's own title stays for screen readers only */
+.reader.port .rbody .case-head h1,
+.reader.port .rsys > .k:first-child,
+.reader.port .rsys h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reader.port[open] .rshade {
+    animation: reader-dim 0.3s ease-out;
+  }
+  .reader.port.folding .rshade {
+    animation: reader-out 0.32s ease-in forwards;
+  }
+}
+@media (max-width: 767px) {
+  .reader.port {
+    height: 100svh;
+  }
+  .reader .rport {
+    --port-h: clamp(150px, 30svh, 240px);
+  }
+  /* the window fills the screen here, so the porthole would show the site's header through it */
+  .reading header.bar {
+    visibility: hidden;
+  }
+}
 /* a system without a page of its own: its name and what orbits it */
 .reader .rsys {
   padding: 32px var(--pad) 0;
