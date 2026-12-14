@@ -3,6 +3,7 @@
 // text, so the visitor reads without leaving the galaxy (src/scripts/constellation/reader.ts).
 // The standalone pages stay as the fallback; this only exists once the scene runs. It opens like
 // a trace span: a lime line drawn across, which parts into the window (global.css, .reader).
+// A system's window has a porthole for a head, through which its system stays in view.
 import { type Locale, t } from '../i18n';
 
 type Props = { locale: Locale };
@@ -17,6 +18,8 @@ const copy = {
 ---
 
 <dialog class="reader" data-reader data-copy={JSON.stringify(copy)}>
+  <!-- a system's window dims the universe around it, but not through its porthole -->
+  <i class="rshade" data-reader-shade aria-hidden="true"></i>
   <div class="rwin">
     <div class="rbar">
       <p class="crumb" data-reader-crumb></p>
@@ -27,6 +30,13 @@ const copy = {
           <span aria-hidden="true">esc ✕</span><span class="sr-only">{t(locale, 'reader.close')}</span>
         </button>
       </div>
+    </div>
+    <!-- a system's porthole: the window's head is open onto the live system, which the scene
+         frames in it; reading closes it into a badge (src/scripts/constellation/scene.ts) -->
+    <div class="rport" data-reader-port aria-hidden="true" hidden>
+      <span class="pm" data-port-mark></span>
+      <p class="pk" data-port-kicker></p>
+      <p class="pt" data-port-title></p>
     </div>
     <div class="rbody" data-reader-body tabindex="-1"></div>
   </div>

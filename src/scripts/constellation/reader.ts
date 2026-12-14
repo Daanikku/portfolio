@@ -22,7 +22,45 @@ export type ReaderView = {
   nodes?: Node[];
   /** The fallback page behind "open as a page"; none for contact, which has no page. */
   href?: string;
+  /** Its head is a porthole onto the system or galaxy, under this kicker; `mark`: a galaxy's
+   * bullet, its badge once reading has closed the porthole. */
+  port?: { kicker: string; mark?: string };
 };
+
+/** The porthole while a system's window is open: where it is, how far reading has closed it
+ * (0 open, 1 a badge) and how far it has ridden up from the screen's centre as the window
+ * opened (0 to 1, eased; 1 once open). The scene frames the system in it. */
+export type Porthole = { rect: DOMRect; k: number; ride: number };
+
+/** How far down the porthole the system sits (its centre, as a share of the porthole). */
+export const PORT_Y = 0.42;
+/** A system's window opens in one move (global.css, .reader.port): its line is drawn through
+ * the system for RIDE_DELAY ms, then parts over RIDE ms while the porthole rides up from the
+ * line to its place, on the travel curve. */
+export const RIDE_DELAY = 200;
+export const RIDE = 650;
+/** cubic-bezier(.65, 0, .35, 1), the travel curve, solved for y at x. */
+function travel(x: number) {
+  let u = x;
+  for (let i = 0; i < 8; i++) {
+    const f = 3 * 0.65 * u * (1 - u) ** 2 + 3 * 0.35 * u * u * (1 - u) + u ** 3 - x;
+    const df = 3 * 0.65 * (1 - u) ** 2 + 6 * (0.35 - 0.65) * u * (1 - u) + 3 * 0.65 * u * u;
+    if (Math.abs(df) < 1e-6) break;
+    u = Math.min(1, Math.max(0, u - f / df));
+  }
+  return 3 * u * u * (1 - u) + u ** 3;
+}
+
+/** How far reading has closed the porthole: 0 where the window opened (a page may open at an
+ * anchor, far down), 1 after `closeAt` px of reading on from there. */
+export function portK(scrollTop: number, start: number, closeAt = 200) {
+  return Math.min(1, Math.max(0, (scrollTop - start) / closeAt));
+}
+
+/** A galaxy's porthole kicker: `galaxy · 6 systems`, `galaxy · 1 system`. */
+export function galaxyKicker(n: number, w: { galaxy: string; system: string; systems: string }) {
+  return `${w.galaxy} · ${n} ${n === 1 ? w.system : w.systems}`;
+}
 
 export type Reader = {
   open(view: ReaderView): void;
@@ -30,6 +68,7 @@ export type Reader = {
   close(quiet?: boolean): void;
   prefetch(url: string): void;
   readonly isOpen: boolean;
+  readonly port: Porthole | null;
   readonly copy: ReaderCopy;
 };
 
@@ -47,6 +86,20 @@ export function createReader(
   const crumb = dialog.querySelector('[data-reader-crumb]') as HTMLElement;
   const up = dialog.querySelector('[data-reader-up]') as HTMLButtonElement;
   const pageLink = dialog.querySelector('[data-reader-page]') as HTMLAnchorElement;
+  const portEl = dialog.querySelector('[data-reader-port]') as HTMLElement;
+  const shade = dialog.querySelector('[data-reader-shade]') as HTMLElement;
+  const rwin = dialog.querySelector('.rwin') as HTMLElement;
+  const [lineA, lineB] = [...dialog.querySelectorAll<HTMLElement>('.rline')] as [
+    HTMLElement,
+    HTMLElement,
+  ];
+  /** When the window began to unfold (performance.now()); the porthole's ride runs from it. */
+  let openedAt = 0;
+  /** How far reading has closed the porthole, and the scroll that closes it all the way. */
+  let k = 0;
+  const CLOSE_AT = 200;
+  /** The scroll the window opened at: the porthole closes from there. */
+  let start = 0;
   const cache = new Map<string, Promise<Document>>();
   let quiet = false;
   let token = 0;
@@ -108,6 +161,45 @@ export function createReader(
     return p;
   }
 
+  const moving = () =>
+    dialog.classList.contains('unfolding') || dialog.classList.contains('folding');
+  /** The shade dims the whole screen but the porthole: a rectangle with a rectangular hole.
+   * While the window unfolds or folds, the hole is only the part of the porthole between the
+   * two lines, the part of the window that shows. */
+  function cut() {
+    if (!dialog.classList.contains('port')) return;
+    const r = portEl.getBoundingClientRect();
+    let [top, bottom] = [r.top, r.bottom];
+    if (moving()) {
+      top = Math.max(top, lineA.getBoundingClientRect().top);
+      bottom = Math.min(bottom, lineB.getBoundingClientRect().top);
+    }
+    if (bottom <= top) {
+      shade.style.clipPath = 'none';
+      return;
+    }
+    const [x0, y0, x1, y1] = [r.left, top, r.right, bottom].map((v) => `${Math.round(v)}px`);
+    shade.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x0} ${y0}, ${x1} ${y0}, ${x1} ${y1}, ${x0} ${y1}, ${x0} ${y0})`;
+  }
+  /** Keeps the shade's hole on the porthole while the window moves. */
+  function track() {
+    cut();
+    if (dialog.open && moving()) requestAnimationFrame(track);
+  }
+  function setK(v: number) {
+    k = v;
+    dialog.style.setProperty('--k', v.toFixed(3));
+    cut();
+  }
+  new ResizeObserver(cut).observe(dialog);
+  body.addEventListener(
+    'scroll',
+    () => {
+      if (dialog.classList.contains('port')) setK(portK(body.scrollTop, start, CLOSE_AT));
+    },
+    { passive: true },
+  );
+
   async function fill(view: ReaderView, n: number) {
     if (view.nodes) {
       body.replaceChildren(...view.nodes);
@@ -122,6 +214,8 @@ export function createReader(
       body.replaceChildren(...extract(doc));
       const at = view.page.anchor && body.querySelector(`#r-${CSS.escape(view.page.anchor)}`);
       body.scrollTop = at ? (at as HTMLElement).offsetTop - 24 : 0;
+      start = body.scrollTop;
+      setK(0);
     } catch {
       if (n === token) body.replaceChildren(status(copy.error, view.href ?? view.page.url));
     }
@@ -139,9 +233,17 @@ export function createReader(
     dialog.setAttribute('aria-label', view.title);
     crumb.style.setProperty('--n', String(crumb.textContent?.length ?? 0));
     up.hidden = !view.up;
+    dialog.classList.toggle('port', !!view.port);
+    portEl.hidden = !view.port;
+    if (view.port) {
+      (portEl.querySelector('[data-port-kicker]') as HTMLElement).textContent = view.port.kicker;
+      (portEl.querySelector('[data-port-title]') as HTMLElement).textContent = view.title;
+      (portEl.querySelector('[data-port-mark]') as HTMLElement).textContent = view.port.mark ?? '';
+    }
     pageLink.hidden = !view.href;
     pageLink.href = view.href ?? '/';
     body.scrollTop = 0;
+    start = 0;
     // reopened while folding: it stays open, unfolded
     clearTimeout(foldTimer);
     dialog.classList.remove('folding');
@@ -151,7 +253,16 @@ export function createReader(
       unfoldTimer = window.setTimeout(() => dialog.classList.remove('unfolding'), 1000);
       dialog.showModal();
       document.documentElement.classList.add('reading');
+      openedAt = performance.now();
+      if (view.port) {
+        // the porthole starts its ride on the window's line, at its middle
+        const w = rwin.getBoundingClientRect();
+        const rest = w.top + portEl.offsetTop + portEl.offsetHeight * PORT_Y;
+        dialog.style.setProperty('--d', `${Math.round(w.top + w.height / 2 - rest)}px`);
+        requestAnimationFrame(track);
+      }
     }
+    setK(0);
     body.focus({ preventScroll: true });
     void fill(view, n);
   }
@@ -167,6 +278,7 @@ export function createReader(
     }
     if (dialog.classList.contains('folding')) return;
     dialog.classList.add('folding');
+    requestAnimationFrame(track);
     foldTimer = window.setTimeout(() => dialog.close(), 320);
   }
 
@@ -211,6 +323,15 @@ export function createReader(
     prefetch: (url) => void fetchDoc(url).catch(() => {}),
     get isOpen() {
       return dialog.open;
+    },
+    get port() {
+      if (!dialog.open || !dialog.classList.contains('port')) return null;
+      const t = (performance.now() - openedAt - RIDE_DELAY) / RIDE;
+      const ride =
+        still() || !dialog.classList.contains('unfolding')
+          ? 1
+          : travel(Math.min(1, Math.max(0, t)));
+      return { rect: portEl.getBoundingClientRect(), k, ride };
     },
     copy,
   };

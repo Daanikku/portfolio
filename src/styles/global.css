@@ -1110,6 +1110,199 @@ body.home {
 .reader .rstatus a {
   color: var(--accent);
 }
+/* A system's window (.port): its head is a porthole onto the live system, which the scene frames
+   in it (docs/mockups/k-system-landing.html, C). The backdrop would dim the porthole too, so the
+   shade dims the screen instead, with the porthole cut out of it (reader.ts). Reading closes
+   the porthole into a badge: --k runs from 0 (open) to 1 (closed). */
+.reader .rshade,
+.reader .rport[hidden] {
+  display: none;
+}
+.reader.port {
+  --port-h: clamp(170px, 34svh, 320px);
+  height: min(86svh, 980px);
+}
+/* closing the porthole hands its height to the text; the text gives it back as room below, so
+   a short page read to its end cannot run out of scroll and reopen it */
+.reader.port .rbody {
+  padding-bottom: calc(56px + var(--k, 0) * (var(--port-h) - 64px));
+}
+.reader.port::backdrop {
+  background: none;
+}
+.reader.port .rshade {
+  display: block;
+  position: fixed;
+  inset: 0;
+  background: rgb(7 8 11 / 0.74);
+  pointer-events: none;
+}
+.reader.port .rwin {
+  position: relative;
+  background: none;
+}
+.reader.port .rbar,
+.reader.port .rbody {
+  background: var(--surface);
+}
+.reader .rport {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: calc(var(--port-h) - var(--k, 0) * (var(--port-h) - 64px));
+  padding: 0 var(--pad) calc(20px - var(--k, 0) * 6px) calc(var(--pad) + var(--k, 0) * 52px);
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  /* a faint floor under the title, so it reads over the system */
+  background: linear-gradient(to top, rgb(12 14 18 / 0.88), rgb(12 14 18 / 0) 60%);
+}
+/* a galaxy's badge: its bullet, where a system's badge sits (scene.ts, BADGE_X) */
+.reader .rport .pm {
+  position: absolute;
+  left: 40px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font: 500 15px / 1 var(--font-mono);
+  color: var(--accent);
+  text-shadow: 0 0 14px rgb(200 240 81 / 0.45);
+  opacity: calc(var(--k, 0) * 2 - 1);
+}
+.reader .rport .pk {
+  height: calc((1 - var(--k, 0)) * 22px);
+  margin: 0;
+  overflow: hidden;
+  font: 11px / 1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+  opacity: calc(1 - var(--k, 0) * 2);
+}
+.reader .rport .pt {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 600 calc(clamp(36px, 6vw, 60px) * (1 - var(--k, 0) * 0.6)) / 0.95 var(--display);
+  font-stretch: 78%;
+  text-transform: uppercase;
+}
+/* the porthole carries the name: the text's own title stays for screen readers only */
+.reader.port .rbody .case-head h1,
+.reader.port .rbody .sec-head h1.repeat,
+.reader.port .rsys > .k:first-child,
+.reader.port .rsys h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* A system's window opens in one move with its system (docs/mockups/l-porthole-flow.html): the
+   line is drawn through the system as it lands on the screen's centre (0.2s), then parts on the
+   travel curve (0.65s) while the window's content rides up from the line, so the porthole
+   carries the system to its place (--d: from the line to its place, set by reader.ts, whose
+   RIDE_DELAY and RIDE are these two times). The name and the text come in behind it. */
+@media (prefers-reduced-motion: no-preference) {
+  .reader.port[open] .rshade {
+    animation: reader-dim 0.3s ease-out;
+  }
+  .reader.port[open] .rwin {
+    animation: reader-port-part 0.65s cubic-bezier(0.65, 0, 0.35, 1) 0.2s both;
+  }
+  .reader.port.unfolding .rwin > * {
+    animation: reader-port-ride 0.65s cubic-bezier(0.65, 0, 0.35, 1) 0.2s both;
+  }
+  .reader.port[open] .rline {
+    animation:
+      reader-line-draw 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+      reader-port-line-a 0.65s cubic-bezier(0.65, 0, 0.35, 1) 0.2s both,
+      reader-out 0.15s linear 0.85s forwards;
+  }
+  .reader.port[open] .rline.b {
+    animation-name: reader-line-draw, reader-port-line-b, reader-out;
+  }
+  .reader.port.unfolding .rport > * {
+    animation: reader-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.5s backwards;
+  }
+  .reader.port.unfolding .rbody > * {
+    animation-delay: 0.56s;
+  }
+  .reader.port.unfolding .rbody > :nth-child(2) {
+    animation-delay: 0.62s;
+  }
+  .reader.port.unfolding .rbody > :nth-child(n + 3) {
+    animation-delay: 0.68s;
+  }
+  /* closing folds it like any window */
+  .reader.port.folding .rwin {
+    animation: reader-fold 0.32s linear forwards;
+  }
+  .reader.port.folding .rline {
+    animation: reader-line-fold 0.32s linear forwards;
+  }
+  .reader.port.folding .rline.b {
+    animation-name: reader-line-fold-b;
+  }
+  .reader.port.folding .rshade {
+    animation: reader-out 0.32s ease-in forwards;
+  }
+}
+@keyframes reader-port-part {
+  from {
+    clip-path: inset(50% 0 50% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes reader-port-ride {
+  from {
+    transform: translateY(var(--d, 0px));
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes reader-line-draw {
+  from {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+@keyframes reader-port-line-a {
+  from {
+    top: 50%;
+  }
+  to {
+    top: 0;
+  }
+}
+@keyframes reader-port-line-b {
+  from {
+    top: 50%;
+  }
+  to {
+    top: 100%;
+  }
+}
+@media (max-width: 767px) {
+  .reader.port {
+    --port-h: clamp(150px, 30svh, 240px);
+    height: 100svh;
+  }
+  /* the window fills the screen here, so the porthole would show the site's header through it */
+  .reading header.bar {
+    visibility: hidden;
+  }
+}
 /* a system without a page of its own: its name and what orbits it */
 .reader .rsys {
   padding: 32px var(--pad) 0;

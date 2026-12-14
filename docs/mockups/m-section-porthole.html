@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>m · mirilla en las ventanas de sección</title>
+<style>
+@font-face { font-family: "Instrument Sans"; src: url(../../public/fonts/instrument-sans-latin.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 100%; }
+@font-face { font-family: "JetBrains Mono"; src: url(../../public/fonts/jetbrains-mono-latin.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; src: url(../../public/fonts/inter-latin.woff2) format("woff2"); }
+:root {
+  --bg: #07080b; --surface: #0c0e12; --surface-2: #12151b; --fg: #e9edf2; --muted: #9aa3b0;
+  --dim: #7a8392; --border: #1b1f27; --accent: #c8f051; --pad: 24px;
+  --mono: "JetBrains Mono", monospace; --display: "Instrument Sans", system-ui, sans-serif;
+  --prose: Inter, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.6 var(--prose); padding: 28px; }
+header.top { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 20px; font-family: var(--mono); }
+header.top h1 { margin: 0; font: 600 34px/1 var(--display); font-stretch: 78%; text-transform: uppercase; }
+header.top p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+.ctl { font: 12px var(--mono); color: var(--muted); display: flex; gap: 10px; align-items: center; }
+.ctl input { accent-color: var(--accent); width: 180px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.col h2 { margin: 0 0 4px; font: 12px var(--mono); color: var(--accent); text-transform: uppercase; letter-spacing: .08em; }
+.col .note { margin: 0 0 12px; font: 12px/1.5 var(--mono); color: var(--muted); min-height: 54px; }
+
+/* the stage: the dimmed universe with the window over it */
+.stage { position: relative; height: 640px; border: 1px solid var(--border); overflow: hidden; background: #050608; }
+.stage canvas.sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shade { position: absolute; inset: 0; background: rgb(7 8 11 / .74); pointer-events: none; }
+.win { position: absolute; inset: 28px 18px; display: flex; flex-direction: column; border: 1px solid var(--border); }
+.win.flat { background: var(--surface); }
+.rbar { flex: none; display: flex; justify-content: space-between; align-items: center; min-height: 40px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--border); background: var(--surface); font: 11px var(--mono); color: var(--dim); }
+.rbar b { font-weight: 400; color: var(--accent); }
+.rbar span.act { color: var(--muted); padding: 0 8px; }
+.rport { --port-h: 210px; flex: none; position: relative; display: flex; flex-direction: column; justify-content: flex-end;
+  height: calc(var(--port-h) - var(--k) * (var(--port-h) - 56px));
+  padding: 0 var(--pad) calc(16px - var(--k) * 4px) calc(var(--pad) + var(--k) * 48px);
+  overflow: hidden; border-bottom: 1px solid var(--border);
+  background: linear-gradient(to top, rgb(12 14 18 / .88), rgb(12 14 18 / 0) 60%); }
+.rport .pk { height: calc((1 - var(--k)) * 20px); margin: 0; overflow: hidden; font: 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); opacity: calc(1 - var(--k) * 2); }
+.rport .pt { margin: 0; white-space: nowrap; font: 600 calc(36px * (1 - var(--k) * .6))/.95 var(--display); font-stretch: 78%; text-transform: uppercase; }
+.rport canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rport .pk, .rport .pt { position: relative; }
+/* B: the section's mark stands in for the galaxy */
+.rport.mark { background: radial-gradient(ellipse at 50% 42%, rgb(200 240 81 / .10), transparent 55%), linear-gradient(to top, var(--surface), var(--surface-2)); }
+.rport .glyph { position: absolute; left: calc(50% - var(--k) * (50% - 40px)); top: calc(42% + var(--k) * 8%);
+  transform: translate(-50%, -50%) scale(calc(1 - var(--k) * .62)); font: 500 64px/1 var(--mono); color: var(--accent);
+  text-shadow: 0 0 28px rgb(200 240 81 / .45); }
+.body { flex: 1; overflow: hidden; background: var(--surface); padding: 18px var(--pad); }
+.body .h1 { font: 600 36px/.95 var(--display); font-stretch: 78%; text-transform: uppercase; margin: 6px 0 14px; }
+.body p { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.card { border: 1px solid var(--border); padding: 10px 12px; margin-bottom: 8px; font: 12px var(--mono); color: var(--muted); }
+.card b { color: var(--fg); font-weight: 400; }
+.scrolled .body { transform: translateY(calc(var(--k) * -60px)); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Ventana de sección · con mirilla</h1>
+    <p>Ejemplo: abrir «Proyectos» desde el universo. Mueve el scroll para ver cómo la mirilla se cierra en una insignia.</p>
+  </div>
+  <label class="ctl">scroll del texto <input type="range" id="k" min="0" max="1" step="0.01" value="0"> <span id="kv">0</span></label>
+</header>
+
+<div class="grid">
+  <div class="col">
+    <h2>Hoy</h2>
+    <p class="note">Barra con la ruta y el texto de la página. El universo queda congelado y atenuado detrás. El título lo pone la propia página.</p>
+    <div class="stage"><canvas class="sky"></canvas><div class="shade"></div>
+      <div class="win flat">
+        <div class="rbar"><span>universo / <b>proyectos</b></span><span><span class="act">página ↗</span><span class="act">esc ✕</span></span></div>
+        <div class="body">
+          <div class="h1">Proyectos</div>
+          <p>Cosas que he construido: agentes, modelos y algún juego.</p>
+          <div class="card"><b>agent-harness</b> · agents</div>
+          <div class="card"><b>crispness-model</b> · ml</div>
+          <div class="card"><b>snake-pixelart</b> · games</div>
+          <div class="card"><b>heim</b> · web</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <h2>A · galaxia viva</h2>
+    <p class="note">Igual que un sistema: la cabecera es una mirilla abierta al universo y la galaxia sigue girando encuadrada ahí. Con el scroll se encoge hasta una insignia junto al título.</p>
+    <div class="stage scrolled"><canvas class="sky"></canvas>
+      <div class="win">
+        <div class="rbar"><span>universo / <b>proyectos</b></span><span><span class="act">página ↗</span><span class="act">esc ✕</span></span></div>
+        <div class="rport"><canvas class="gal"></canvas>
+          <p class="pk">galaxia · 4 brazos · 6 sistemas</p><p class="pt">Proyectos</p></div>
+        <div class="body">
+          <p>Cosas que he construido: agentes, modelos y algún juego.</p>
+          <div class="card"><b>agent-harness</b> · agents</div>
+          <div class="card"><b>crispness-model</b> · ml</div>
+          <div class="card"><b>snake-pixelart</b> · games</div>
+          <div class="card"><b>heim</b> · web</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <h2>B · solo cabecera</h2>
+    <p class="note">La misma cabecera y tipografía, pero sin escena viva: la marca de la sección (&lt;/&gt;) sobre un fondo con un leve halo. El universo sigue congelado y no gasta GPU.</p>
+    <div class="stage scrolled"><canvas class="sky"></canvas><div class="shade"></div>
+      <div class="win">
+        <div class="rbar"><span>universo / <b>proyectos</b></span><span><span class="act">página ↗</span><span class="act">esc ✕</span></span></div>
+        <div class="rport mark"><span class="glyph">&lt;/&gt;</span>
+          <p class="pk">galaxia · 4 brazos · 6 sistemas</p><p class="pt">Proyectos</p></div>
+        <div class="body">
+          <p>Cosas que he construido: agentes, modelos y algún juego.</p>
+          <div class="card"><b>agent-harness</b> · agents</div>
+          <div class="card"><b>crispness-model</b> · ml</div>
+          <div class="card"><b>snake-pixelart</b> · games</div>
+          <div class="card"><b>heim</b> · web</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const kIn = document.getElementById('k'), kv = document.getElementById('kv');
+const setK = () => { document.documentElement.style.setProperty('--k', kIn.value); kv.textContent = (+kIn.value).toFixed(2); };
+kIn.oninput = setK; setK();
+
+// a still, dim universe behind every window
+const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
+const stars = Array.from({ length: 260 }, () => [rnd(), rnd(), rnd()]);
+for (const c of document.querySelectorAll('canvas.sky')) {
+  const r = c.getBoundingClientRect(); c.width = r.width; c.height = r.height;
+  const g = c.getContext('2d');
+  for (const [x, y, b] of stars) { g.fillStyle = `rgba(233,237,242,${0.15 + b * 0.5})`; g.fillRect(x * c.width, y * c.height, b > .9 ? 2 : 1, b > .9 ? 2 : 1); }
+}
+
+// A: the projects galaxy, live, framed in the porthole (centre at 42%, shrinking to a badge)
+const gal = document.querySelector('canvas.gal');
+const pts = Array.from({ length: 1400 }, (_, i) => {
+  const arm = i % 4, t = Math.pow(rnd(), 0.7);
+  return { arm, r: t, a: arm * Math.PI / 2 + t * 4.2 + (rnd() - .5) * .5 * (1 - t * .5), b: rnd() };
+});
+const systems = [[.35, .8], [.55, 2.6], [.7, 4.1], [.48, 5.4], [.82, 1.7], [.25, 3.4]];
+function draw(time) {
+  const rect = gal.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  gal.width = rect.width * dpr; gal.height = rect.height * dpr;
+  const g = gal.getContext('2d'); g.scale(dpr, dpr);
+  const k = +kIn.value;
+  const cx = rect.width / 2 + (40 - rect.width / 2) * k, cy = rect.height * (0.42 + 0.08 * k);
+  const R = Math.min(rect.height * 0.7, rect.width * 0.36) * (1 - k) + 18 * k;
+  const rot = time * 0.00012;
+  for (const p of pts) {
+    const a = p.a + rot, x = cx + Math.cos(a) * p.r * R, y = cy + Math.sin(a) * p.r * R * 0.42;
+    const core = 1 - p.r;
+    g.fillStyle = `rgba(${200 + core * 33},${225 + core * 12},${150 + core * 92},${0.25 + p.b * 0.55})`;
+    g.fillRect(x, y, 1.2, 1.2);
+  }
+  const grad = g.createRadialGradient(cx, cy, 0, cx, cy, R * .3);
+  grad.addColorStop(0, 'rgba(233,237,242,.55)'); grad.addColorStop(1, 'rgba(233,237,242,0)');
+  g.fillStyle = grad; g.beginPath(); g.ellipse(cx, cy, R * .3, R * .14, 0, 0, 7); g.fill();
+  for (const [r, a0] of systems) {
+    const a = a0 + rot, x = cx + Math.cos(a) * r * R, y = cy + Math.sin(a) * r * R * .42;
+    g.fillStyle = '#c8f051'; g.beginPath(); g.arc(x, y, 2.2 * (1 - k * .5), 0, 7); g.fill();
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

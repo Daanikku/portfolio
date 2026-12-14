@@ -26,7 +26,14 @@ import {
   spiral,
   systemsOf,
 } from './layout';
-import { createReader, type ReaderView } from './reader';
+import {
+  createReader,
+  galaxyKicker,
+  PORT_Y,
+  type Porthole,
+  type ReaderView,
+  RIDE_DELAY,
+} from './reader';
 import { pageFor, parseHash, type Route, routeOfLink, sameRoute, toHash } from './route';
 import { planRun, type RunEvent, scheduleRun } from './run';
 
@@ -46,8 +53,16 @@ export type Config = {
   /** The locale's root (`/en/`) and the projects with a case study: the reader window's pages. */
   base: string;
   projects: string[];
-  /** `cats`: the panel's back button while a category of a crowded galaxy is open. */
-  copy: { open: string; cats: string; kinds: Record<OrbitKind, string> };
+  /** `cats`: the panel's back button while a category of a crowded galaxy is open; `galaxy`,
+   * `system` and `systems`: a section window's porthole kicker (`galaxy · 6 systems`). */
+  copy: {
+    open: string;
+    cats: string;
+    galaxy: string;
+    system: string;
+    systems: string;
+    kinds: Record<OrbitKind, string>;
+  };
 };
 
 export type Constellation = {
@@ -199,6 +214,13 @@ const sm = (a: number, b: number, t: number) => {
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const easeBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
+const lerp = THREE.MathUtils.lerp;
+/** The closed porthole's badge: its centre from the porthole's left edge, and its outer orbit's
+ * radius (px). The porthole's title moves right to make room (global.css, .rport). */
+const BADGE_X = 40;
+const BADGE_R = 18;
+/** The gravity well's length (s), galaxy to system. */
+const WELL = 1.9;
 
 function glyphAtlas(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -675,9 +697,19 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   ];
   /** Where the camera rests: the panel sits on the right (a sheet at the bottom on a phone). */
   function aim() {
+    // where a galaxy or a system rests: beside its panel, or on the screen's centre for the
+    // reader window
+    hero.dataset.land = state.lv > 0 && centred ? 'centre' : 'panel';
     if (state.lv === 0) {
       [goal.ox, goal.oy] = homeOffset();
       if (!anim) goal.r = home.r;
+    } else if (state.lv > 0 && centred) {
+      // a galaxy or a system on its way into the reader window lands on the screen's centre,
+      // where the window's line is drawn
+      const h = hero.getBoundingClientRect();
+      goal.ox = W / 2 - (innerWidth / 2 - h.left);
+      goal.oy = H / 2 - (innerHeight / 2 - h.top);
+      if (!anim) goal.r = state.lv === 1 ? galView() : sysView();
     } else {
       goal.ox = mobile() ? 0 : Math.min(440, W) / 2;
       goal.oy = mobile() ? H * 0.22 : dock() / 2;
@@ -752,6 +784,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   let shown: 0 | 1 | 2 = 0;
   let stash = { th: rig.th, ph: rig.ph, r: home.r };
   let r0 = 0;
+  /** The system landed on the screen's centre for the reader window (not beside its panel). */
+  let centred = false;
   const ORIGIN = new THREE.Vector3();
 
   function play(f: (p: number) => void, dur: number, from: number, to: number, done?: () => void) {
@@ -839,6 +873,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     set(D.pts, 'uSwirl', 0);
     for (const s of D.systems) place3(s, s.pos, D);
     state = { lv: 1, sec: i, sys: null, arm: -1 };
+    // a new galaxy rests beside its panel until its window opens
+    centred = false;
     catMix = 0;
     set(D.pts, 'uArmDim', 0);
     set(D.pts, 'uArmSel', -1);
@@ -864,13 +900,33 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     closePanel(panels[i] as HTMLElement);
     r0 = rig.r;
     state = { lv: 2, sec: i, sys, arm: state.arm };
+    centred = true;
+    aim();
     buildLayer(2);
-    play(swirlF(i, sys.pos.clone(), r0), 1.9, 0, 1, () => {
-      (panels[i] as HTMLElement).hidden = true;
-      aim();
+    // The window opens just before the system comes to rest: its line is drawn through the
+    // system as it lands, and the system then rides up into the porthole (framePort).
+    let opened = false;
+    const open = () => {
+      if (opened) return;
+      opened = true;
       openPanel(spanel);
       done();
-    });
+    };
+    const swirl = swirlF(i, sys.pos.clone(), r0);
+    play(
+      (p) => {
+        swirl(p);
+        if (p >= 1 - RIDE_DELAY / 1000 / WELL) open();
+      },
+      WELL,
+      0,
+      1,
+      () => {
+        (panels[i] as HTMLElement).hidden = true;
+        aim();
+        open();
+      },
+    );
   }
   /** A category ⇄ its systems, inside the galaxy: no camera move, only the arms and chips. */
   const catF = (i: number) => (p: number) => {
@@ -905,6 +961,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     if (anim) return;
     if (state.lv === 2) {
       const { sec: i, sys } = state;
+      centred = false;
       closePanel(spanel);
       state = { lv: 1, sec: i, sys: null, arm: state.arm };
       buildLayer(1);
@@ -1093,6 +1150,14 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     onClose(quiet) {
       const r = reading;
       reading = null;
+      // the porthole held the system: back to where it rests beside its panel. Not while the
+      // scene is already on its way to another route (a link inside the window): `close`
+      // arrives a task after dialog.close(), and the trip has set where its system lands.
+      // (a galaxy's own glide in is no trip: the window closed under it, so it goes back too)
+      if (!anim || gliding) {
+        centred = false;
+        aim();
+      }
       setRunning();
       if (quiet) return;
       // the visitor closed it: the URL forgets the route, the reader stays where they are
@@ -1119,7 +1184,13 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       : config.hrefs[r.sec]?.startsWith('/')
         ? config.hrefs[r.sec]
         : undefined;
-    const view = { crumb, title, up: !!r.sys, href };
+    const kind = r.sec === 'projects' ? 'project' : r.sec === 'stack' ? 'tool' : 'item';
+    // every window opens its head onto its system or its galaxy (the frame loop keeps it in view)
+    // a galaxy's disc is too faint for a badge: its bullet stands in once the porthole closes
+    const port = r.sys
+      ? { kicker: `${name} · ${config.copy.kinds[kind]}` }
+      : { kicker: galaxyKicker(detail(i).systems.length, config.copy), mark: config.marks[i] };
+    const view = { crumb, title, up: !!r.sys, href, port };
     if (page) return { ...view, page };
     const box = document.createElement('div');
     box.className = 'rsys';
@@ -1142,7 +1213,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     }
     const D = detail(i);
     const sys = D.systems.find((x) => x.label === r.sys);
-    const kind = r.sec === 'projects' ? 'project' : r.sec === 'stack' ? 'tool' : 'item';
     box.append(el('p', `${name} · ${config.copy.kinds[kind]}`, 'k'), el('h2', r.sys));
     if (sys) {
       const orbit = orbitFor(r.sec, sys, D.systems, config.uses, (t) => config.tools[t] ?? t);
@@ -1175,13 +1245,69 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   /** Open the window on `r`, where the scene already is. `push`: a new history entry (Back
    * closes it); `replace`: the window moved on from a route that already had one. */
   function read(r: Route, mode: 'push' | 'replace' | 'none') {
+    if (reader.isOpen && sameRoute(r, reading)) return;
+    // a section's window glides in: it waits for whatever moves now (a category folding, an
+    // earlier glide) rather than cut it short
+    const glide = !r.sys && state.lv === 1;
+    if (glide && anim) {
+      setTimeout(() => read(r, mode), 120);
+      return;
+    }
     if (mode !== 'none' && !sameRoute(parseHash(location.hash), r)) {
       if (mode === 'push') history.pushState(null, '', toHash(r));
       else history.replaceState(null, '', toHash(r));
     }
-    reading = r;
-    reader.open(viewFor(r));
-    setRunning();
+    const open = () => {
+      reading = r;
+      reader.open(viewFor(r));
+      setRunning();
+    };
+    if (!glide || centred) {
+      open();
+      return;
+    }
+    glideIn(() => {
+      // the URL moved on while the galaxy glided (Back, another link): no window, back beside
+      // its panel
+      if (sameRoute(parseHash(location.hash), r)) open();
+      else {
+        centred = false;
+        aim();
+      }
+    });
+  }
+
+  /** A section's window opens in one move, like a system's: its galaxy glides from beside its
+   * panel to the screen's centre, and the window opens through it just before it lands. */
+  const GLIDE = 0.45;
+  let gliding = false;
+  function glideIn(then: () => void) {
+    gliding = true;
+    centred = true;
+    aim();
+    const [fx, fy, tx, ty] = [rig.ox, rig.oy, goal.ox, goal.oy];
+    let opened = false;
+    const open = () => {
+      if (opened) return;
+      opened = true;
+      then();
+    };
+    const land = () => {
+      gliding = false;
+      open();
+    };
+    play(
+      (p) => {
+        const e = ease(p);
+        rig.ox = fx + (tx - fx) * e;
+        rig.oy = fy + (ty - fy) * e;
+        if (p >= 1 - RIDE_DELAY / 1000 / GLIDE) open();
+      },
+      GLIDE,
+      0,
+      1,
+      land,
+    );
   }
 
   /** Travel from wherever the scene is to `r`'s galaxy (and system), the way a visitor would. */
@@ -1283,7 +1409,17 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   for (const b of root.querySelectorAll('[data-back]')) on(b, 'click', () => back());
   on(document, 'keydown', (e: KeyboardEvent) => {
     // with the reader window open, Esc belongs to it (the dialog closes itself)
-    if (e.key === 'Escape' && state.lv > 0 && !reader.isOpen) back();
+    if (e.key !== 'Escape' || state.lv === 0 || reader.isOpen) return;
+    if (gliding) {
+      // a window on its way in: it never opens (the URL forgets it, as a visitor's close does)
+      // and the galaxy goes back beside its panel
+      if (parseHash(location.hash))
+        history.replaceState(null, '', location.pathname + location.search);
+      centred = false;
+      aim();
+      return;
+    }
+    back();
   });
 
   // ---------------------------------------------------------------- pointer
@@ -1485,8 +1621,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   let onScreen = true;
   let raf = 0;
   let t0 = performance.now();
-  // the reader window holds the universe still behind it: one dimmed frame, no GPU work
-  const running = () => visible && onScreen && !reader.isOpen;
+  // the reader window holds the universe still behind it (one dimmed frame, no GPU work), but
+  // a system's window keeps its system alive in the porthole
+  const running = () => visible && onScreen && (!reader.isOpen || !!reader.port);
   const setRunning = () => {
     hero.dataset.running = String(running());
     if (running() && !raf) {
@@ -1507,6 +1644,36 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   ro.observe(hero);
   resize();
 
+  /** Frames the system in the reader's porthole: centred in it and sized to it while it is
+   * open, a badge at its left end once reading has closed it. */
+  const TAN = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  function framePort({ rect, k, ride }: Porthole) {
+    const h = hero.getBoundingClientRect();
+    // the porthole's rect rides up with the window as it opens, so the system follows it
+    const x = lerp(rect.left + rect.width / 2, rect.left + BADGE_X, k) - h.left;
+    const y = rect.top + rect.height * lerp(PORT_Y, 0.5, k) - h.top;
+    // the outer orbit's radius on screen: from its size where it landed to the porthole's
+    // a galaxy is framed by its disc, seen tilted (about half as tall as it is wide); a system
+    // by its outer orbit
+    const gal = state.lv === 1;
+    const R = gal ? DET_R : (planets.at(-1)?.r ?? 8);
+    const landed = (R * H) / (2 * (gal ? galView() : sysView()) * TAN);
+    const open = gal
+      ? Math.min(rect.width * 0.38, rect.height * 0.7)
+      : Math.min(rect.height * 0.68, rect.width * 0.34);
+    const fit = lerp(open, BADGE_R, k);
+    const px = centred ? lerp(landed, fit, ride) : fit;
+    goal.r = (R * H) / (2 * px * TAN);
+    goal.ox = W / 2 - x;
+    goal.oy = H / 2 - y;
+    // the ride is one move with the window's: the camera keeps to it, not after it
+    if (centred && ride < 1) {
+      rig.r = goal.r;
+      rig.ox = goal.ox;
+      rig.oy = goal.oy;
+    }
+  }
+
   function frame(now: number) {
     raf = 0;
     const raw = (now - t0) / 1000;
@@ -1516,6 +1683,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     const time = shared.uTime.value;
     // the jumps play clean: the name and the overlay text step aside until the camera lands
     hero.classList.toggle('is-moving', anim !== null);
+    const port = state.lv >= 1 && !anim ? reader.port : null;
+    if (port) framePort(port);
 
     if (anim) {
       anim.t = Math.min(1, anim.t + Math.min(0.25, raw) / anim.dur);
@@ -1536,11 +1705,12 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         if (!reduce && Math.abs(rig.vt) < 0.0004)
           rig.th += dt * (state.lv === 0 ? 0.03 : state.lv === 1 ? 0.012 : 0.03);
       }
-      const k = reduce ? 1 : 1 - 0.025 ** dt;
-      rig.r += (goal.r - rig.r) * k * (rig.r > 300 ? 0.55 : 1);
+      // the porthole follows the reader's scroll, so the camera follows it closely
+      const k = reduce ? 1 : 1 - (port ? 0.0004 : 0.025) ** dt;
+      rig.r += (goal.r - rig.r) * k * (rig.r > 300 && !port ? 0.55 : 1);
       if (state.lv === 1 && !reduce) galTime += dt;
     }
-    const k = reduce ? 1 : 1 - 0.03 ** dt;
+    const k = reduce ? 1 : 1 - (port ? 0.0004 : 0.03) ** dt;
     rig.ox += (goal.ox - rig.ox) * k;
     rig.oy += (goal.oy - rig.oy) * k;
     placeCamera();
@@ -1598,9 +1768,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       const swirl = get(D.pts, 'uSwirl');
       const fade = 1 - Math.min(1, swirl * 3);
       const spread: { t: Tag; x: number; y: number }[] = [];
+      const shut = state.lv === 1 && reader.isOpen;
       for (const t of tags) {
         if (t.kind === 'planet') continue;
-        let o = fade;
+        // a galaxy in its window's porthole shows no names: nothing behind the window is a link
+        let o = shut ? 0 : fade;
         if (t.kind === 'gcore') {
           put(t.el, ORIGIN, 'translate(-50%, -50%)');
           o *= sm(0.3, 0.8, reveal);
@@ -1672,7 +1844,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         if (t.kind !== 'planet' || !t.p) continue;
         tmp.copy(t.p.pos).multiplyScalar(s).add(systemGroup.position);
         put(t.el, tmp, 'translate(10px, -50%)');
-        t.el.style.opacity = sm(0.6, 1, s).toFixed(3);
+        // a closed porthole is a badge: no names
+        t.el.style.opacity = (sm(0.6, 1, s) * (port ? 1 - sm(0.1, 0.5, port.k) : 1)).toFixed(3);
       }
     }
     canvas.style.cursor = dragging
