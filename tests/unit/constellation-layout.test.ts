@@ -4,6 +4,7 @@ import {
   buildGalaxy,
   CAT_U,
   categoriesOf,
+  categoryOf,
   chordPairs,
   filament,
   GLYPHS,
@@ -179,12 +180,21 @@ describe('categories', () => {
   it('never groups a single arm, however full', () => {
     expect(grouped([{ name: 'a', items: many(9) }])).toBe(false);
   });
-  it('makes one category per arm, halfway out, with its count', () => {
+  it('never groups a galaxy whose arms each hold one system', () => {
+    expect(grouped(Array.from({ length: 8 }, (_, k) => ({ name: `a${k}`, items: many(1) })))).toBe(
+      false,
+    );
+  });
+  it('makes a category of every arm of two systems or more, halfway out, with its count', () => {
     expect(categoriesOf(arms)).toEqual([
       { name: 'retrieval', a: 0, u: CAT_U, count: 2 },
-      { name: 'llms', a: 1, u: CAT_U, count: 1 },
       { name: 'code', a: 2, u: CAT_U, count: 2 },
     ]);
+  });
+  it("finds an arm's category by its arm, none for an arm of one system", () => {
+    const cats = categoriesOf(arms);
+    expect(categoryOf(cats, 2)?.name).toBe('code');
+    expect(categoryOf(cats, 1)).toBeUndefined();
   });
 });
 

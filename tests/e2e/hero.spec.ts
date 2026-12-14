@@ -122,6 +122,30 @@ test('the projects galaxy reaches every published project', async ({ page }) => 
     await expect(page.locator(`.layer .sys[data-sys="${key}"]`)).toBeAttached();
 });
 
+test('a crowded galaxy shows an arm of one system without its category', async ({ page }) => {
+  await page.goto('/en/');
+  await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+  await page.locator('a.lbl[data-c="projects"]').click({ force: true });
+  await expect(page.locator('#p-projects')).toBeVisible();
+  // only crispness-model holds two systems (the project and its metric)
+  await expect(page.locator('.layer .cat')).toHaveCount(1);
+  await expect(page.locator('.layer .cat[data-cat="crispness-model"]')).toBeVisible();
+  const loose = page.locator('.layer .sys[data-sys="agent-harness"]');
+  await expect(loose).toBeVisible();
+  // a category open: the systems on their own step aside, and come back once it closes
+  await page.locator('.layer .cat[data-cat="crispness-model"]').click({ force: true });
+  await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'crispness-model');
+  await expect(loose).toBeHidden();
+  // the category has unfolded once its first system takes focus
+  await expect(page.locator('.layer .sys[data-sys="crispness-model"]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.hero')).toHaveAttribute('data-arm', '');
+  await expect(loose).toBeVisible();
+  await loose.click({ force: true });
+  await expect(page.locator('dialog[data-reader]')).toBeVisible();
+  await expect(page).toHaveURL(/#projects\/agent-harness$/);
+});
+
 test('a galaxy of six systems or fewer shows them without categories', async ({ page }) => {
   await page.goto('/en/');
   await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });

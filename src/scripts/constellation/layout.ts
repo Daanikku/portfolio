@@ -148,16 +148,33 @@ export const GROUP_LIMIT = 6;
 /** How far out on its arm a category sits, from the core (0) to the tip (1). */
 export const CAT_U = 0.58;
 
-/** Whether a galaxy is crowded enough to show its arms as categories first. */
+/**
+ * Whether a galaxy is crowded enough to show its arms as categories first. A galaxy whose arms
+ * all hold one system has no category to show, so it stays as it is.
+ */
 export function grouped(arms: Arm[], limit = GROUP_LIMIT): boolean {
-  return arms.length >= 2 && arms.reduce((n, arm) => n + arm.items.length, 0) > limit;
+  return (
+    arms.length >= 2 &&
+    arms.reduce((n, arm) => n + arm.items.length, 0) > limit &&
+    categoriesOf(arms).length > 0
+  );
 }
 
 export type GalaxyCategory = { name: string; a: number; u: number; count: number };
 
-/** One category per arm, halfway out on it, with the number of systems it holds. */
+/**
+ * One category per arm of two systems or more, halfway out on it, with the number of systems it
+ * holds. An arm of one system has none: its system shows on its own.
+ */
 export function categoriesOf(arms: Arm[]): GalaxyCategory[] {
-  return arms.map(({ name, items }, a) => ({ name, a, u: CAT_U, count: items.length }));
+  return arms.flatMap(({ name, items }, a) =>
+    items.length >= 2 ? [{ name, a, u: CAT_U, count: items.length }] : [],
+  );
+}
+
+/** The category of arm `a`, if that arm has one. */
+export function categoryOf<C extends { a: number }>(cats: C[], a: number): C | undefined {
+  return cats.find((c) => c.a === a);
 }
 
 /** A box on screen, in px: `x`, `y` its top-left corner. */

@@ -10,6 +10,7 @@ import {
   ARM_WIND,
   buildGalaxy,
   categoriesOf,
+  categoryOf,
   chordPairs,
   filament,
   type GalaxyCategory,
@@ -533,6 +534,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     details.set(i, d);
     return d;
   }
+  /** The category a system unfolds from in a crowded galaxy; none for a system on its own. */
+  const catFor = (D: Detail, s: { a: number }) => (D.grouped ? categoryOf(D.cats, s.a) : undefined);
   const place3 = (s: { a: number; u: number }, out: THREE.Vector3, D: Detail) =>
     out.set(...spiral(s.a, Math.max(1, D.arms.length), s.u, DET_R, galTime));
 
@@ -878,7 +881,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     if (anim || state.lv !== 1 || state.arm === a) return;
     const i = state.sec;
     const D = detail(i);
-    if (!D.grouped) return;
+    if (!catFor(D, { a })) return;
     touched();
     state = { ...state, arm: a };
     set(D.pts, 'uArmSel', a);
@@ -1067,7 +1070,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       if (t.kind === 'cat' && t.c) {
         t.el.inert = state.arm >= 0;
         t.el.setAttribute('aria-expanded', String(t.c.a === state.arm));
-      } else if (t.kind === 'sys' && t.s && D?.grouped) t.el.inert = t.s.a !== state.arm;
+      } else if (t.kind === 'sys' && t.s && D?.grouped)
+        // a system on its own steps aside, like the other chips, while a category is open
+        t.el.inert = catFor(D, t.s) ? t.s.a !== state.arm : state.arm >= 0;
     }
   }
   // ---------------------------------------------------------------- reader window
@@ -1208,8 +1213,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       then();
       return;
     }
-    // a crowded galaxy: through the system's category, as a visitor would
-    if (D.grouped && state.arm !== sys.a) {
+    // a crowded galaxy: through the system's category, as a visitor would (a system on its own
+    // needs every category closed)
+    const want = catFor(D, sys) ? sys.a : -1;
+    if (state.arm !== want) {
       if (state.arm >= 0) back(again);
       else enterCategory(sys.a, again);
       return;
@@ -1263,9 +1270,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       const D = detail(state.sec);
       const s = D.systems.find((x) => x.id && x.id === e.detail);
       // a tool of a closed category lights its category's chip
-      const closed = !!s && D.grouped && s.a !== state.arm;
+      const c = s && catFor(D, s);
+      const closed = !!c && s.a !== state.arm;
       sysHover = s && !closed ? s.label : '';
-      catHover = s && closed ? (D.cats[s.a]?.name ?? '') : '';
+      catHover = closed ? c.name : '';
     } else
       keyHover =
         e.detail && Object.values(config.uses).some((u) => u.includes(e.detail as string))
@@ -1603,9 +1611,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           put(t.el, tmp, 'translate(-15px, -50%)');
           o *= sm(t.c.u - 0.05, t.c.u + 0.05, reveal * 1.08) * (1 - sm(0, 0.6, catMix));
           t.el.classList.toggle('hot', (catHover || canvasCat) === t.c.name);
-        } else if (t.s && D.grouped) {
+        } else if (t.s && catFor(D, t.s)) {
           // a system of a crowded galaxy leaves its category's chip, one after another
-          const c = D.cats[t.s.a];
+          const c = catFor(D, t.s);
           const f = (t.k ?? 0) / Math.max(1, (t.n ?? 1) - 1);
           const q = t.s.a === state.arm && c ? sm(0.25 + f * 0.3, 0.65 + f * 0.3, catMix) : 0;
           if (c) tmp.lerpVectors(c.pos, t.s.pos, easeOut(q));
@@ -1620,6 +1628,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         } else if (t.s) {
           put(t.el, t.s.pos, 'translate(-15px, -50%)');
           o *= sm(t.s.u - 0.05, t.s.u + 0.05, reveal * 1.08);
+          // on its own in a crowded galaxy: it fades with the chips while a category is open
+          if (D.grouped) o *= 1 - sm(0, 0.6, catMix);
           t.el.classList.toggle('hot', (sysHover || canvasSys) === t.s.label);
         }
         t.el.style.opacity = o.toFixed(3);
@@ -1641,16 +1651,18 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
               canvasCat = c.name;
             }
           }
-        else
-          for (const s of D.systems) {
-            if (D.grouped && s.a !== state.arm) continue;
-            const sp = project(s.pos);
-            const d = Math.hypot(sp.x - pointer.x, sp.y - pointer.y);
-            if (d < sd) {
-              sd = d;
-              canvasSys = s.label;
-            }
+        for (const s of D.systems) {
+          // a crowded galaxy: the systems on their own while its categories show, else the
+          // open category's
+          if (D.grouped && (catFor(D, s) ? s.a !== state.arm : state.arm >= 0)) continue;
+          const sp = project(s.pos);
+          const d = Math.hypot(sp.x - pointer.x, sp.y - pointer.y);
+          if (d < sd) {
+            sd = d;
+            canvasSys = s.label;
+            canvasCat = '';
           }
+        }
       }
     }
     if (systemGroup.visible) {
