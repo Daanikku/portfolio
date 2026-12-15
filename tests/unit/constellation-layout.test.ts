@@ -11,6 +11,7 @@ import {
   GLYPHS,
   galaxyCenters,
   grouped,
+  labelY,
   orbitFor,
   SHELL_R,
   separate,
@@ -311,5 +312,22 @@ describe('column', () => {
       });
       expect(clear(placed(boxes, area, keep), 6), `turn ${t}`).toBe(true);
     }
+  });
+});
+
+describe('labelY', () => {
+  const sky = { top: 80, bottom: 400 };
+  const name = { x: 200, y: 200, w: 180, h: 80 };
+
+  it('keeps the full label between the header and the task controls', () => {
+    expect(labelY(100, -10, 100, 40, sky, [name])).toBe(100);
+    expect(labelY(100, 500, 100, 40, sky, [name])).toBe(380);
+  });
+
+  it('uses the nearest free side of the name and accounts for adjacent links', () => {
+    const link = { x: 210, y: 150, w: 100, h: 40 };
+    expect(labelY(260, 222, 100, 40, sky, [name])).toBe(174);
+    expect(labelY(260, 222, 100, 40, sky, [name, link])).toBe(306);
+    expect(labelY(100, 222, 100, 40, sky, [name, link])).toBe(222);
   });
 });

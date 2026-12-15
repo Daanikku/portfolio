@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 // The home hero: a universe of galaxies around the name (docs/mockups/i-universe.html).
 
@@ -9,6 +9,33 @@ const HREFS = {
   stack: '/en/about/#stack',
   contact: 'mailto:cardonamu.daniel@proton.me',
 };
+
+/**
+ * Clicks a galaxy's label once it rests. During the opening zoom the labels slide clear of the
+ * name, so on a slow machine one can leave the spot between Playwright's measuring it and its
+ * click. The idle drift never stops (hence `force`), but it is under 6px over ten frames, while
+ * the slide moves a label (40px tall) up to 34px in one.
+ */
+async function pickGalaxy(page: Page, id: string) {
+  const label = page.locator(`a.lbl[data-c="${id}"]`);
+  await expect
+    .poll(
+      () =>
+        label.evaluate(async (el) => {
+          const at = () => ({
+            r: el.closest<HTMLElement>('[data-constellation]')?.dataset.r,
+            y: el.getBoundingClientRect().y,
+          });
+          const before = at();
+          for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame);
+          const after = at();
+          return before.r === after.r && Math.abs(after.y - before.y) <= 6;
+        }),
+      { timeout: 15_000 },
+    )
+    .toBe(true);
+  await label.click({ force: true });
+}
 
 test('five galaxy labels link to their real pages', async ({ page }) => {
   await page.goto('/en/');
@@ -30,8 +57,7 @@ test('a label warps into its galaxy and opens its panel; Esc returns focus to th
 }) => {
   await page.goto('/en/');
   await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
-  const label = page.locator('a.lbl[data-c="projects"]');
-  await label.click({ force: true });
+  await pickGalaxy(page, 'projects');
   const panel = page.locator('#p-projects');
   await expect(panel).toBeVisible();
   await page.keyboard.press('Escape');
@@ -70,7 +96,7 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
 }) => {
   await page.goto('/en/');
   await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
-  await page.locator('a.lbl[data-c="stack"]').click({ force: true });
+  await pickGalaxy(page, 'stack');
   await expect(page.locator('#p-stack')).toBeVisible();
   await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
   // a crowded galaxy shows its categories first; a category unfolds its systems in place
@@ -125,7 +151,7 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
 test('the projects galaxy reaches every published project', async ({ page }) => {
   await page.goto('/en/');
   await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
-  await page.locator('a.lbl[data-c="projects"]').click({ force: true });
+  await pickGalaxy(page, 'projects');
   await expect(page.locator('#p-projects')).toBeVisible();
   for (const key of ['crispness-model', 'agent-harness', 'snake-pixelart', 'heim', 'portfolio'])
     await expect(page.locator(`.layer .sys[data-sys="${key}"]`)).toBeAttached();
@@ -134,7 +160,7 @@ test('the projects galaxy reaches every published project', async ({ page }) => 
 test('a crowded galaxy shows an arm of one system without its category', async ({ page }) => {
   await page.goto('/en/');
   await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
-  await page.locator('a.lbl[data-c="projects"]').click({ force: true });
+  await pickGalaxy(page, 'projects');
   await expect(page.locator('#p-projects')).toBeVisible();
   // only crispness-model holds two systems (the project and its metric)
   await expect(page.locator('.layer .cat')).toHaveCount(1);
@@ -158,7 +184,7 @@ test('a crowded galaxy shows an arm of one system without its category', async (
 test('a galaxy of six systems or fewer shows them without categories', async ({ page }) => {
   await page.goto('/en/');
   await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
-  await page.locator('a.lbl[data-c="about"]').click({ force: true });
+  await pickGalaxy(page, 'about');
   await expect(page.locator('#p-about')).toBeVisible();
   await expect(page.locator('.layer .cat')).toHaveCount(0);
   await expect(page.locator('.layer .sys').first()).toBeVisible();
@@ -170,7 +196,7 @@ test('the experience galaxy always shows its categories, also one of a single sy
   await page.goto('/es/');
   const hero = page.locator('.hero');
   await expect(hero).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
-  await page.locator('a.lbl[data-c="experience"]').click({ force: true });
+  await pickGalaxy(page, 'experience');
   const panel = page.locator('#p-experience');
   await expect(panel).toBeVisible();
   await expect(panel.locator('[data-arm] h3')).toHaveText([
@@ -209,7 +235,7 @@ async function openExperience(page: import('@playwright/test').Page, path: strin
   }, extra);
   await page.goto(path);
   await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
-  await page.locator('a.lbl[data-c="experience"]').click({ force: true });
+  await pickGalaxy(page, 'experience');
   // the panel opens once the warp ends: only then do the chips take clicks
   await expect(page.locator('#p-experience')).toBeVisible();
   await expect(page.locator('#p-experience')).toHaveCSS('transform', 'none');
@@ -366,7 +392,7 @@ test.describe('reader window', () => {
   }) => {
     await page.goto('/en/');
     await ready(page);
-    await page.locator('a.lbl[data-c="about"]').click({ force: true });
+    await pickGalaxy(page, 'about');
     const go = page.locator('#p-about a.go');
     await expect(go).toBeVisible();
     // the galaxy already rests on the screen's centre, so its window lifts it straight up
@@ -511,7 +537,7 @@ test.describe('reader window', () => {
   test('Back while the galaxy glides in cancels its window', async ({ page }) => {
     await page.goto('/en/');
     await ready(page);
-    await page.locator('a.lbl[data-c="about"]').click({ force: true });
+    await pickGalaxy(page, 'about');
     const go = page.locator('#p-about a.go');
     await expect(go).toBeVisible();
     await go.click();
@@ -525,7 +551,7 @@ test.describe('reader window', () => {
     await page.goto('/en/');
     await ready(page);
     const hero = page.locator('.hero');
-    await page.locator('a.lbl[data-c="stack"]').click({ force: true });
+    await pickGalaxy(page, 'stack');
     await expect(page.locator('#p-stack')).toBeVisible();
     await page.locator('.layer .cat[data-cat="ai"]').click({ force: true });
     await expect(hero).toHaveAttribute('data-arm', 'ai');
@@ -541,7 +567,7 @@ test.describe('reader window', () => {
   test('Esc while the galaxy glides in cancels its window', async ({ page }) => {
     await page.goto('/en/');
     await ready(page);
-    await page.locator('a.lbl[data-c="about"]').click({ force: true });
+    await pickGalaxy(page, 'about');
     const go = page.locator('#p-about a.go');
     await expect(go).toBeVisible();
     await go.click();
@@ -661,7 +687,7 @@ test.describe('resilience', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/en/');
     await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
-    await page.locator('a.lbl[data-c="stack"]').click({ force: true });
+    await pickGalaxy(page, 'stack');
     // the camera eases in, so allow one unit either side (software GL is slow under load)
     const r = () => page.locator('[data-constellation]').evaluate((el) => Number(el.dataset.r));
     await expect
@@ -689,7 +715,7 @@ test.describe('resilience', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/en/');
     await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
-    await page.locator('a.lbl[data-c="projects"]').click({ force: true });
+    await pickGalaxy(page, 'projects');
     const panel = page.locator('#p-projects');
     await expect(panel).toBeVisible();
     await page.setViewportSize({ width: 1024, height: 768 });
@@ -698,14 +724,50 @@ test.describe('resilience', () => {
     expect(await panel.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   });
 
-  test('the Spanish hero fits a 390 px screen', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/es/');
-    await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      390,
-    );
-  });
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [768, 1024],
+    [1366, 768],
+  ]) {
+    test(`Spanish home links fit without overlaps at ${width}×${height}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height });
+      await page.goto('/es/');
+      await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true');
+      await page.evaluate(() => document.fonts.ready);
+      const labels = page.locator('#systems .lbl');
+      await expect(labels).toHaveCount(5);
+      await expect
+        .poll(() =>
+          labels.evaluateAll((links) => {
+            const controls = document.querySelectorAll('.core, #orch, header.bar, .dock');
+            const boxes = [...links, ...controls].map((el) => el.getBoundingClientRect());
+            return (
+              boxes
+                .slice(0, links.length)
+                .every(
+                  (r, i) =>
+                    r.left >= 0 &&
+                    r.top >= 0 &&
+                    r.right <= innerWidth &&
+                    r.bottom <= innerHeight &&
+                    boxes
+                      .slice(i + 1)
+                      .every(
+                        (b) =>
+                          r.right <= b.left ||
+                          r.left >= b.right ||
+                          r.bottom <= b.top ||
+                          r.top >= b.bottom,
+                      ),
+                ) && document.documentElement.scrollWidth <= innerWidth
+            );
+          }),
+        )
+        .toBe(true);
+    });
+  }
 
   test('section steps name the constellation they light', async ({ page }) => {
     const ids = ['about', 'experience', 'projects', 'stack', 'contact'];

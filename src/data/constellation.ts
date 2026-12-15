@@ -19,7 +19,7 @@ export const SECTIONS: Section[] = [
 /** Real words that surface on the stars of a hovered constellation. */
 export const TOKENS: Record<SectionId, string[]> = {
   about: ['systems eng. student', 'ai agents', 'software architecture', 'luis amigó', 'grad 2027'],
-  experience: ['home power', 'intern', 'luis amigó', 'aws', 'google ai'],
+  experience: ['home power', 'semi junior', 'luis amigó', 'aws', 'google ai'],
   projects: ['crispness-model', 'agent-harness', 'snake-pixelart', 'heim', 'best RMSE'],
   stack: ['python', 'typescript', 'nestjs', 'mcp', 'scikit-learn', 'linux'],
   contact: ['email', 'github', 'linkedin', 'cv.pdf'],

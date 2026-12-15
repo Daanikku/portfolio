@@ -1,6 +1,7 @@
 const en = {
   'nav.home': 'Home',
   'nav.projects': 'Projects',
+  'nav.experience': 'Experience',
   'nav.about': 'About',
   'nav.contact': 'Contact',
   'cta.cv': 'Download CV',
@@ -118,6 +119,7 @@ const en = {
 const es: Partial<Record<keyof typeof en, string>> = {
   'nav.home': 'Inicio',
   'nav.projects': 'Proyectos',
+  'nav.experience': 'Experiencia',
   'nav.about': 'Sobre mí',
   'nav.contact': 'Contacto',
   'cta.cv': 'Descargar CV',

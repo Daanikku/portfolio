@@ -89,6 +89,7 @@
 /* ---------- base ---------- */
 html {
   scroll-behavior: smooth;
+  scroll-padding-block: var(--header-space, 84px) calc(var(--dock-h, 0px) + 16px);
   background: var(--bg);
 }
 body {
@@ -125,6 +126,10 @@ a {
 .wrap {
   padding-left: var(--pad);
   padding-right: var(--pad);
+}
+/* Keep the navigation and the reading grid aligned on ultrawide displays. */
+body:not(.home) :is(header.bar, main > .wrap, footer.site) {
+  padding-inline: max(var(--pad), (100% - 1560px) / 2);
 }
 .sr-only {
   position: absolute;
@@ -331,10 +336,6 @@ body.home {
 .hero:is([data-lv="1"], [data-lv="2"]) #systems {
   visibility: hidden;
 }
-/* a label projected onto the name at the centre steps back until it is hovered */
-.hero[data-ready] .lbl.under:not(.hot) {
-  opacity: 0.2;
-}
 .js .hero:not([data-ready]) #systems {
   visibility: hidden;
 }
@@ -403,7 +404,7 @@ body.home {
   z-index: 3;
   padding: 18px 28px;
   margin: 0;
-  font: 600 clamp(28px, 2.6vw, 40px) / 0.9 var(--display);
+  font: 600 clamp(32px, 3.3vw, 52px) / 0.9 var(--display);
   font-stretch: 78%;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -1144,7 +1145,7 @@ body.home {
 }
 /* a page's own top spacing makes room for the site header; the window has none */
 .reader .rbody .page-top {
-  padding-top: 32px;
+  padding-top: 18px;
 }
 .reader .rbody section.block {
   padding-bottom: 0;
@@ -1170,7 +1171,7 @@ body.home {
   display: none;
 }
 .reader.port {
-  --port-h: clamp(170px, 34svh, 320px);
+  --port-h: clamp(150px, 25svh, 260px);
   height: min(86svh, 980px);
 }
 /* closing the porthole hands its height to the text; the text gives it back as room below, so
@@ -1350,7 +1351,7 @@ body.home {
 }
 @media (max-width: 767px) {
   .reader.port {
-    --port-h: clamp(150px, 30svh, 240px);
+    --port-h: clamp(132px, 22svh, 220px);
     height: 100svh;
   }
   /* the window fills the screen here, so the porthole would show the site's header through it */
@@ -1454,15 +1455,26 @@ body.home {
   }
 }
 @media (max-width: 767px) {
+  .home .hero {
+    min-height: 568px;
+  }
   .js .tasks {
     right: var(--pad);
     max-width: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px;
   }
+  .tasks button {
+    min-height: 44px;
+    padding-inline: 4px;
+  }
+  .tasks .id,
   .tasks p {
     display: none;
   }
   .lbl {
-    font-size: 12px;
+    font-size: 13px;
     padding: 12px 8px;
   }
   /* on a phone the panel is a sheet at the bottom, so the galaxy stays in view above it */
@@ -1478,9 +1490,6 @@ body.home {
   .cpanel .back {
     left: 22px;
     top: 18px;
-  }
-  .tasks .id small {
-    display: none;
   }
 }
 /* terminal lines (session prompt): framed like a line in a terminal */
@@ -1650,19 +1659,18 @@ body.home {
 
 /* ---------- sections ---------- */
 section.block {
-  padding-top: 110px;
-  padding-bottom: 120px;
+  padding-block: clamp(56px, 8svh, 96px);
   border-bottom: 1px solid var(--border);
 }
-.page-top {
-  padding-top: 120px;
+main > .page-top {
+  padding-top: clamp(var(--header-space, 84px), 10svh, 110px);
 }
 .sec-head {
   display: flex;
   justify-content: space-between;
   align-items: end;
-  gap: 32px;
-  margin: 36px 0 48px;
+  gap: 16px;
+  margin: 24px 0 30px;
 }
 .sec-head > div {
   flex: 1;
@@ -1945,7 +1953,7 @@ section.block {
   grid-template-columns: 60px 2fr 1fr 60px 30px;
   gap: 20px;
   align-items: baseline;
-  padding: 26px 0;
+  padding: 19px 0;
   transition:
     padding 0.3s,
     background 0.3s,
@@ -2212,10 +2220,10 @@ section.block {
 
 /* ---------- case study page + prose ---------- */
 .case-head .label {
-  margin: 32px 0 0;
+  margin: 20px 0 0;
 }
 .case-head h1 {
-  margin: 36px 0 24px;
+  margin: 22px 0 16px;
 }
 .case-head .lede {
   font: 400 var(--fs-md) / 1.55 var(--font-mono);
@@ -2224,14 +2232,27 @@ section.block {
   margin: 0;
 }
 .case-head .ctas {
-  margin-top: 40px;
+  margin-top: 18px;
+}
+@media (min-width: 1100px) {
+  main > article > .case-head {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    column-gap: 48px;
+  }
+  main > article > .case-head > :not(.lede, .case-details) {
+    grid-column: 1 / -1;
+  }
+  main > article > .case-head .meta {
+    margin-top: 0;
+  }
 }
 .meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 16px 32px;
-  margin-top: 28px;
+  margin-top: 18px;
   color: var(--dim);
   font-size: var(--fs-xs);
 }
@@ -2366,8 +2387,8 @@ section.block {
 .cols {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 48px;
-  margin-top: 48px;
+  gap: clamp(28px, 3vw, 48px);
+  margin-top: 36px;
 }
 .list {
   list-style: none;
@@ -2389,8 +2410,7 @@ section.block {
 
 /* ---------- footer ---------- */
 footer.site {
-  padding-top: 110px;
-  padding-bottom: 80px;
+  padding-block: clamp(48px, 8svh, 88px);
 }
 footer.site .big {
   margin-top: 36px;
@@ -2416,7 +2436,7 @@ footer.site .row2 a:hover {
   justify-content: center;
 }
 .nf .banner {
-  margin-top: 48px;
+  margin-top: clamp(24px, 4svh, 48px);
 }
 .nf .ctas {
   margin-top: 32px;
@@ -2435,6 +2455,7 @@ footer.site .row2 a:hover {
 @media (max-width: 960px) {
   :root {
     --pad: 20px;
+    --header-space: 106px;
   }
   header.bar {
     grid-template-columns: 1fr auto;
@@ -2449,6 +2470,7 @@ footer.site .row2 a:hover {
     display: none;
   }
   .user {
+    overflow-wrap: anywhere;
     font-size: 15px;
   }
   .sec-head p,
@@ -2456,24 +2478,31 @@ footer.site .row2 a:hover {
     font-size: 16px;
   }
   .sec-head {
+    margin: 18px 0 22px;
+    gap: 12px;
     flex-direction: column;
     align-items: flex-start;
   }
   .index > li > a {
-    grid-template-columns: 40px 1fr 24px;
+    grid-template-columns: 26px minmax(0, 1fr) 18px;
+    gap: 10px;
+    overflow-wrap: anywhere;
   }
   .index .y {
     display: none;
   }
   .index .x > div {
-    padding-left: 60px;
+    padding-left: 36px;
+  }
+  .index .m:empty {
+    display: none;
   }
   .index .m {
     grid-column: 2;
   }
   .case,
   .cols {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .wf {
     grid-template-columns: 110px 1fr 46px;
@@ -2483,6 +2512,23 @@ footer.site .row2 a:hover {
   }
   .panel :is(th, td) {
     padding: 8px 6px;
+  }
+}
+/* the nav wraps to a second row here: tighter padding keeps the header as tall as with one */
+@media (max-width: 389px) {
+  header.bar {
+    row-gap: 4px;
+    padding-block: 11px 4px;
+  }
+}
+
+@media (max-width: 480px) {
+  .areas > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .core {
+    padding: 10px 12px;
   }
 }
 
@@ -2500,6 +2546,11 @@ footer.site .row2 a:hover {
   z-index: 9;
   padding: 24px var(--pad) 12px;
   background: linear-gradient(transparent, var(--bg) 40%);
+}
+body:not(.home) .dock {
+  padding-block: 10px;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
 }
 .dock[hidden] {
   display: none;

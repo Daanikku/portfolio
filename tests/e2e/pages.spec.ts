@@ -40,6 +40,13 @@ test.describe('without JavaScript', () => {
     await expect(page).toHaveURL(/\/en\/about\/$/);
     await expect(page.locator('h1')).toBeVisible();
   });
+
+  test('the header goes to the experience in the about page', async ({ page }) => {
+    await page.goto('/en/');
+    await page.locator('header nav a', { hasText: 'experience' }).click();
+    await expect(page).toHaveURL(/\/en\/about\/#experience$/);
+    await expect(page.locator('h2#experience')).toBeInViewport();
+  });
 });
 
 test.describe('reduced motion', () => {
