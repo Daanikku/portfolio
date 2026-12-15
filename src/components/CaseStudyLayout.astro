@@ -51,9 +51,17 @@ const tools = data.stack.map((v) => ({ id: toolId(v), label: v }));
             {data.status === 'building' && (
               <span class="status">{t(locale, 'project.status.building')}</span>
             )}
-            {links.map((k) => <a href={data.links[k]}>/{t(locale, `case.${k}`)} ↗</a>)}
           </p>
         </div>
+        {
+          links.length > 0 && (
+            <div class="ctas">
+              {links.map((k) => (
+                <a class="btn" href={data.links[k]}><i>/</i>{t(locale, `case.${k}`)} ↗</a>
+              ))}
+            </div>
+          )
+        }
         {item.isFallback && <UntranslatedNotice locale={locale} />}
       </div>
     </header>
