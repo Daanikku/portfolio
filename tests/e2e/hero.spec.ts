@@ -369,6 +369,14 @@ test.describe('reader window', () => {
     await page.locator('a.lbl[data-c="about"]').click({ force: true });
     const go = page.locator('#p-about a.go');
     await expect(go).toBeVisible();
+    // the galaxy already rests on the screen's centre, so its window lifts it straight up
+    const nameX = async () => {
+      const b = await page.locator('.layer .gcore').boundingBox();
+      return b ? b.x + b.width / 2 : 0;
+    };
+    await expect
+      .poll(async () => Math.abs((await nameX()) - (page.viewportSize()?.width ?? 0) / 2))
+      .toBeLessThan(3);
     await go.click();
     const reader = page.locator('dialog[data-reader]');
     await expect(reader).toBeVisible();

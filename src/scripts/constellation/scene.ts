@@ -771,17 +771,18 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     0,
     (W / H < 1 ? H * (W < 768 ? 0.04 : 0.12) : 0) + dock() / 2,
   ];
+  /** Wide enough for a galaxy to rest on the screen's centre with its panel open. */
+  const roomy = () => W >= 1280;
   /** Where the camera rests: the panel sits on the right (a sheet at the bottom on a phone). */
   function aim() {
-    // where a galaxy or a system rests: beside its panel, or on the screen's centre for the
-    // reader window
+    // beside its panel, or on the screen's centre for the reader window; where there is room a
+    // galaxy always rests on the centre, so its window lifts it straight up
     hero.dataset.land = state.lv > 0 && centred ? 'centre' : 'panel';
     if (state.lv === 0) {
       [goal.ox, goal.oy] = homeOffset();
       if (!anim) goal.r = home.r;
-    } else if (state.lv > 0 && centred) {
-      // a galaxy or a system on its way into the reader window lands on the screen's centre,
-      // where the window's line is drawn
+    } else if (centred || (state.lv === 1 && roomy())) {
+      // the screen's centre, where the window's line is drawn
       const h = hero.getBoundingClientRect();
       goal.ox = W / 2 - (innerWidth / 2 - h.left);
       goal.oy = H / 2 - (innerHeight / 2 - h.top);
@@ -951,8 +952,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     set(D.pts, 'uSwirl', 0);
     for (const s of D.systems) place3(s, s.pos, D);
     state = { lv: 1, sec: i, sys: null, arm: -1 };
-    // a new galaxy rests beside its panel until its window opens
+    // the window is not open yet; the camera settles where the galaxy rests during the jump
     centred = false;
+    aim();
     catMix = 0;
     set(D.pts, 'uArmDim', 0);
     set(D.pts, 'uArmSel', -1);
@@ -1048,6 +1050,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       centred = false;
       closePanel(spanel);
       state = { lv: 1, sec: i, sys: null, arm: state.arm };
+      aim();
       buildLayer(1);
       play(
         swirlF(i, (sys as GalaxySystem & { pos: THREE.Vector3 }).pos.clone(), r0),
@@ -1372,8 +1375,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     });
   }
 
-  /** A section's window opens in one move, like a system's: its galaxy glides from beside its
-   * panel to the screen's centre, and the window opens through it just before it lands. */
+  /** A section's window opens in one move, like a system's: its galaxy already rests on the
+   * screen's centre, so the window opens through it at once. On a narrower screen it first glides
+   * there from beside its panel, and the window opens just before it lands. */
   const GLIDE = 0.45;
   let gliding = false;
   function glideIn(then: () => void) {
@@ -1381,6 +1385,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     centred = true;
     aim();
     const [fx, fy, tx, ty] = [rig.ox, rig.oy, goal.ox, goal.oy];
+    if (Math.hypot(tx - fx, ty - fy) < 2) {
+      gliding = false;
+      then();
+      return;
+    }
     let opened = false;
     const open = () => {
       if (opened) return;
@@ -1736,20 +1745,23 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       t.el.style.transform = `translate(${at.x}px, ${t.y}px)`;
     });
   }
-  /** Nudges the open category's chips up or down so none lies on another or on the name. */
+  /** How far (px) a label ending at `x` reaches under the panel of a centred galaxy. */
+  const under = (x: number) => (roomy() ? Math.max(0, x - stage.x - stage.w) : 0);
+  /** Nudges chips up or down so none lies on another or on the name, and left off the panel. */
   function unstack(chips: { t: Tag; x: number; y: number }[], dt: number) {
     const boxes = chips.map(({ t, x, y }) => {
       t.w ||= t.el.offsetWidth;
       t.h ||= t.el.offsetHeight;
-      return { x: x - 15, y: y - (t.h as number) / 2, w: t.w as number, h: t.h as number };
+      const w = t.w as number;
+      return { x: x - 15 - under(x - 15 + w), y: y - (t.h as number) / 2, w, h: t.h as number };
     });
     const name = nameBox();
     const dy = separate(boxes, name ? [name] : []);
     const k = settle(dt);
-    chips.forEach(({ t, x, y }, i) => {
+    chips.forEach(({ t, y }, i) => {
       const goal = dy[i] as number;
       t.dy = t.dy === undefined ? goal : t.dy + (goal - t.dy) * k;
-      t.el.style.transform = `translate(${x}px, ${y + t.dy}px) translate(-15px, -50%)`;
+      t.el.style.transform = `translate(${boxes[i]?.x}px, ${y + t.dy}px) translate(0, -50%)`;
     });
   }
   let visible = true;
@@ -1904,6 +1916,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       const fade = 1 - Math.min(1, swirl * 3);
       const spread: { t: Tag; x: number; y: number }[] = [];
       const heads: typeof spread = [];
+      const loose: typeof spread = [];
       const listed: typeof spread = [];
       const shut = state.lv === 1 && reader.isOpen;
       for (const t of tags) {
@@ -1922,7 +1935,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           if (D.always && mobile()) {
             t.el.style.visibility = '';
             heads.push({ t, ...project(tmp) });
-          } else t.y = undefined;
+          } else {
+            t.y = undefined;
+            if (roomy()) loose.push({ t, ...project(tmp) });
+          }
           o *= sm(t.c.u - 0.05, t.c.u + 0.05, reveal * 1.08) * (1 - sm(0, 0.6, catMix));
           t.el.classList.toggle('hot', (catHover || canvasCat) === t.c.name);
         } else if (t.s && catFor(D, t.s)) {
@@ -1943,10 +1959,13 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           } else if (q > 0) spread.push({ t, ...project(tmp) });
         } else if (t.kind === 'arm') {
           tmp.set(...spiral(t.a as number, Math.max(1, D.arms.length), 1.1, DET_R, galTime));
-          put(t.el, tmp, 'translate(-50%, -50%)');
+          t.w ||= t.el.offsetWidth;
+          const off = under(project(tmp).x + t.w / 2);
+          put(t.el, tmp, `translate(calc(-50% - ${off}px), -50%)`);
           o *= sm(0.8, 1, reveal);
         } else if (t.s) {
           put(t.el, t.s.pos, 'translate(-15px, -50%)');
+          if (roomy()) loose.push({ t, ...project(t.s.pos) });
           o *= sm(t.s.u - 0.05, t.s.u + 0.05, reveal * 1.08);
           // on its own in a crowded galaxy: it fades with the chips while a category is open
           if (D.grouped) o *= 1 - sm(0, 0.6, catMix);
@@ -1957,6 +1976,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         t.el.style.pointerEvents = o > 0.5 && !anim ? '' : 'none';
       }
       if (spread.length) unstack(spread, dt);
+      if (loose.length) unstack(loose, dt);
       if (heads.length) columnOf(heads, dt);
       if (listed.length) columnOf(listed, dt);
       // a system under the pointer on the canvas (its button has its own hover)
