@@ -4,8 +4,18 @@ import { iconSrc } from './stack';
 
 /** Who a role was with: its logo in public/icons, or until there is one its initials (`mark`). */
 export type Org = { icon?: string; mark: string };
-/** An experience row: role, years, the one-line detail it opens to on hover, and the org. */
-export type Role = [string, string, string, Org];
+/** What an experience row is: a job, a degree or a certificate. */
+export type RoleKind = 'work' | 'education' | 'certs';
+/** The kinds in the order the site shows them; their names are the `experience.*` UI strings. */
+export const KINDS: RoleKind[] = ['work', 'education', 'certs'];
+/** An experience row: role, years, the one-line detail it opens to on hover, the org, its kind. */
+export type Role = [string, string, string, Org, RoleKind];
+
+/** The rows of each kind, in `KINDS` order and as written inside each; a kind with none is out. */
+export const rolesByKind = (roles: Role[]): { kind: RoleKind; roles: Role[] }[] =>
+  KINDS.map((kind) => ({ kind, roles: roles.filter((r) => r[4] === kind) })).filter(
+    (g) => g.roles.length > 0,
+  );
 
 // TODO(logos): add public/icons/home-power.svg, luis-amigo.svg and ef-set.svg, then set `icon`.
 export const orgIcon = (o: Org) => (o.icon ? iconSrc(o.icon) : undefined);
@@ -30,16 +40,18 @@ export const about: Record<Locale, About> = {
         'Sep 2026 — now',
         'Backend development and maintenance in TypeScript, NestJS and Odoo. AI governance for the secure, standardised adoption of AI in the development lifecycle, and an agent harness with a custom runtime, built on my personal agent-harness project.',
         HOME_POWER,
+        'work',
       ],
       [
         'Systems Engineering · Universidad Católica Luis Amigó',
         '2022 — 2027',
         'Final year in Medellín, graduating in July 2027. Software architecture, data analysis and machine learning.',
         LUIS_AMIGO,
+        'education',
       ],
-      ['Google AI Essentials · Google', '2026', 'Google AI certificate.', GOOGLE],
-      ['Cloud Foundations · AWS', '2025', 'Amazon Web Services certificate.', AWS],
-      ['B1 English · EF SET', '2026', 'EF Standard English Test, B1 level.', EF_SET],
+      ['Google AI Essentials · Google', '2026', 'Google AI certificate.', GOOGLE, 'certs'],
+      ['B1 English · EF SET', '2026', 'EF Standard English Test, B1 level.', EF_SET, 'certs'],
+      ['Cloud Foundations · AWS', '2025', 'Amazon Web Services certificate.', AWS, 'certs'],
     ],
   },
   es: {
@@ -53,16 +65,18 @@ export const about: Record<Locale, About> = {
         'sep 2026 — hoy',
         'Desarrollo y mantenimiento de backend con TypeScript, NestJS y Odoo. Gobernanza de IA para adoptarla de forma segura y estandarizada en el ciclo de desarrollo, y un arnés de agentes con runtime propio, construido sobre mi proyecto personal agent-harness.',
         HOME_POWER,
+        'work',
       ],
       [
         'Ingeniería de Sistemas · Universidad Católica Luis Amigó',
         '2022 — 2027',
         'Último año en Medellín; me gradúo en julio de 2027. Arquitectura de software, análisis de datos y machine learning.',
         LUIS_AMIGO,
+        'education',
       ],
-      ['Google AI Essentials · Google', '2026', 'Certificado de Google AI.', GOOGLE],
-      ['Cloud Foundations · AWS', '2025', 'Certificado de Amazon Web Services.', AWS],
-      ['Inglés B1 · EF SET', '2026', 'EF Standard English Test, nivel B1.', EF_SET],
+      ['Google AI Essentials · Google', '2026', 'Certificado de Google AI.', GOOGLE, 'certs'],
+      ['Inglés B1 · EF SET', '2026', 'EF Standard English Test, nivel B1.', EF_SET, 'certs'],
+      ['Cloud Foundations · AWS', '2025', 'Certificado de Amazon Web Services.', AWS, 'certs'],
     ],
   },
 };

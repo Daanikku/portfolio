@@ -145,30 +145,33 @@ export function systemsOf(arms: Arm[]): GalaxySystem[] {
 
 /** A galaxy with more systems than this, on two arms or more, shows its arms as categories. */
 export const GROUP_LIMIT = 6;
+/** The fewest systems an arm needs to be a category. */
+export const CAT_MIN = 2;
 /** How far out on its arm a category sits, from the core (0) to the tip (1). */
 export const CAT_U = 0.58;
 
 /**
  * Whether a galaxy is crowded enough to show its arms as categories first. A galaxy whose arms
- * all hold one system has no category to show, so it stays as it is.
+ * all hold fewer than `min` systems has no category to show, so it stays as it is. A galaxy that
+ * always shows its categories (`CATEGORISED` in src/data/constellation.ts) passes 0 and 1.
  */
-export function grouped(arms: Arm[], limit = GROUP_LIMIT): boolean {
+export function grouped(arms: Arm[], limit = GROUP_LIMIT, min = CAT_MIN): boolean {
   return (
     arms.length >= 2 &&
     arms.reduce((n, arm) => n + arm.items.length, 0) > limit &&
-    categoriesOf(arms).length > 0
+    categoriesOf(arms, min).length > 0
   );
 }
 
 export type GalaxyCategory = { name: string; a: number; u: number; count: number };
 
 /**
- * One category per arm of two systems or more, halfway out on it, with the number of systems it
- * holds. An arm of one system has none: its system shows on its own.
+ * One category per arm of `min` systems or more, halfway out on it, with the number of systems
+ * it holds. A smaller arm (by default, of one system) has none: its system shows on its own.
  */
-export function categoriesOf(arms: Arm[]): GalaxyCategory[] {
+export function categoriesOf(arms: Arm[], min = CAT_MIN): GalaxyCategory[] {
   return arms.flatMap(({ name, items }, a) =>
-    items.length >= 2 ? [{ name, a, u: CAT_U, count: items.length }] : [],
+    items.length >= min ? [{ name, a, u: CAT_U, count: items.length }] : [],
   );
 }
 
@@ -275,4 +278,84 @@ export function orbitFor(
     out = (uses[sys.id] as string[]).map((t) => ({ label: toolLabel(t), kind: 'tool' as const }));
   } else out = sib.map((s) => ({ label: s.label, kind: 'item' as const }));
   return out.slice(0, 4);
+}
+
+/** How many of `boxes` go side by side in `area`: one, or two when a single column is too tall. */
+export function perRow(boxes: Box[], area: Box, gap = 6): 1 | 2 {
+  const h = Math.max(0, ...boxes.map((b) => b.h));
+  return boxes.length * (h + gap) - gap > area.h ? 2 : 1;
+}
+
+/**
+ * The tops of rows `h` tall, as near to `want` as they go in that order, `step` apart or more,
+ * from `lo` to a bottom of `hi`; null when they do not fit.
+ */
+function rowsIn(want: number[], h: number, step: number, lo: number, hi: number): number[] | null {
+  const last = hi - h - (want.length - 1) * step;
+  if (want.length && last < lo) return null;
+  // taking each row's place off its top turns "`step` apart" into "never decreasing": rows out
+  // of order pool at their mean
+  const pools: { sum: number; n: number }[] = [];
+  want.forEach((y, i) => {
+    let pool = { sum: y - i * step, n: 1 };
+    for (let top = pools.at(-1); top && top.sum / top.n > pool.sum / pool.n; top = pools.at(-1)) {
+      pool = { sum: pool.sum + top.sum, n: pool.n + top.n };
+      pools.pop();
+    }
+    pools.push(pool);
+  });
+  return pools
+    .flatMap(({ sum, n }) => Array<number>(n).fill(sum / n))
+    .map((y, i) => Math.max(lo, Math.min(y, last)) + i * step);
+}
+
+/**
+ * Where `boxes` go so that none lies on another, in the order given and inside `area`: a column
+ * as near to where they are as it can be, in pairs when one column is too tall. If one would lie
+ * on `keep` (the galaxy's name), the column splits round it, when there is room. The order never
+ * changes, so nothing swaps places as the galaxy turns.
+ */
+export function column(boxes: Box[], area: Box, keep?: Box, gap = 6): { x: number; y: number }[] {
+  const per = perRow(boxes, area, gap);
+  const h = Math.max(0, ...boxes.map((b) => b.h));
+  const step = h + gap;
+  const end = area.y + area.h;
+  const want: number[] = [];
+  for (let i = 0; i < boxes.length; i += per) {
+    const row = boxes.slice(i, i + per);
+    want.push(row.reduce((sum, b) => sum + b.y, 0) / row.length);
+  }
+  const half = (area.w + gap) / 2;
+  const xs = boxes.map((b, i) =>
+    per === 2 ? area.x + (i % 2) * half : Math.max(area.x, Math.min(b.x, area.x + area.w - b.w)),
+  );
+  const at = (tops: number[]) => xs.map((x, i) => ({ x, y: tops[Math.floor(i / per)] as number }));
+  // too many even in pairs: they share the height there is
+  const tight = want.length > 1 ? (area.h - h) / (want.length - 1) : 0;
+  const tops =
+    rowsIn(want, h, step, area.y, end) ?? want.map((_, i) => area.y + i * Math.max(0, tight));
+  const onKeep =
+    keep &&
+    at(tops).some(
+      (p, i) =>
+        p.x < keep.x + keep.w + gap &&
+        keep.x < p.x + (boxes[i] as Box).w + gap &&
+        p.y < keep.y + keep.h + gap &&
+        keep.y < p.y + h + gap,
+    );
+  if (!keep || !onKeep) return at(tops);
+  let best = tops;
+  let least = Number.POSITIVE_INFINITY;
+  for (let j = 0; j <= want.length; j++) {
+    const above = rowsIn(want.slice(0, j), h, step, area.y, keep.y - gap);
+    const below = rowsIn(want.slice(j), h, step, keep.y + keep.h + gap, end);
+    if (!above || !below) continue;
+    const split = [...above, ...below];
+    const moved = split.reduce((sum, y, i) => sum + Math.abs(y - (want[i] as number)), 0);
+    if (moved < least) {
+      least = moved;
+      best = split;
+    }
+  }
+  return at(best);
 }

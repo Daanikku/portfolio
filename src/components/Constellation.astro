@@ -3,8 +3,16 @@
 // name, each galaxy's arms and star systems, and what orbits each system.
 // Works without JS: the nav is a list of links to the real pages. The script turns it into a
 // three.js scene (src/scripts/constellation), loaded after first paint.
-import { about, orgIcon } from '../data/about';
-import { ARMS, type Arm, RESULTS, SECTIONS, TASKS, TOKENS } from '../data/constellation';
+import { about, orgIcon, rolesByKind } from '../data/about';
+import {
+  ARMS,
+  type Arm,
+  CATEGORISED,
+  RESULTS,
+  SECTIONS,
+  TASKS,
+  TOKENS,
+} from '../data/constellation';
 import { AREAS, iconSrc, TOOLS, toolId, toolsIn } from '../data/stack';
 import { type Locale, localizePath, t } from '../i18n';
 import { getProjects } from '../lib/content';
@@ -21,13 +29,17 @@ const all = await getProjects(locale);
 const featured = all.filter((p) => p.entry.data.featured);
 const projects = (featured.length ? featured : all).slice(0, 3);
 const copy = about[locale];
+const kinds = rolesByKind(copy.experience).map(({ kind, roles }) => ({
+  name: t(locale, `experience.${kind}`),
+  roles,
+}));
 const tasks = Object.keys(TASKS) as TaskKey[];
 const toolsOf = (stack: string[]) => stack.map(toolId);
 
 // the galaxies' arms: the site's own data where it has it, the sample arms otherwise
 const galaxies: Record<SectionId, Arm[]> = {
   about: ARMS.about,
-  experience: copy.experience.map(([role, years]) => ({ name: years, items: [{ label: role }] })),
+  experience: kinds.map((g) => ({ name: g.name, items: g.roles.map(([label]) => ({ label })) })),
   projects: all.length
     ? all.map(({ key, entry }) => ({
         name: key,
@@ -51,6 +63,7 @@ const config = {
   names: SECTIONS.map((s) => t(locale, `hero.sec.${s.id}`)),
   results: RESULTS,
   galaxies,
+  categorised: CATEGORISED,
   uses: Object.fromEntries(all.map((p) => [p.key, toolsOf(p.entry.data.stack)])),
   tools: Object.fromEntries(TOOLS.map((t) => [t.id, t.label])),
   /** A system's or planet's label → its logo: the tools, and the orgs of the experience. */
@@ -142,17 +155,21 @@ const config = {
           <p class="sys">$ ls ./{s.id}</p>
           <h2 id={`h-${s.id}`}>{t(locale, `hero.sec.${s.id}`)}</h2>
           {s.id === 'about' && copy.bio.map((p) => <p>{p}</p>)}
-          {s.id === 'experience' && (
-            <ul class="rows">
-              {copy.experience.map(([k, v, , org]) => (
-                <li class="org">
-                  <Logo src={orgIcon(org)} mark={org.mark} size="sm" />
-                  <span>{k}</span>
-                  <span>{v}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          {s.id === 'experience' &&
+            kinds.map((g) => (
+              <div class="kind" data-arm={g.name}>
+                <h3>{g.name}</h3>
+                <ul class="rows">
+                  {g.roles.map(([k, v, , org]) => (
+                    <li class="org">
+                      <Logo src={orgIcon(org)} mark={org.mark} size="sm" />
+                      <span>{k}</span>
+                      <span>{v}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           {s.id === 'projects' &&
             projects.map(({ key, entry }) => (
               <a

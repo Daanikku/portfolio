@@ -585,10 +585,19 @@ body.home {
 }
 .layer .sys::before {
   content: "";
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--accent);
+}
+.layer .sys .nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* the line is as tall as its letters: room for the ones that hang */
+  padding: 3px 0;
+  margin: -3px 0;
 }
 /* a system with a logo shows it in place of the dot */
 .layer .sys.has-ic::before {
@@ -763,23 +772,35 @@ body.home {
 .cpanel .areas {
   margin: 0 0 24px;
 }
+.cpanel .kind {
+  margin: 0 0 12px;
+  padding-right: 10px;
+}
+.cpanel .kind h3 {
+  margin: 0;
+  padding-top: 10px;
+}
+.cpanel .kind .rows {
+  margin: 0;
+}
 /* the category open in the galaxy: a lime bar on its row */
-.cpanel .areas > div {
+:is(.cpanel .areas > div, .cpanel .kind) {
   padding-left: 10px;
   box-shadow: inset 2px 0 0 transparent;
   transition:
     background 0.3s,
     box-shadow 0.3s;
 }
-.cpanel .areas > div.on {
+:is(.cpanel .areas > div, .cpanel .kind).on {
   background: var(--add-bg);
   box-shadow: inset 2px 0 0 var(--accent);
 }
-.cpanel .areas > div.on dt {
+.cpanel .areas > div.on dt,
+.cpanel .kind.on h3 {
   color: var(--add-fg);
 }
 @media (prefers-reduced-motion: reduce) {
-  .cpanel .areas > div {
+  :is(.cpanel .areas > div, .cpanel .kind) {
     transition: none;
   }
 }
@@ -1823,6 +1844,9 @@ section.block {
 }
 .areas dt {
   padding-top: 4px;
+}
+.areas dt,
+.cpanel .kind h3 {
   font: 600 var(--fs-sm) / 1.2 var(--display);
   font-stretch: 85%;
   letter-spacing: 0.08em;
@@ -1863,7 +1887,11 @@ section.block {
   opacity: 0.3;
 }
 
-/* about: roles open to their detail */
+/* about: roles by kind, each opens to its detail */
+.kind-h {
+  display: block;
+  margin: 28px 0 12px;
+}
 .list.roles li {
   display: block;
   padding: 0;

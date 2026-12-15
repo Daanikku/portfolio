@@ -6,6 +6,7 @@ import {
   categoriesOf,
   categoryOf,
   chordPairs,
+  column,
   filament,
   GLYPHS,
   galaxyCenters,
@@ -196,6 +197,20 @@ describe('categories', () => {
     expect(categoryOf(cats, 2)?.name).toBe('code');
     expect(categoryOf(cats, 1)).toBeUndefined();
   });
+  it('can make a category of every arm, for a galaxy that always shows them', () => {
+    const few = [
+      { name: 'work', items: many(1) },
+      { name: 'education', items: many(1) },
+      { name: 'certifications', items: many(3) },
+    ];
+    expect(grouped(few)).toBe(false);
+    expect(grouped(few, 0, 1)).toBe(true);
+    expect(categoriesOf(few, 1).map((c) => [c.name, c.count])).toEqual([
+      ['work', 1],
+      ['education', 1],
+      ['certifications', 3],
+    ]);
+  });
 });
 
 describe('separate', () => {
@@ -233,5 +248,68 @@ describe('separate', () => {
             (boxes[j]?.y ?? 0) + (dy[j] as number),
           ),
         ).toBe(true);
+  });
+});
+
+describe('column', () => {
+  const area = { x: 0, y: 60, w: 400, h: 400 };
+  const chip = (x: number, y: number, w = 120) => ({ x, y, w, h: 30 });
+  const clear = (b: { x: number; y: number; w: number; h: number }[], gap: number) =>
+    b.every((p, i) =>
+      b
+        .slice(i + 1)
+        .every(
+          (q) =>
+            p.y + p.h + gap <= q.y + 1e-6 ||
+            q.y + q.h + gap <= p.y + 1e-6 ||
+            p.x + p.w <= q.x ||
+            q.x + q.w <= p.x,
+        ),
+    );
+  const placed = (boxes: ReturnType<typeof chip>[], a = area, keep?: typeof area) =>
+    column(boxes, a, keep, 6).map((at, i) => ({ ...(boxes[i] as (typeof boxes)[0]), ...at }));
+
+  it('leaves chips in order and apart where they are', () => {
+    expect(column([chip(10, 80), chip(50, 200)], area, undefined, 6)).toEqual([
+      { x: 10, y: 80 },
+      { x: 50, y: 200 },
+    ]);
+  });
+  it('keeps the given order when their stars turn upside down', () => {
+    const ys = column([chip(0, 300), chip(0, 200), chip(0, 100)], area, undefined, 6).map(
+      (p) => p.y,
+    );
+    expect(ys).toEqual([164, 200, 236]);
+  });
+  it('holds them inside the area', () => {
+    expect(column([chip(-40, 0), chip(390, 900)], area, undefined, 6)).toEqual([
+      { x: 0, y: 60 },
+      { x: 280, y: 430 },
+    ]);
+  });
+  it('splits round the name when one would lie on it', () => {
+    const keep = { x: 100, y: 200, w: 100, h: 40 };
+    const out = placed([chip(90, 190), chip(90, 215)], area, keep);
+    expect(out.map((b) => b.y)).toEqual([164, 246]);
+  });
+  it('pairs them up when one column does not fit', () => {
+    const low = { x: 0, y: 0, w: 400, h: 150 };
+    const out = placed(
+      Array.from({ length: 8 }, (_, i) => chip(200, 10 * i)),
+      low,
+    );
+    expect(clear(out, 6)).toBe(true);
+    expect(out.every((b) => b.y >= 0 && b.y + b.h <= 150)).toBe(true);
+    expect(out.slice(0, 2).map((b) => b.x)).toEqual([0, 203]);
+  });
+  it('never overlaps, at any turn of the galaxy', () => {
+    const keep = { x: 140, y: 230, w: 120, h: 40 };
+    for (let t = 0; t < 200; t++) {
+      const boxes = Array.from({ length: 8 }, (_, i) => {
+        const a = t * 0.1 + i * 0.3;
+        return chip(200 + 180 * Math.cos(a), 250 + 25 * i * Math.sin(a));
+      });
+      expect(clear(placed(boxes, area, keep), 6), `turn ${t}`).toBe(true);
+    }
   });
 });

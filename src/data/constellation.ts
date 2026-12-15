@@ -48,6 +48,10 @@ export const TASKS: Record<TaskKey, SectionId[]> = {
 export type GalaxyItem = { label: string; id?: string };
 export type Arm = { name: string; items: GalaxyItem[] };
 
+/** The galaxies that show their arms as categories however few systems they hold; the others do it
+ * once they are crowded (`grouped` in src/scripts/constellation/layout.ts). */
+export const CATEGORISED: SectionId[] = ['experience'];
+
 /** Arms for the galaxies that the site's data does not fill yet (stack and experience come from
  * src/data, projects from the content collection when they have entries). */
 export const ARMS: Record<'about' | 'projects' | 'contact', Arm[]> = {

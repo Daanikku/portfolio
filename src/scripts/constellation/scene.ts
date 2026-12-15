@@ -8,10 +8,12 @@ import type { SectionId, TaskKey } from '../../components/types';
 import type { Arm } from '../../data/constellation';
 import {
   ARM_WIND,
+  type Box,
   buildGalaxy,
   categoriesOf,
   categoryOf,
   chordPairs,
+  column,
   filament,
   type GalaxyCategory,
   type GalaxySystem,
@@ -21,6 +23,7 @@ import {
   type Orbit,
   type OrbitKind,
   orbitFor,
+  perRow,
   rng,
   separate,
   spiral,
@@ -45,6 +48,8 @@ export type Config = {
   names: string[];
   results: Record<SectionId, { tok: number; ms: number }>;
   galaxies: Record<SectionId, Arm[]>;
+  /** The galaxies that always show their arms as categories, however few systems they hold. */
+  categorised: SectionId[];
   /** Project id → the tool ids in its stack (the links between projects and tools). */
   uses: Record<string, string[]>;
   /** Tool id → its label. */
@@ -273,6 +278,8 @@ type Detail = {
   arms: Arm[];
   /** A crowded galaxy shows its arms as categories first (`grouped` in layout.ts). */
   grouped: boolean;
+  /** It always does (`categorised` in the config): its chips are also laid out by `columnOf`. */
+  always: boolean;
   cats: (GalaxyCategory & { pos: THREE.Vector3 })[];
 };
 
@@ -556,7 +563,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   function detail(i: number): Detail {
     const have = details.get(i);
     if (have) return have;
-    const arms = config.galaxies[ids[i] as SectionId] ?? [];
+    const id = ids[i] as SectionId;
+    const arms = config.galaxies[id] ?? [];
+    const always = config.categorised.includes(id);
     const count = Math.max(1, arms.length);
     const pts = galaxyPoints({
       seed: 40 + i,
@@ -571,8 +580,18 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       codeSize: [0.9, 1.5],
     });
     const systems = systemsOf(arms).map((s) => ({ ...s, pos: new THREE.Vector3() }));
-    const cats = categoriesOf(arms).map((c) => ({ ...c, pos: new THREE.Vector3() }));
-    const d = { pts, systems, arms, grouped: grouped(arms), cats };
+    const cats = categoriesOf(arms, always ? 1 : undefined).map((c) => ({
+      ...c,
+      pos: new THREE.Vector3(),
+    }));
+    const d = {
+      pts,
+      systems,
+      arms,
+      grouped: always ? grouped(arms, 0, 1) : grouped(arms),
+      always,
+      cats,
+    };
     details.set(i, d);
     return d;
   }
@@ -780,6 +799,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
     home.r = W / H < 1 ? HOME_R / (W / H) ** 0.8 : HOME_R;
+    measureStage();
     aim();
   }
   function placeCamera() {
@@ -803,6 +823,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   const orch = $<HTMLElement>('#orch');
   const layer = $<HTMLElement>('[data-layer]');
   const flash = $<HTMLElement>('[data-flash]');
+  const bar = document.querySelector<HTMLElement>('header.bar');
   const sizes = { core: [0, 0], labels: [] as number[][] };
   const measure = () => {
     sizes.core = [core.offsetWidth, core.offsetHeight];
@@ -990,6 +1011,13 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     catMix = p;
     set(detail(i).pts, 'uArmDim', ease(p));
   };
+  /** Focuses a chip that is only now showing: until the next frame it is still hidden, and a
+   * hidden button takes no focus (with reduced motion there is no frame in between). */
+  function focusChip(t: Tag | undefined) {
+    if (!t) return;
+    t.el.style.visibility = '';
+    t.el.focus({ preventScroll: true });
+  }
   function enterCategory(a: number, then?: () => void) {
     if (anim || state.lv !== 1 || state.arm === a) return;
     const i = state.sec;
@@ -1000,8 +1028,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     set(D.pts, 'uArmSel', a);
     syncArm();
     play(catF(i), 0.7, 0, 1, () => {
-      const first = tags.find((t) => t.kind === 'sys' && t.s?.a === a);
-      first?.el.focus({ preventScroll: true });
+      focusChip(tags.find((t) => t.kind === 'sys' && t.s?.a === a));
       then?.();
     });
   }
@@ -1010,7 +1037,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     play(catF(i), 0.5, 1, 0, () => {
       state = { ...state, arm: -1 };
       syncArm();
-      tags.find((t) => t.kind === 'cat' && t.c?.a === a)?.el.focus({ preventScroll: true });
+      focusChip(tags.find((t) => t.kind === 'cat' && t.c?.a === a));
       then?.();
     });
   }
@@ -1068,6 +1095,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     w?: number;
     h?: number;
     dy?: number;
+    /** in a column: its top on screen and the widest it may be */
+    y?: number;
+    max?: number;
     n?: number;
     c?: Detail['cats'][number];
     p?: Planet;
@@ -1080,6 +1110,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     if (lv === 0 || state.sec < 0) return;
     const D = detail(state.sec);
     if (lv === 1) {
+      measureStage();
       const gc = document.createElement('div');
       gc.className = 'gcore';
       gc.textContent = config.names[state.sec] ?? ids[state.sec] ?? '';
@@ -1119,7 +1150,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         el.type = 'button';
         el.className = 'sys';
         el.dataset.sys = s.label;
-        el.textContent = s.label;
+        const name = document.createElement('span');
+        name.className = 'nm';
+        name.textContent = s.label;
+        el.append(name);
         withIcon(el, s.label, 'has-ic');
         on(el, 'click', () => enterSystem(s));
         on(el, 'mouseenter', () => (sysHover = s.label));
@@ -1654,6 +1688,54 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     el.style.visibility = out ? 'hidden' : '';
     el.style.transform = `translate(${s.x}px, ${s.y}px) ${extra}`;
   };
+  /** The part of the hero that the header, the dock and an open panel leave free. */
+  const stage = { x: 0, y: 0, w: 0, h: 0 };
+  function measureStage() {
+    const side = 8;
+    const top = (bar?.offsetHeight ?? 0) + side;
+    const right = mobile() ? W : W - Math.min(440, W);
+    // on a phone the panel is a sheet, half the screen tall, on top of the dock
+    const prompt = document.querySelector<HTMLElement>('.dock')?.offsetTop || H;
+    const bottom = mobile() ? H - dock() - innerHeight / 2 : Math.min(H - dock(), prompt);
+    Object.assign(stage, { x: side, y: top, w: right - 2 * side, h: bottom - side - top });
+  }
+  /** The galaxy's name on screen, without its padding, and the crumb under it. */
+  function nameBox(): Box | undefined {
+    const gc = tags.find((t) => t.kind === 'gcore')?.el;
+    if (!gc) return undefined;
+    const c = project(ORIGIN);
+    const w = gc.offsetWidth - 56;
+    const h = gc.offsetHeight - 36;
+    return { x: c.x - w / 2, y: c.y - h / 2, w, h: h / 2 + gc.offsetHeight / 2 + 4 };
+  }
+  const settle = (dt: number) => (reduce ? 1 : 1 - 0.002 ** dt);
+  /** Lays chips out in a column inside the stage, in their order, however the galaxy turns. */
+  function columnOf(chips: { t: Tag; x: number; y: number }[], dt: number) {
+    const measure = () =>
+      chips.map(({ t, x, y }) => {
+        t.w ||= t.el.offsetWidth;
+        t.h ||= t.el.offsetHeight;
+        return { x: x - 15, y: y - t.h / 2, w: t.w, h: t.h };
+      });
+    let boxes = measure();
+    // a name wider than its place ends in an ellipsis
+    const max = Math.floor(perRow(boxes, stage) === 2 ? (stage.w - 6) / 2 : stage.w);
+    if (chips.some(({ t }) => t.max !== max)) {
+      for (const { t } of chips) {
+        t.max = max;
+        t.el.style.maxWidth = `${max}px`;
+        t.w = 0;
+      }
+      boxes = measure();
+    }
+    const k = settle(dt);
+    column(boxes, stage, nameBox()).forEach((at, i) => {
+      const { t } = chips[i] as (typeof chips)[number];
+      // every chip eases from one clear column to the next, so none crosses another on the way
+      t.y = t.y === undefined ? at.y : t.y + (at.y - t.y) * k;
+      t.el.style.transform = `translate(${at.x}px, ${t.y}px)`;
+    });
+  }
   /** Nudges the open category's chips up or down so none lies on another or on the name. */
   function unstack(chips: { t: Tag; x: number; y: number }[], dt: number) {
     const boxes = chips.map(({ t, x, y }) => {
@@ -1661,17 +1743,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       t.h ||= t.el.offsetHeight;
       return { x: x - 15, y: y - (t.h as number) / 2, w: t.w as number, h: t.h as number };
     });
-    const gc = tags.find((t) => t.kind === 'gcore')?.el;
-    const fixed = [];
-    if (gc) {
-      // the name without its padding, and the crumb under it
-      const c = project(ORIGIN);
-      const w = gc.offsetWidth - 56;
-      const h = gc.offsetHeight - 36;
-      fixed.push({ x: c.x - w / 2, y: c.y - h / 2, w, h: h / 2 + gc.offsetHeight / 2 + 4 });
-    }
-    const dy = separate(boxes, fixed);
-    const k = reduce ? 1 : 1 - 0.002 ** dt;
+    const name = nameBox();
+    const dy = separate(boxes, name ? [name] : []);
+    const k = settle(dt);
     chips.forEach(({ t, x, y }, i) => {
       const goal = dy[i] as number;
       t.dy = t.dy === undefined ? goal : t.dy + (goal - t.dy) * k;
@@ -1829,6 +1903,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       const swirl = get(D.pts, 'uSwirl');
       const fade = 1 - Math.min(1, swirl * 3);
       const spread: { t: Tag; x: number; y: number }[] = [];
+      const heads: typeof spread = [];
+      const listed: typeof spread = [];
       const shut = state.lv === 1 && reader.isOpen;
       for (const t of tags) {
         if (t.kind === 'planet') continue;
@@ -1842,6 +1918,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           // the categories fold towards the core as the open one's systems unfold
           tmp.copy(t.c.pos).lerp(ORIGIN, ease(catMix) * 0.6);
           put(t.el, tmp, 'translate(-15px, -50%)');
+          // beside its arm where there is room; a phone's sliver of sky takes a column
+          if (D.always && mobile()) {
+            t.el.style.visibility = '';
+            heads.push({ t, ...project(tmp) });
+          } else t.y = undefined;
           o *= sm(t.c.u - 0.05, t.c.u + 0.05, reveal * 1.08) * (1 - sm(0, 0.6, catMix));
           t.el.classList.toggle('hot', (catHover || canvasCat) === t.c.name);
         } else if (t.s && catFor(D, t.s)) {
@@ -1853,7 +1934,13 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           put(t.el, tmp, 'translate(-15px, -50%)');
           o *= q;
           t.el.classList.toggle('hot', (sysHover || canvasSys) === t.s.label);
-          if (q > 0) spread.push({ t, ...project(tmp) });
+          if (D.always) {
+            // the whole category from the start: a chip that joined later would push the others
+            if (t.s.a === state.arm) {
+              t.el.style.visibility = '';
+              listed.push({ t, ...project(tmp) });
+            } else t.y = undefined;
+          } else if (q > 0) spread.push({ t, ...project(tmp) });
         } else if (t.kind === 'arm') {
           tmp.set(...spiral(t.a as number, Math.max(1, D.arms.length), 1.1, DET_R, galTime));
           put(t.el, tmp, 'translate(-50%, -50%)');
@@ -1870,6 +1957,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         t.el.style.pointerEvents = o > 0.5 && !anim ? '' : 'none';
       }
       if (spread.length) unstack(spread, dt);
+      if (heads.length) columnOf(heads, dt);
+      if (listed.length) columnOf(listed, dt);
       // a system under the pointer on the canvas (its button has its own hover)
       canvasSys = '';
       canvasCat = '';
