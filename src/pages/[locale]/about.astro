@@ -1,9 +1,10 @@
 ---
 import AsciiTitle from '../../components/AsciiTitle.astro';
+import Logo from '../../components/Logo.astro';
 import PersonJsonLd from '../../components/PersonJsonLd.astro';
 import SessionStep from '../../components/SessionStep.astro';
 import ToolChips from '../../components/ToolChips.astro';
-import { about } from '../../data/about';
+import { about, orgIcon } from '../../data/about';
 import { AREAS, toolId, toolsIn } from '../../data/stack';
 import { type Locale, locales, localizePath, t } from '../../i18n';
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -56,7 +57,7 @@ const projects = await getProjects(locale);
                 <div>
                   <dt>{a}</dt>
                   <dd>
-                    <ToolChips locale={locale} tools={toolsIn(a)} />
+                    <ToolChips locale={locale} tools={toolsIn(a)} tiles />
                   </dd>
                 </div>
               ))
@@ -83,10 +84,11 @@ const projects = await getProjects(locale);
           {/* each role opens to its detail: click, Enter, or hover with a mouse (tool-filter.ts) */}
           <ul class="list roles">
             {
-              copy.experience.map(([k, v, d]) => (
+              copy.experience.map(([k, v, d, org]) => (
                 <li>
                   <details data-hover-open>
                     <summary>
+                      <Logo src={orgIcon(org)} mark={org.mark} />
                       <span>{k}</span>
                       <span>{v}</span>
                     </summary>

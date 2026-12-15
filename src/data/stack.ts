@@ -2,30 +2,33 @@
 // meta line and the project filter (`/projects?tool=<id>`) all read it, so a tool has one id.
 
 export type Area = 'ai' | 'ml' | 'backend' | 'code' | 'tools';
-export type Tool = { id: string; label: string; area: Area };
+/** `icon`: the file in public/icons (without `.svg`). A brand's real logo in its own colours;
+ * a concept with no logo (llms, agents, rag) or a tool with none in a licensed set (pygame)
+ * takes a Lucide glyph. Fetched with the taste-skill icons.mjs; sources in icons-credits.json. */
+export type Tool = { id: string; label: string; area: Area; icon: string };
 
 export const AREAS: Area[] = ['ai', 'ml', 'backend', 'code', 'tools'];
 
 export const TOOLS: Tool[] = [
-  { id: 'llms', label: 'llms', area: 'ai' },
-  { id: 'agents', label: 'agents', area: 'ai' },
-  { id: 'mcp', label: 'mcp', area: 'ai' },
-  { id: 'rag', label: 'rag', area: 'ai' },
-  { id: 'scikit-learn', label: 'scikit-learn', area: 'ml' },
-  { id: 'pandas', label: 'pandas', area: 'ml' },
-  { id: 'numpy', label: 'numpy', area: 'ml' },
-  { id: 'matplotlib', label: 'matplotlib', area: 'ml' },
-  { id: 'nestjs', label: 'nestjs', area: 'backend' },
-  { id: 'odoo', label: 'odoo', area: 'backend' },
-  { id: 'python', label: 'python', area: 'code' },
-  { id: 'typescript', label: 'typescript', area: 'code' },
-  { id: 'csharp', label: 'c#', area: 'code' },
-  { id: 'git', label: 'git', area: 'tools' },
-  { id: 'aws', label: 'aws', area: 'tools' },
-  { id: 'linux', label: 'linux', area: 'tools' },
-  { id: 'unity', label: 'unity', area: 'tools' },
-  { id: 'pygame', label: 'pygame', area: 'tools' },
-  { id: 'shell', label: 'shell', area: 'tools' },
+  { id: 'llms', label: 'llms', area: 'ai', icon: 'sparkles' },
+  { id: 'agents', label: 'agents', area: 'ai', icon: 'bot' },
+  { id: 'mcp', label: 'mcp', area: 'ai', icon: 'mcp' },
+  { id: 'rag', label: 'rag', area: 'ai', icon: 'database-search' },
+  { id: 'scikit-learn', label: 'scikit-learn', area: 'ml', icon: 'scikitlearn' },
+  { id: 'pandas', label: 'pandas', area: 'ml', icon: 'pandas-icon' },
+  { id: 'numpy', label: 'numpy', area: 'ml', icon: 'numpy' },
+  { id: 'matplotlib', label: 'matplotlib', area: 'ml', icon: 'matplotlib-icon' },
+  { id: 'nestjs', label: 'nestjs', area: 'backend', icon: 'nestjs' },
+  { id: 'odoo', label: 'odoo', area: 'backend', icon: 'odoo' },
+  { id: 'python', label: 'python', area: 'code', icon: 'python' },
+  { id: 'typescript', label: 'typescript', area: 'code', icon: 'typescript' },
+  { id: 'csharp', label: 'c#', area: 'code', icon: 'c-sharp' },
+  { id: 'git', label: 'git', area: 'tools', icon: 'git' },
+  { id: 'aws', label: 'aws', area: 'tools', icon: 'aws' },
+  { id: 'linux', label: 'linux', area: 'tools', icon: 'linux-tux' },
+  { id: 'unity', label: 'unity', area: 'tools', icon: 'unity' },
+  { id: 'pygame', label: 'pygame', area: 'tools', icon: 'gamepad-2' },
+  { id: 'shell', label: 'shell', area: 'tools', icon: 'bash' },
 ];
 
 /** Values a project's `stack` may use that name a listed tool another way. */
@@ -39,5 +42,13 @@ export function toolId(value: string): string {
   const v = value.trim().toLowerCase();
   return ALIAS.find(([re]) => re.test(v))?.[1] ?? v;
 }
+
+/** A tool's icon URL, or undefined for a stack value that names no listed tool. */
+export function toolIcon(value: string): string | undefined {
+  const t = TOOLS.find((x) => x.id === toolId(value));
+  return t && iconSrc(t.icon);
+}
+
+export const iconSrc = (name: string) => `/icons/${name}.svg`;
 
 export const toolsIn = (area: Area) => TOOLS.filter((t) => t.area === area);

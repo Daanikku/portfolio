@@ -3,12 +3,13 @@
 // name, each galaxy's arms and star systems, and what orbits each system.
 // Works without JS: the nav is a list of links to the real pages. The script turns it into a
 // three.js scene (src/scripts/constellation), loaded after first paint.
-import { about } from '../data/about';
+import { about, orgIcon } from '../data/about';
 import { ARMS, type Arm, RESULTS, SECTIONS, TASKS, TOKENS } from '../data/constellation';
-import { AREAS, TOOLS, toolId, toolsIn } from '../data/stack';
+import { AREAS, iconSrc, TOOLS, toolId, toolsIn } from '../data/stack';
 import { type Locale, localizePath, t } from '../i18n';
 import { getProjects } from '../lib/content';
 import { cvPath, site } from '../site';
+import Logo from './Logo.astro';
 import ReaderWindow from './ReaderWindow.astro';
 import ToolChips from './ToolChips.astro';
 import type { SectionId, TaskKey } from './types';
@@ -52,6 +53,11 @@ const config = {
   galaxies,
   uses: Object.fromEntries(all.map((p) => [p.key, toolsOf(p.entry.data.stack)])),
   tools: Object.fromEntries(TOOLS.map((t) => [t.id, t.label])),
+  /** A system's or planet's label → its logo: the tools, and the orgs of the experience. */
+  icons: Object.fromEntries([
+    ...TOOLS.map((t) => [t.label, iconSrc(t.icon)]),
+    ...copy.experience.flatMap(([role, , , org]) => (org.icon ? [[role, orgIcon(org)]] : [])),
+  ]),
   hrefs: Object.fromEntries(SECTIONS.map((s) => [s.id, s.href(locale)])),
   /** The locale's root, and the projects with a case study: the reader window's pages. */
   base: localizePath('/', locale),
@@ -138,8 +144,9 @@ const config = {
           {s.id === 'about' && copy.bio.map((p) => <p>{p}</p>)}
           {s.id === 'experience' && (
             <ul class="rows">
-              {copy.experience.map(([k, v]) => (
-                <li>
+              {copy.experience.map(([k, v, , org]) => (
+                <li class="org">
+                  <Logo src={orgIcon(org)} mark={org.mark} size="sm" />
                   <span>{k}</span>
                   <span>{v}</span>
                 </li>

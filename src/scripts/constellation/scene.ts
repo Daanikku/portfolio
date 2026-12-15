@@ -49,6 +49,8 @@ export type Config = {
   uses: Record<string, string[]>;
   /** Tool id → its label. */
   tools: Record<string, string>;
+  /** A system's or planet's label → its logo's URL (tools, and orgs of the experience). */
+  icons: Record<string, string>;
   hrefs: Record<SectionId, string>;
   /** The locale's root (`/en/`) and the projects with a case study: the reader window's pages. */
   base: string;
@@ -219,6 +221,8 @@ const lerp = THREE.MathUtils.lerp;
  * radius (px). The porthole's title moves right to make room (global.css, .rport). */
 const BADGE_X = 40;
 const BADGE_R = 18;
+/** A system's logo at its star (world units, before the system's own scale). */
+const LOGO_SIZE = 3.4;
 /** The gravity well's length (s), galaxy to system. */
 const WELL = 1.9;
 
@@ -241,6 +245,16 @@ function glyphAtlas(): THREE.CanvasTexture {
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.anisotropy = 4;
   return tex;
+}
+
+/** Puts a label's logo (config.icons) before its text, decorative: the text names it. */
+function iconEl(src: string): HTMLImageElement {
+  const img = document.createElement('img');
+  img.className = 'ic';
+  img.src = src;
+  img.alt = '';
+  img.decoding = 'async';
+  return img;
 }
 
 const css = (name: string) =>
@@ -269,6 +283,12 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   const ids = config.sections;
   const $ = <T extends Element>(sel: string) => root.querySelector(sel) as T;
   const mobile = () => hero.clientWidth < 768;
+  const withIcon = (node: HTMLElement, label: string, cls?: string) => {
+    const src = config.icons[label];
+    if (!src) return;
+    node.prepend(iconEl(src));
+    if (cls) node.classList.add(cls);
+  };
 
   // ---------------------------------------------------------------- renderer
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -572,6 +592,36 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     speed: number;
     pos: THREE.Vector3;
   };
+  /** A logo drawn once into a square canvas (an SVG's own size can be tiny), as a sprite. */
+  const logoMats = new Map<string, THREE.SpriteMaterial>();
+  function logoSprite(src: string | undefined): THREE.Sprite | null {
+    if (!src) return null;
+    let m = logoMats.get(src);
+    if (!m) {
+      const N = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = N;
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+      logoMats.set(src, m);
+      const img = new Image();
+      img.onload = () => {
+        const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+        const k = (N * 0.84) / Math.max(img.naturalWidth || 1, img.naturalHeight || 1);
+        const w = (img.naturalWidth || 1) * k;
+        const h = (img.naturalHeight || 1) * k;
+        ctx.drawImage(img, (N - w) / 2, (N - h) / 2, w, h);
+        tex.needsUpdate = true;
+      };
+      img.src = src;
+    }
+    const sp = new THREE.Sprite(m);
+    sp.scale.setScalar(LOGO_SIZE);
+    sp.renderOrder = 10; // over the star's additive glow, so its colours stay its own
+    return sp;
+  }
   let planets: Planet[] = [];
   let planetPts: THREE.Points | null = null;
   let spokes: THREE.LineSegments | null = null;
@@ -594,7 +644,14 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       (t) => config.tools[t] ?? t,
     );
     const rnd = rng(sys.label.length * 31 + i);
-    systemGroup.add(sprite([0, 0, 0, 0, 0, 0], [glyphOf('</>'), 0], [9, 30], [1, 0], [1, 1]));
+    const logo = logoSprite(config.icons[sys.label]);
+    // a system with a logo shows it at its star, in its own colours, over the glow
+    systemGroup.add(
+      logo
+        ? sprite([0, 0, 0], [0], [30], [0], [1])
+        : sprite([0, 0, 0, 0, 0, 0], [glyphOf('</>'), 0], [9, 30], [1, 0], [1, 1]),
+    );
+    if (logo) systemGroup.add(logo);
     const belt = { p: [] as number[], g: [] as number[], s: [] as number[], c: [] as number[] };
     for (let j = 0; j < 160; j++) {
       const t = rnd() * TAU;
@@ -1063,6 +1120,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         el.className = 'sys';
         el.dataset.sys = s.label;
         el.textContent = s.label;
+        withIcon(el, s.label, 'has-ic');
         on(el, 'click', () => enterSystem(s));
         on(el, 'mouseenter', () => (sysHover = s.label));
         on(el, 'mouseleave', () => (sysHover = ''));
@@ -1078,6 +1136,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         const el = document.createElement('div');
         el.className = 'planet';
         el.textContent = p.label;
+        withIcon(el, p.label);
         const k = document.createElement('small');
         k.textContent = ` // ${config.copy.kinds[p.kind]}`;
         el.append(k);
@@ -1097,6 +1156,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         const li = document.createElement('li');
         const a = document.createElement('span');
         a.textContent = o.label;
+        withIcon(a, o.label);
         const b = document.createElement('span');
         b.textContent = config.copy.kinds[o.kind];
         li.append(a, b);
@@ -1229,6 +1289,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
                 : { sec: r.sec, sys: o.label };
           const li = document.createElement('li');
           const a = el('a', o.label);
+          withIcon(a, o.label);
           a.href = toHash(to);
           li.append(a, el('span', config.copy.kinds[o.kind]));
           ul.append(li);
@@ -1892,6 +1953,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       sizeRo.disconnect();
       cancelAnimationFrame(raf);
       for (const m of materials) m.dispose();
+      for (const m of logoMats.values()) {
+        m.map?.dispose();
+        m.dispose();
+      }
       renderer.dispose();
       atlas.dispose();
     },
