@@ -7,7 +7,7 @@ export type Org = { icon?: string; mark: string };
 /** An experience row: role, years, the one-line detail it opens to on hover, and the org. */
 export type Role = [string, string, string, Org];
 
-// TODO(logos): add public/icons/home-power.svg, luis-amigo.svg and ef-set.svg, then set `icon`.
+// Orgs without a logo in a licensed set show their initials (a logo file in public/icons + `icon` swaps it in).
 export const orgIcon = (o: Org) => (o.icon ? iconSrc(o.icon) : undefined);
 
 const HOME_POWER: Org = { mark: 'HP' };
