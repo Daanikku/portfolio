@@ -164,6 +164,151 @@ test('a galaxy of six systems or fewer shows them without categories', async ({ 
   await expect(page.locator('.layer .sys').first()).toBeVisible();
 });
 
+test('the experience galaxy always shows its categories, also one of a single system', async ({
+  page,
+}) => {
+  await page.goto('/es/');
+  const hero = page.locator('.hero');
+  await expect(hero).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+  await page.locator('a.lbl[data-c="experience"]').click({ force: true });
+  const panel = page.locator('#p-experience');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('[data-arm] h3')).toHaveText([
+    'laboral',
+    'académica',
+    'certificaciones',
+  ]);
+  await expect(page.locator('.layer .cat')).toHaveText([
+    'laboral1',
+    'académica1',
+    'certificaciones3',
+  ]);
+  const cat = page.locator('.layer .cat[data-cat="académica"]');
+  await expect(cat).toBeVisible();
+  await cat.click({ force: true });
+  await expect(hero).toHaveAttribute('data-arm', 'académica');
+  await expect(panel.locator('[data-arm="académica"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('.layer .sys[data-sys^="Ingeniería de Sistemas"]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(hero).toHaveAttribute('data-arm', '');
+  await expect(cat).toBeFocused();
+});
+
+/** The experience galaxy, its panel open; `extra` adds certificates the real data does not have. */
+async function openExperience(page: import('@playwright/test').Page, path: string, extra = 0) {
+  await page.addInitScript((n) => {
+    const parse = JSON.parse;
+    JSON.parse = (...args: Parameters<typeof parse>) => {
+      const v = parse(...args);
+      const certs = v?.galaxies?.experience?.at(-1);
+      if (certs)
+        for (let k = 1; k <= n; k++)
+          certs.items.push({ label: `Extra professional certificate ${k} · Org` });
+      return v;
+    };
+  }, extra);
+  await page.goto(path);
+  await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+  await page.locator('a.lbl[data-c="experience"]').click({ force: true });
+  // the panel opens once the warp ends: only then do the chips take clicks
+  await expect(page.locator('#p-experience')).toBeVisible();
+  await expect(page.locator('#p-experience')).toHaveCSS('transform', 'none');
+}
+
+/** Turns the galaxy by dragging it, and lists every chip that another chip or the page covers. */
+async function coveredChips(page: import('@playwright/test').Page) {
+  const found: string[] = [];
+  for (let turn = 0; turn < 8; turn++) {
+    const bad = await page.locator('.layer .sys:visible').evaluateAll((els) => {
+      const r = els.map((e) => e.getBoundingClientRect());
+      return els.flatMap((e, i) => {
+        const a = r[i] as DOMRect;
+        const on = r.some(
+          (b, j) =>
+            j !== i &&
+            a.left < b.right - 1 &&
+            b.left < a.right - 1 &&
+            a.top < b.bottom - 1 &&
+            b.top < a.bottom - 1,
+        );
+        const out = a.left < 0 || a.right > innerWidth;
+        const ends = [a.left + 12, (a.left + a.right) / 2, a.right - 12].map((x) =>
+          document.elementFromPoint(x, (a.top + a.bottom) / 2),
+        );
+        return on || out || ends.some((h) => !e.contains(h)) ? [e.textContent ?? ''] : [];
+      });
+    });
+    found.push(...bad.map((b) => `turn ${turn}: ${b}`));
+    const from = await page.evaluate(() => {
+      for (let y = 90; y < innerHeight; y += 12)
+        for (let x = 10; x < 120; x += 12)
+          if (document.elementFromPoint(x, y)?.id === 'gl') return { x, y };
+      return null;
+    });
+    if (!from) throw new Error('no free point of the galaxy to drag');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 150, from.y, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(900);
+  }
+  return found;
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [375, 667],
+] as const) {
+  test(`every experience chip can be tapped at ${width}x${height}`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height });
+    await openExperience(page, '/es/');
+    await page.waitForTimeout(600);
+    expect(await coveredChips(page)).toEqual([]);
+    for (const [cat, n] of [
+      ['laboral', 1],
+      ['certificaciones', 3],
+    ] as const) {
+      await page.locator(`.layer .cat[data-cat="${cat}"]`).click({ force: true });
+      await expect(page.locator('.layer .sys:not(.cat):visible')).toHaveCount(n);
+      await page.waitForTimeout(900);
+      expect(await coveredChips(page)).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.layer .cat:visible')).toHaveCount(3);
+      await page.waitForTimeout(600);
+    }
+  });
+}
+
+for (const [width, height] of [
+  [1280, 720],
+  [390, 844],
+] as const) {
+  test(`eight certificates never cover each other at ${width}x${height}`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height });
+    await openExperience(page, '/en/', 5);
+    const cat = page.locator('.layer .cat[data-cat="certifications"]');
+    await expect(cat).toHaveText('certifications8');
+    await page.waitForTimeout(600);
+    await cat.click({ force: true });
+    await expect(page.locator('.layer .sys:not(.cat):visible')).toHaveCount(8);
+    await page.waitForTimeout(900);
+    expect(await coveredChips(page)).toEqual([]);
+  });
+}
+
+test('with reduced motion a category still hands over the focus, both ways', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openExperience(page, '/es/');
+  const cat = page.locator('.layer .cat[data-cat="académica"]');
+  await expect(cat).toBeVisible();
+  await cat.click({ force: true });
+  await expect(page.locator('.layer .sys[data-sys^="Ingeniería de Sistemas"]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(cat).toBeFocused();
+});
+
 test('each galaxy label carries its section bullet', async ({ page }) => {
   await page.goto('/en/');
   const marks = await page

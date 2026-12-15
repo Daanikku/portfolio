@@ -196,6 +196,20 @@ test.describe('seo in the drafts build', () => {
   });
 });
 
+// ---------- experience by kind ----------
+for (const [path, names] of [
+  ['/en/about/', ['work', 'education', 'certifications']],
+  ['/es/about/', ['laboral', 'académica', 'certificaciones']],
+] as const) {
+  test(`${path} groups the experience by kind`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator('h2#experience')).toBeAttached();
+    await expect(page.locator('h3.kind-h')).toHaveText([...names]);
+    await expect(page.locator('h3.kind-h + .roles')).toHaveCount(3);
+    await expect(page.locator('h3.kind-h + .roles').last().locator('details')).toHaveCount(3);
+  });
+}
+
 // ---------- ascii banner headlines ----------
 for (const path of [
   '/en/',
