@@ -1,0 +1,14 @@
+---
+import Figure from './Figure.astro';
+
+type Props = { title: string; links: [string, string][]; layer: { name: string; text: string } };
+const { title, links, layer } = Astro.props;
+---
+
+<Figure title={title}>
+  <ul class="stow">
+    <li class="names" aria-hidden="true"><span>~/dotfiles</span><span>stow</span><span>~</span></li>
+    {links.map(([from, to]) => <li><b>{from}</b><i class="arrow" /><span>{to}</span></li>)}
+    <li class="machine"><b>{layer.name}</b><i class="arrow"></i><span>{layer.text}</span></li>
+  </ul>
+</Figure>

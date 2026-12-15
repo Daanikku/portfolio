@@ -1,7 +1,7 @@
 # Crispness model: reproduced results
 
 Source: https://github.com/Daanikku/crispness-predictive-model (`Main.py`, `datosmodelacion.csv`),
-fetched 2026-12-11. Used by `src/data/showcase.ts` and `src/content/projects/*/crispness-model.mdx`.
+fetched 2026-12-11. Used by `src/data/figures/crispness.ts` and `src/content/projects/*/crispness-model.mdx`.
 
 ## Method
 
@@ -146,7 +146,7 @@ for k, m in models.items():
     print(f'| {k} | {np.sqrt(np.mean(e)):.3f} |')
 ```
 
-## Cross-validated R² (used for the EvalRun bars)
+## Cross-validated R²
 
 `1 − CV MSE / Var(y)` over the 150 points: linear 0.964 · cubic 0.976 · KNN 0.969 ·
 Random Forest 0.965 · tree 0.960.

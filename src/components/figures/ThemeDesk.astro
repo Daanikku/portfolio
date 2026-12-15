@@ -1,0 +1,50 @@
+---
+// A sketch of the i3 desktop, once per theme, in the theme's own colours.
+import type { Theme } from '../../data/figures/heim';
+import Figure from './Figure.astro';
+
+type Props = {
+  title: string;
+  label: string;
+  group: string;
+  themes: Theme[];
+  menu: string;
+  dry: string;
+  feeds: string[];
+};
+const { title, label, group, themes, menu, dry, feeds } = Astro.props;
+const SHOWN = ['bg', 'fg', 'accent', 'ok', 'warn', 'urgent'];
+const vars = (t: Theme) =>
+  Object.entries(t.colors)
+    .map(([k, v]) => `--t-${k}:${v}`)
+    .join(';');
+---
+
+<Figure title={title} options={{ group, names: themes.map((t) => t.short) }}>
+  {
+    themes.map((t, i) => (
+      <div data-on={i} class="desk" role="img" aria-label={`${label} ${t.name}`} style={vars(t)}>
+        <div class="bar"><span><b>1</b> 2 3 4</span><span>10:24</span><span>vol 40%</span></div>
+        <div class="tiles">
+          <div class="on">
+            <p><i>~/dotfiles</i> $ ./install.sh --seco</p>
+            <p class="d">{dry}</p>
+            <p><i>~/dotfiles</i> $ ls</p>
+            <p class="ls">i3 kitty picom polybar rofi tmux x11</p>
+          </div>
+          <div>
+            <p class="d"># tema.ini</p>
+            {SHOWN.map((k) => (
+              <p class="token"><span>{k}</span><s style={`background:${t.colors[k]}`} /><em>{t.colors[k]}</em></p>
+            ))}
+          </div>
+        </div>
+        <div class="rofi">
+          <p>{menu}</p>
+          {themes.map((o) => <p class:list={[o === t && 'on']}>{o.name}</p>)}
+        </div>
+      </div>
+    ))
+  }
+  <p class="feeds"><span>tema.ini</span><i class="arrow"></i>{feeds.map((f) => <b>{f}</b>)}</p>
+</Figure>

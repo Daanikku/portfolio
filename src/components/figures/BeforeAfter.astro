@@ -1,0 +1,21 @@
+---
+import Figure from './Figure.astro';
+
+type Props = { title: string; before: string; after: string; rows: [string, string][] };
+const { title, before, after, rows } = Astro.props;
+---
+
+<Figure title={title}>
+  <dl class="change">
+    <div class="names" aria-hidden="true"><span>{before}</span><i></i><span>{after}</span></div>
+    {
+      rows.map(([a, b]) => (
+        <div>
+          <dt>{a}</dt>
+          <i class="arrow" />
+          <dd>{b}</dd>
+        </div>
+      ))
+    }
+  </dl>
+</Figure>

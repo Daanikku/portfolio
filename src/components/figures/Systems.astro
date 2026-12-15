@@ -1,0 +1,12 @@
+---
+import Figure from './Figure.astro';
+
+type Props = { title: string; items: { name: string; text: string; state: string }[] };
+const { title, items } = Astro.props;
+---
+
+<Figure title={title}>
+  <ul class="systems">
+    {items.map((s) => <li class={s.state}><b>{s.name}</b><span>{s.text}</span></li>)}
+  </ul>
+</Figure>

@@ -1,0 +1,53 @@
+---
+// What the policy does with a call, and the trace it leaves. Call i ends in outcome i.
+import Figure from './Figure.astro';
+
+type Node = { name: string; text: string };
+type Props = {
+  title: string;
+  group: string;
+  model: Node;
+  policy: Node;
+  outcomes: Node[];
+  trace: string;
+  example: string;
+  fields: string[];
+  calls: { name: string; values: string[] }[];
+  start: number;
+};
+const { title, group, model, policy, outcomes, trace, example, fields, calls, start } = Astro.props;
+const KIND = ['allow', 'ask', 'deny'];
+---
+
+<Figure title={title} options={{ group, names: calls.map((c) => c.name), start }}>
+  <div class="loop">
+    <div class="fig-node"><b>{model.name}</b><span>{model.text}</span></div>
+    <i class="arrow"></i>
+    <div class="fig-node on"><b>{policy.name}</b><span>{policy.text}</span></div>
+    <div class="fork">
+      {
+        outcomes.map((o, i) => (
+          <div class={`out ${KIND[i]}`}>
+            <i />
+            <div class="fig-node"><b>{o.name}</b><span>{o.text}</span></div>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+  <div class="trace">
+    <p>{trace} <em>{example}</em></p>
+    {
+      calls.map((c, i) => (
+        <dl data-on={i}>
+          {c.values.map((v, f) => (
+            <div class:list={[f === 3 && `decision ${KIND[i]}`]}>
+              <dt>{fields[f]}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      ))
+    }
+  </div>
+</Figure>

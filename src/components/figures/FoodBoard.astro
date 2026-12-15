@@ -1,0 +1,40 @@
+---
+// Where the generator puts the food, for a few seeds. One path per count keeps it light.
+import { BOARD, foodCounts } from '../../lib/lcg';
+import Figure from './Figure.astro';
+
+type Props = {
+  title: string;
+  label: string;
+  group: string;
+  seed: string;
+  seeds: number[];
+  foods: number;
+  key: string[];
+};
+const { title, label, group, seed, seeds, foods, key } = Astro.props;
+const boards = seeds.map((s) => {
+  const counts = foodCounts(s, foods);
+  return key.map((_, level) =>
+    counts
+      .map((n, i) =>
+        Math.min(n, key.length - 1) === level
+          ? `M${(i % BOARD.w) + 0.04} ${Math.floor(i / BOARD.w) + 0.04}h.92v.92h-.92z`
+          : '',
+      )
+      .join(''),
+  );
+});
+---
+
+<Figure title={title} options={{ group, names: seeds.map((s) => `${seed} ${s}`) }}>
+  <p class="formula">X<sub>n+1</sub> = (1103515245 · X<sub>n</sub> + 12345) mod 32768</p>
+  {
+    boards.map((levels, i) => (
+      <svg data-on={i} class="board" viewBox={`0 0 ${BOARD.w} ${BOARD.h}`} role="img" aria-label={`${label}. ${seed} ${seeds[i]}`}>
+        {levels.map((d, level) => <path class={`k${level}`} d={d} />)}
+      </svg>
+    ))
+  }
+  <p class="fig-key">{key.map((k, i) => <span><i class={`k${i}`} />{k}</span>)}</p>
+</Figure>

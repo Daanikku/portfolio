@@ -1,0 +1,21 @@
+---
+// Steps in order along a line: boxes (a flow) or dots (a plan).
+import Figure from './Figure.astro';
+import type { Step } from './types';
+
+type Props = { title: string; steps: Step[]; note?: string; dots?: boolean };
+const { title, steps, note, dots } = Astro.props;
+---
+
+<Figure title={title} note={note}>
+  <ol class={dots ? 'fig-road' : 'fig-flow'}>
+    {
+      steps.map((s) => (
+        <li class:list={[s.on && 'on']}>
+          <b>{s.name}</b>
+          {s.text && <span>{s.text}</span>}
+        </li>
+      ))
+    }
+  </ol>
+</Figure>

@@ -1,0 +1,1114 @@
+/* ---------- project figures (src/components/figures, docs/mockups/n-project-visuals.html) ----------
+   Loaded after global.css, whose .prose rules they override. Figures size themselves to their
+   own width (container queries): the same one sits in a page, in the reader window and on a
+   phone. */
+
+/* a section opens with its point, then the detail */
+.prose .case-sec + p {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.45;
+  max-width: 56ch;
+  margin-bottom: 0.5em;
+  text-wrap: pretty;
+}
+.prose .case-sec + p + p {
+  color: var(--muted);
+  font-size: 16px;
+  text-wrap: pretty;
+}
+.prose > :is(.fig, .shot) {
+  max-width: 1100px;
+  margin: 24px 0 0;
+}
+.shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+}
+
+/* ---------- shell ---------- */
+.fig {
+  --line: #2b313c;
+  container-type: inline-size;
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--border);
+  background: var(--term);
+  font: var(--fs-sm) / 1.6 var(--font-mono);
+}
+.prose .fig :is(p, ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fig b {
+  font-weight: 600;
+}
+.fig :is(i, em) {
+  font-style: normal;
+}
+.fig :is(u, s) {
+  text-decoration: none;
+}
+.fig-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+}
+.fig-title {
+  font-weight: 500;
+}
+.prose .fig .fig-note {
+  margin-top: 14px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+/* the switch: real radios, drawn as buttons; [data-on] belongs to the option with that value */
+.fig-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.fig-seg label {
+  position: relative;
+  cursor: pointer;
+}
+.fig-seg input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.fig-seg span {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+.fig-seg label:hover span {
+  color: var(--fg);
+  border-color: var(--dim);
+}
+.fig-seg input:checked + span {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.fig-seg input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .fig-seg span {
+    min-height: 44px;
+  }
+}
+.fig:has(.fig-seg input[value="0"]:checked) [data-on]:not([data-on="0"]),
+.fig:has(.fig-seg input[value="1"]:checked) [data-on]:not([data-on="1"]),
+.fig:has(.fig-seg input[value="2"]:checked) [data-on]:not([data-on="2"]),
+.fig:has(.fig-seg input[value="3"]:checked) [data-on]:not([data-on="3"]) {
+  display: none;
+}
+
+/* ---------- shared parts ---------- */
+.fig-node {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  padding: 12px 14px;
+}
+.fig-node.on {
+  border-color: var(--accent);
+}
+.fig-node :is(b, span) {
+  display: block;
+}
+.fig-node span {
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.fig .arrow {
+  position: relative;
+  height: 1px;
+  background: var(--accent);
+}
+.fig .arrow::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border: solid var(--accent);
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+.fig-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.fig-key i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 7px;
+  vertical-align: -1px;
+}
+.fig-table {
+  overflow-x: auto;
+}
+.fig table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.fig :is(th, td) {
+  padding: 10px 14px 10px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  color: var(--muted);
+}
+.fig :is(th, td):last-child {
+  padding-right: 0;
+}
+.fig tr:last-child td {
+  border-bottom: 0;
+}
+.fig th {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--dim);
+}
+.fig .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.fig td.t-strong {
+  color: var(--fg);
+  font-weight: 500;
+}
+.fig td.t-fg {
+  color: var(--fg);
+}
+.fig td.t-accent {
+  color: var(--accent);
+}
+.fig td.t-bad {
+  color: var(--bad);
+}
+.fig td.t-dim {
+  color: var(--dim);
+}
+@container (max-width: 480px) {
+  .fig :is(th, td) {
+    padding-right: 9px;
+    font-size: var(--fs-xs);
+  }
+  .fig .minor {
+    display: none;
+  }
+}
+
+/* steps as boxes on a line */
+.fig-flow {
+  display: flex;
+}
+.fig-flow li {
+  position: relative;
+  flex: 1;
+  padding-right: 12px;
+}
+.prose .fig .fig-flow li {
+  padding-right: 12px;
+}
+.fig-flow li:last-child:not(:has(span)) {
+  flex: none;
+}
+.fig-flow b {
+  position: relative;
+  display: inline-block;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.fig-flow .on b {
+  border-color: var(--accent);
+}
+.fig-flow span {
+  display: block;
+  margin-top: 8px;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.fig-flow li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 19px;
+  height: 1px;
+  background: var(--line);
+}
+/* steps as dots on a line */
+.fig-road {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.fig-road li {
+  position: relative;
+}
+.prose .fig .fig-road li {
+  padding: 30px 18px 0 0;
+}
+.fig-road li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 7px;
+  height: 1px;
+  background: var(--line);
+}
+.fig-road li:last-child::before {
+  content: none;
+}
+.fig-road li::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--term);
+}
+.fig-road :is(b, span) {
+  display: block;
+}
+.fig-road span {
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--muted);
+}
+@container (max-width: 560px) {
+  .fig-flow {
+    flex-direction: column;
+    gap: 14px;
+  }
+  .fig-flow li {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .fig-flow span {
+    margin: 0;
+  }
+  .fig-flow li:not(:last-child)::before {
+    left: 18px;
+    right: auto;
+    top: 50%;
+    width: 1px;
+    height: calc(100% + 14px);
+  }
+  .fig-road {
+    grid-template-columns: 1fr;
+  }
+  .prose .fig .fig-road li {
+    padding: 0 0 20px 28px;
+  }
+  .prose .fig .fig-road li:last-child {
+    padding-bottom: 0;
+  }
+  .fig-road li::before {
+    left: 5px;
+    right: auto;
+    top: 6px;
+    bottom: -6px;
+    width: 1px;
+    height: auto;
+  }
+  .fig-road li::after {
+    top: 5px;
+  }
+}
+
+/* ---------- crispness-model ---------- */
+.fit {
+  height: 400px;
+  padding: 4px 0 34px 34px;
+}
+.fit svg {
+  display: block;
+  overflow: visible;
+}
+.fit text {
+  font-size: 12px;
+  fill: var(--dim);
+}
+.fit .grid {
+  stroke: var(--border);
+}
+.fit circle {
+  fill: #8b95a3;
+  stroke: var(--term);
+  stroke-width: 1.5;
+}
+.fit circle:hover {
+  fill: var(--fg);
+}
+.fit path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.fit svg svg {
+  pointer-events: none;
+}
+.fit-read {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  align-items: center;
+  margin-top: 8px;
+}
+.fit-read p {
+  flex: 1 1 240px;
+  min-height: 44px;
+  color: var(--muted);
+}
+.fit-read dl {
+  display: flex;
+  gap: 28px;
+}
+.fit-read dt {
+  font-size: var(--fs-xs);
+  color: var(--dim);
+}
+.fit-read dd {
+  font: 600 var(--fs-lg) / 1.2 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 560px) {
+  .fit {
+    height: 300px;
+  }
+  .fit circle {
+    r: 3.5px;
+  }
+  .fit-read p {
+    min-height: 66px;
+  }
+}
+.measure {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+}
+.measure svg {
+  display: block;
+  width: 100%;
+  max-width: 150px;
+  margin-bottom: 10px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.measure .a {
+  stroke: var(--accent);
+}
+.measure :is(b, span) {
+  display: block;
+}
+.measure span {
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--muted);
+}
+@container (max-width: 560px) {
+  .measure {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+:is(.ranges, .fig-key) :is(.from, .to) {
+  border-radius: 50%;
+}
+:is(.ranges, .fig-key) .from {
+  border: 2px solid var(--dim);
+  background: var(--term);
+}
+:is(.ranges, .fig-key) .to {
+  background: var(--fg);
+}
+.ranges > div {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  align-items: center;
+  padding-right: 24px;
+}
+.ranges > div > div {
+  position: relative;
+  height: 38px;
+}
+.ranges .axis > div {
+  height: 34px;
+}
+.ranges .axis i {
+  position: absolute;
+  bottom: 4px;
+  transform: translateX(-50%);
+  font-size: var(--fs-xs);
+  color: var(--dim);
+}
+.ranges .row b {
+  font-weight: 400;
+  color: var(--muted);
+}
+.ranges .row i {
+  position: absolute;
+  top: 50%;
+}
+.ranges .row .span {
+  left: var(--a);
+  right: calc(100% - var(--b));
+  height: 2px;
+  margin-top: -1px;
+  background: var(--grey);
+}
+.ranges .row :is(.from, .to) {
+  left: var(--a);
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+}
+.ranges .row .to {
+  left: var(--b);
+}
+.ranges .row div > span {
+  position: absolute;
+  left: calc(var(--b) + 14px);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.ranges .best :is(b, div > span) {
+  color: var(--fg);
+  font-weight: 600;
+}
+.ranges .best :is(.span, .to) {
+  background: var(--accent);
+}
+@container (max-width: 560px) {
+  .ranges > div {
+    grid-template-columns: 1fr;
+    padding: 0 40px 0 8px;
+  }
+  .ranges .axis > span {
+    display: none;
+  }
+  .ranges .row b {
+    margin: 4px 0 -6px -8px;
+    font-size: var(--fs-xs);
+  }
+  .ranges .row > div {
+    height: 28px;
+  }
+}
+.fig-bars > div {
+  display: grid;
+  grid-template-columns: 80px 1fr 44px;
+  gap: 12px;
+  align-items: center;
+  height: 30px;
+  color: var(--muted);
+}
+:is(.fig-bars, .odd, .contrast) i {
+  position: relative;
+  height: 14px;
+}
+:is(.fig-bars, .odd, .contrast) u {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--grey);
+}
+.fig-bars b {
+  font-weight: 400;
+  text-align: right;
+}
+.fig-bars .on {
+  color: var(--fg);
+}
+.fig-bars .on u,
+.odd u {
+  background: var(--accent);
+}
+.fig-bars .on b {
+  font-weight: 600;
+}
+.change > div {
+  display: grid;
+  grid-template-columns: 1fr 48px 1.1fr;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.change .names {
+  padding: 0 0 8px;
+  border: 0;
+  font-size: var(--fs-xs);
+  color: var(--dim);
+}
+.change dt {
+  color: var(--muted);
+}
+.change dd {
+  font-weight: 500;
+}
+@container (max-width: 560px) {
+  .change > div {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .change .names {
+    display: none;
+  }
+  .change .arrow {
+    width: 28px;
+  }
+}
+
+/* ---------- agent-harness ---------- */
+.loop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(18px, 5cqi, 36px) minmax(0, 1fr) minmax(0, 1.5fr);
+  align-items: center;
+}
+.loop .fork {
+  display: grid;
+  gap: 8px;
+}
+.loop .out {
+  display: grid;
+  grid-template-columns: clamp(20px, 5cqi, 44px) 1fr;
+  align-items: center;
+}
+.loop .out > i {
+  height: 1px;
+  background: var(--line);
+}
+.fig:has(input[value="0"]:checked) .loop .allow,
+.fig:has(input[value="1"]:checked) .loop .ask,
+.fig:has(input[value="2"]:checked) .loop .deny {
+  --on: var(--accent);
+}
+.fig:has(input[value="2"]:checked) .loop .deny {
+  --on: var(--bad);
+}
+.loop .out > i {
+  background: var(--on, var(--line));
+}
+.loop .out .fig-node {
+  border-color: var(--on, var(--border));
+}
+/* the outcomes the call did not take step back */
+.fig:has(input[value="0"]:checked) .loop .out:not(.allow) .fig-node,
+.fig:has(input[value="1"]:checked) .loop .out:not(.ask) .fig-node,
+.fig:has(input[value="2"]:checked) .loop .out:not(.deny) .fig-node {
+  background: none;
+}
+.fig:has(input[value="0"]:checked) .loop .out:not(.allow) :is(b, span),
+.fig:has(input[value="1"]:checked) .loop .out:not(.ask) :is(b, span),
+.fig:has(input[value="2"]:checked) .loop .out:not(.deny) :is(b, span) {
+  color: var(--dim);
+}
+.trace {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.prose .fig .trace > p {
+  margin-bottom: 8px;
+  font-size: var(--fs-xs);
+  color: var(--dim);
+}
+.trace em {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.trace dl > div {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 12px;
+  padding: 3px 0;
+}
+.trace dt {
+  color: var(--dim);
+}
+.trace dd {
+  color: var(--muted);
+}
+.trace .decision dd {
+  color: var(--accent);
+}
+.trace .deny dd {
+  color: var(--bad);
+}
+@container (max-width: 560px) {
+  .loop {
+    grid-template-columns: 1fr;
+  }
+  .loop .fig-node {
+    padding: 8px 12px;
+  }
+  .loop > .arrow {
+    width: 1px;
+    height: 18px;
+    margin-left: 20px;
+  }
+  .loop > .arrow::after {
+    right: -3px;
+    top: auto;
+    bottom: 0;
+    transform: rotate(135deg);
+  }
+  .loop .fork {
+    gap: 0;
+    margin-left: 20px;
+    border-left: 1px solid var(--line);
+  }
+  .loop .out {
+    grid-template-columns: 20px 1fr;
+    padding-top: 8px;
+  }
+  .trace dl > div {
+    grid-template-columns: 96px 1fr;
+  }
+}
+
+/* ---------- snake-pixelart ---------- */
+.prose .fig .formula {
+  margin-bottom: 14px;
+  color: var(--muted);
+}
+.formula sub {
+  font-size: 0.75em;
+}
+.board {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.prose .fig .board ~ .fig-key {
+  margin-top: 14px;
+}
+.k0 {
+  --k: #14171e;
+}
+.k1 {
+  --k: #43521f;
+}
+.k2 {
+  --k: #7f9a35;
+}
+.k3 {
+  --k: var(--accent-fill);
+}
+.board path {
+  fill: var(--k);
+}
+.fig-key :is(.k0, .k1, .k2, .k3) {
+  background: var(--k);
+}
+.layers {
+  display: grid;
+  grid-template-columns: 1fr 110px 1fr;
+}
+.layers .zone {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 14px;
+  border: 1px solid var(--line);
+}
+.layers .zone > p {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.layers .zone.on {
+  border-color: var(--accent);
+}
+.layers .zone.on > p {
+  color: var(--accent);
+}
+.prose .fig .layers .rule {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 12px;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  text-align: center;
+  color: var(--muted);
+}
+.layers .rule::before,
+.layers .rule::after {
+  content: "";
+  flex: 1;
+  width: 1px;
+  background: var(--line);
+}
+.odd {
+  display: grid;
+  grid-template-columns: minmax(24px, 1fr) 44px;
+  gap: 10px;
+  align-items: center;
+  min-width: 78px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+.odd.off {
+  color: var(--dim);
+}
+.odds .num {
+  padding-right: 24px;
+}
+@container (max-width: 560px) {
+  .layers {
+    grid-template-columns: 1fr;
+  }
+  .prose .fig .layers .rule {
+    padding: 10px 0;
+  }
+  .layers .rule::before,
+  .layers .rule::after {
+    flex: none;
+    height: 10px;
+  }
+  .odd {
+    grid-template-columns: minmax(20px, 1fr) 34px;
+    gap: 6px;
+    min-width: 60px;
+  }
+  .odds .num {
+    padding-right: 12px;
+  }
+}
+
+/* ---------- heim ---------- */
+.desk {
+  position: relative;
+  background: var(--t-bg);
+  color: var(--t-fg);
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+}
+.desk .bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 12px;
+  background: var(--t-bg_alt);
+}
+.desk .bar b {
+  padding: 0 6px;
+  background: var(--t-accent);
+  color: var(--t-bg);
+}
+.desk .tiles {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  height: 256px;
+}
+.desk .tiles > div {
+  padding: 10px 12px;
+  border: 2px solid var(--t-muted);
+  overflow: hidden;
+}
+.desk .tiles > .on {
+  border-color: var(--t-accent);
+}
+.desk .tiles i {
+  color: var(--t-ok);
+}
+.desk .d {
+  color: var(--t-dim);
+}
+.desk .ls {
+  color: var(--t-accent);
+  word-spacing: 0.6em;
+}
+.desk .token {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.desk .token span {
+  width: 6ch;
+}
+.desk .token s {
+  width: 12px;
+  height: 12px;
+  outline: 1px solid var(--t-muted);
+}
+.desk .token em {
+  color: var(--t-accent2);
+}
+.desk .rofi {
+  position: absolute;
+  left: 24px;
+  bottom: 16px;
+  width: 190px;
+  border: 2px solid var(--t-accent);
+  background: var(--t-bg_alt);
+}
+.prose .fig .rofi p {
+  padding: 1px 10px;
+}
+.desk .rofi p:first-child {
+  border-bottom: 1px solid var(--t-muted);
+  color: var(--t-dim);
+}
+.desk .rofi .on {
+  background: var(--t-accent);
+  color: var(--t-bg);
+}
+.prose .fig .feeds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 16px;
+}
+.feeds span {
+  color: var(--accent);
+}
+.feeds .arrow {
+  width: 36px;
+  margin-right: 6px;
+}
+:is(.feeds, .gates) b {
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  font-weight: 400;
+  color: var(--muted);
+}
+@container (max-width: 560px) {
+  .desk .tiles {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1.15fr;
+    height: 330px;
+  }
+  .desk .bar span:last-child {
+    display: none;
+  }
+  .desk .rofi {
+    left: auto;
+    right: 10px;
+    bottom: 10px;
+    width: 146px;
+  }
+  .prose .fig .rofi p {
+    padding: 1px 8px;
+  }
+}
+.stow li {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) clamp(28px, 8cqi, 64px) minmax(0, 1.2fr);
+  gap: 14px;
+  align-items: center;
+}
+.prose .fig .stow li {
+  padding: 4px 0;
+}
+.stow b {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.stow span {
+  color: var(--muted);
+}
+.stow .names span {
+  font-size: var(--fs-xs);
+  color: var(--dim);
+}
+.stow .names span:nth-child(2) {
+  color: var(--accent);
+}
+.stow .arrow {
+  background: var(--line);
+}
+.stow .arrow::after {
+  border-color: var(--dim);
+}
+.prose .fig .stow .machine {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.stow .machine b {
+  color: var(--accent);
+}
+.systems {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+.systems li {
+  border: 1px solid var(--accent);
+}
+.prose .fig .systems li {
+  padding: 10px 12px;
+}
+.systems .warn {
+  border: 1px dashed var(--dim);
+}
+.systems .no {
+  border-color: var(--bad);
+}
+.systems :is(b, span) {
+  display: block;
+}
+.systems span {
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ---------- portfolio ---------- */
+.load li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px minmax(0, 1.1fr);
+  align-items: center;
+}
+.prose .fig .load li:not(:last-child) {
+  padding-bottom: 30px;
+}
+.load li > span {
+  padding-left: 12px;
+  color: var(--muted);
+}
+.load .no {
+  position: relative;
+  height: 1px;
+  background: var(--line);
+}
+.load .no span {
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  background: var(--term);
+  font-size: var(--fs-xs);
+  line-height: 20px;
+  color: var(--dim);
+}
+.load .yes {
+  position: absolute;
+  left: 20px;
+  bottom: 0;
+  padding-left: 10px;
+  border-left: 1px solid var(--accent);
+  font-size: var(--fs-xs);
+  line-height: 30px;
+  color: var(--accent);
+}
+.load .fig-node.on {
+  grid-column: 1 / -1;
+  justify-self: start;
+  color: var(--accent);
+}
+.contrast > div {
+  display: grid;
+  grid-template-columns: 100px 1fr 60px;
+  gap: 12px;
+  align-items: center;
+  height: 34px;
+}
+.contrast span {
+  color: var(--c);
+}
+.contrast u {
+  background: var(--c);
+}
+/* the 4.5:1 minimum, across every bar */
+.contrast i::after {
+  content: "";
+  position: absolute;
+  left: var(--min);
+  top: -6px;
+  bottom: -6px;
+  width: 2px;
+  background: var(--fg);
+  outline: 2px solid var(--term);
+}
+.contrast b {
+  font-weight: 500;
+  text-align: right;
+}
+.gates {
+  display: grid;
+  gap: 8px;
+}
+.gates p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.prose .fig .gates p {
+  padding: 8px 0 8px 14px;
+  border-left: 1px solid var(--accent);
+}
+.gates span {
+  width: 76px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.prose .fig .gates .end {
+  padding: 8px 14px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
+@media (max-width: 960px) {
+  .prose .case-sec + p {
+    font-size: 18px;
+  }
+}
+@media (max-width: 640px) {
+  .fig {
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fig-seg span {
+    transition: none;
+  }
+}

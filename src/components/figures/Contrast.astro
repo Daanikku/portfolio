@@ -1,0 +1,29 @@
+---
+// The contrast of the site's own text tokens on --surface, read from global.css.
+import { contrast, rootColors } from '../../lib/contrast';
+import css from '../../styles/global.css?raw';
+import Figure from './Figure.astro';
+
+type Props = { title: string; tokens: string[]; note: string };
+const { title, tokens, note } = Astro.props;
+const colors = rootColors(css);
+const rows = tokens.map((t) => ({
+  token: t,
+  ratio: contrast(colors[t] ?? '#000000', colors['--surface'] ?? '#000000'),
+}));
+const max = Math.max(...rows.map((r) => r.ratio));
+---
+
+<Figure title={title} note={note}>
+  <div class="contrast" style={`--min:${((4.5 / max) * 100).toFixed(2)}%`}>
+    {
+      rows.map((r) => (
+        <div style={`--c:var(${r.token})`}>
+          <span>Aa {r.token}</span>
+          <i><u style={`width:${((r.ratio / max) * 100).toFixed(1)}%`} /></i>
+          <b>{r.ratio.toFixed(1)}:1</b>
+        </div>
+      ))
+    }
+  </div>
+</Figure>

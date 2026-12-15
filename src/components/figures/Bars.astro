@@ -1,0 +1,21 @@
+---
+import Figure from './Figure.astro';
+
+type Props = { title: string; bars: { name: string; value: number; on?: boolean }[]; note: string };
+const { title, bars, note } = Astro.props;
+const max = Math.max(...bars.map((b) => b.value));
+---
+
+<Figure title={title} note={note}>
+  <div class="fig-bars">
+    {
+      bars.map((b) => (
+        <div class:list={[b.on && 'on']}>
+          <span>{b.name}</span>
+          <i><u style={`width:${((b.value / max) * 100).toFixed(1)}%`} /></i>
+          <b>{b.value.toFixed(2)}</b>
+        </div>
+      ))
+    }
+  </div>
+</Figure>

@@ -1,0 +1,33 @@
+---
+// The shell of every project figure: a title, an optional switch and a note. The switch is a
+// radio group read by CSS alone (figures.css, [data-on]): the reader window drops a page's
+// scripts, and the page has to work without JavaScript anyway.
+type Props = {
+  title: string;
+  note?: string;
+  /** Options of the switch; what belongs to option i carries `data-on={i}`. */
+  options?: { group: string; names: string[]; start?: number };
+};
+const { title, note, options } = Astro.props;
+const name = `fig-${title}`;
+---
+
+<figure class="fig" aria-label={title}>
+  <div class="fig-head">
+    <p class="fig-title">{title}</p>
+    {
+      options && (
+        <div class="fig-seg" role="radiogroup" aria-label={options.group}>
+          {options.names.map((label, i) => (
+            <label>
+              <input type="radio" name={name} value={i} checked={i === (options.start ?? 0)} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+      )
+    }
+  </div>
+  <slot />
+  {note && <p class="fig-note">{note}</p>}
+</figure>
