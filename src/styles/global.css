@@ -590,6 +590,28 @@ body.home {
   border-radius: 50%;
   background: var(--accent);
 }
+/* a system with a logo shows it in place of the dot */
+.layer .sys.has-ic::before {
+  content: none;
+}
+.layer .sys .ic,
+.layer .planet .ic,
+:is(.cpanel, .reader) .rows .ic {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex: none;
+}
+.layer .planet .ic {
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -3px;
+}
+:is(.cpanel, .reader) .rows .ic {
+  margin-right: 8px;
+  vertical-align: -3px;
+}
 .layer .sys:is(:hover, :focus-visible, .hot) {
   color: var(--accent);
   border-color: var(--accent);
@@ -730,6 +752,13 @@ body.home {
 .cpanel .rows li > :last-child {
   color: var(--muted);
   text-align: right;
+}
+.cpanel .rows li.org {
+  align-items: center;
+  gap: 12px;
+}
+.cpanel .rows li.org > .logo + span {
+  flex: 1;
 }
 .cpanel .areas {
   margin: 0 0 24px;
@@ -1693,6 +1722,93 @@ section.block {
   display: none;
 }
 
+/* ---------- logos: a real mark on a quiet tile (Logo.astro); initials until it's in ---------- */
+.logo {
+  --s: 32px;
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--s);
+  height: var(--s);
+  padding: calc(var(--s) * 0.16);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.logo-sm {
+  --s: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.logo-lg {
+  --s: 44px;
+}
+.logo-mark {
+  display: inline-grid;
+  place-items: center;
+  font: 600 calc(var(--s) * 0.3) / 1 var(--font-mono);
+  letter-spacing: -0.02em;
+  color: var(--muted);
+}
+.logo-sm.logo-mark {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 8px;
+}
+
+/* the about page's stack: a grid of logo tiles, the name under each */
+.chips-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+.chips-tiles .chip {
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 96px;
+  padding: 14px 6px 12px;
+  text-align: center;
+  border-radius: 8px;
+  transition:
+    color 0.2s,
+    border-color 0.2s,
+    transform 0.2s;
+}
+.chips-tiles .logo {
+  border: 0;
+  background: none;
+  padding: 2px;
+  transition: transform 0.2s;
+}
+.chips-tiles .chip:hover {
+  transform: translateY(-2px);
+}
+.chips-tiles .chip:hover .logo {
+  transform: scale(1.06);
+}
+.chips-tiles .chip:active {
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chips-tiles .chip,
+  .chips-tiles .logo {
+    transition: none;
+  }
+  .chips-tiles .chip:hover,
+  .chips-tiles .chip:hover .logo {
+    transform: none;
+  }
+}
+
 /* ---------- stack by area (about + the hero's stack panel) ---------- */
 .areas {
   margin: 0;
@@ -1767,8 +1883,14 @@ section.block {
   color: var(--dim);
   text-align: right;
 }
-.roles summary:hover > :first-child,
-.roles details[open] summary > :first-child {
+.roles summary {
+  align-items: center;
+}
+.roles summary > .logo + span {
+  flex: 1;
+}
+.roles summary:hover > .logo + span,
+.roles details[open] summary > .logo + span {
   color: var(--accent);
 }
 .roles details p {

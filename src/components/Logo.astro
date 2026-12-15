@@ -1,0 +1,10 @@
+---
+// A small square tile holding a real logo (public/icons), or an org's initials until its logo
+// is in. Decorative: the name always sits next to it as text.
+type Props = { src?: string; mark?: string; size?: 'sm' | 'md' | 'lg'; class?: string };
+const { src, mark, size = 'md', class: cls } = Astro.props;
+---
+
+<span class:list={['logo', `logo-${size}`, !src && 'logo-mark', cls]} aria-hidden="true">
+  {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : mark}
+</span>

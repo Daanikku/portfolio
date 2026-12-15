@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AREAS, TOOLS, toolId } from '../../src/data/stack';
+import { about } from '../../src/data/about';
+import { AREAS, TOOLS, toolIcon, toolId } from '../../src/data/stack';
 
 const DIR = 'src/content/projects';
 
@@ -39,5 +40,19 @@ describe('stack', () => {
     expect(values.length).toBeGreaterThan(0);
     const unknown = values.filter((v) => !TOOLS.some((t) => t.id === toolId(v)));
     expect(unknown).toEqual([]);
+  });
+
+  it('gives every tool a logo file in public/icons', () => {
+    for (const t of TOOLS) expect(existsSync(`public/icons/${t.icon}.svg`), t.id).toBe(true);
+    expect(toolIcon('Python')).toBe('/icons/python.svg');
+    expect(toolIcon('C#')).toBe('/icons/c-sharp.svg');
+    expect(toolIcon('cobol')).toBeUndefined();
+  });
+
+  it('gives every org of the experience an existing logo or its initials', () => {
+    for (const [, , , org] of Object.values(about).flatMap((a) => a.experience)) {
+      expect(org.mark.length).toBeGreaterThan(0);
+      if (org.icon) expect(existsSync(`public/icons/${org.icon}.svg`), org.icon).toBe(true);
+    }
   });
 });

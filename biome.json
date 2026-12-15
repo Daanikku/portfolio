@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!docs", "!.superpowers", "!.claude"]
+    "includes": ["**", "!docs", "!.superpowers", "!.claude", "!public/icons"]
   },
   "formatter": {
     "enabled": true,

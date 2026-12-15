@@ -52,6 +52,8 @@ Never run git (or `gh`) commands yourself. When a branch, commit, push or PR is 
 
 **Progressive enhancement.** Content lives in the HTML. Scripts add the `.staging` class or reveal `hidden` elements, so pages work without JS. Every animation must honour `prefers-reduced-motion`, which means showing the final state instantly.
 
+**Logos.** Tools (`icon` in `src/data/stack.ts`) and experience orgs (`Org` in `src/data/about.ts`) show real logos from `public/icons/*.svg` via `Logo.astro`; the hero passes them as `config.icons` (label → URL) to its system chips, planets, rows and a sprite at the system's star. Concepts without a brand (llms, agents, rag, pygame) use Lucide glyphs. Files were fetched with the taste-skill `icons.mjs` (sources in `icons-credits.json`), minified with svgo, and dark marks (MCP, Unity, AWS text, pandas bars, glyph strokes) recoloured to `#e9edf2` for the dark theme. `public/icons` is excluded from Biome. An org without a logo shows its initials.
+
 **ASCII banners.** `AsciiTitle` renders text with `src/lib/blockfont.ts`, using the generated bitmaps in `blockfont-glyphs.ts`. Don't hand-edit that file; change `CHARSET` in `scripts/gen-blockfont.ts` and regenerate.
 
 ## Design constraints
