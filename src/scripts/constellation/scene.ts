@@ -20,6 +20,7 @@ import {
   GLYPHS,
   galaxyCenters,
   grouped,
+  labelY,
   type Orbit,
   type OrbitKind,
   orbitFor,
@@ -767,9 +768,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   ];
   const dock = () =>
     Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-h')) || 0;
+  const sky = { top: 0, bottom: 0 };
   const homeOffset = (): [number, number] => [
     0,
-    (W / H < 1 ? H * (W < 768 ? 0.04 : 0.12) : 0) + dock() / 2,
+    W < H ? (H - sky.top - sky.bottom) / 2 + (W < 600 ? 24 : 0) : dock() / 2,
   ];
   /** Wide enough for a galaxy to rest on the screen's centre with its panel open. */
   const roomy = () => W >= 1280;
@@ -799,7 +801,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
-    home.r = W / H < 1 ? HOME_R / (W / H) ** 0.8 : HOME_R;
+    home.r = HOME_R * Math.max(1, H / W);
+    measure();
     measureStage();
     aim();
   }
@@ -818,6 +821,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   // ---------------------------------------------------------------- DOM
   const labels = ids.map((id) => $<HTMLAnchorElement>(`a.lbl[data-c="${id}"]`));
   const items = labels.map((l) => l.parentElement as HTMLElement);
+  const labelCentersY: number[] = [];
   const panels = ids.map((id) => document.getElementById(`p-${id}`) as HTMLElement);
   const spanel = document.getElementById('p-system') as HTMLElement;
   const core = $<HTMLButtonElement>('[data-core]');
@@ -827,11 +831,18 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   const bar = document.querySelector<HTMLElement>('header.bar');
   const sizes = { core: [0, 0], labels: [] as number[][] };
   const measure = () => {
+    sky.top = (bar?.offsetHeight ?? 0) + 8;
+    sky.bottom = orch.offsetTop - 8;
     sizes.core = [core.offsetWidth, core.offsetHeight];
     sizes.labels = labels.map((l) => [l.offsetWidth, l.offsetHeight]);
   };
-  const sizeRo = new ResizeObserver(measure);
-  sizeRo.observe(core);
+  const sizeRo = new ResizeObserver(() => {
+    measure();
+    if (state.lv === 0) [goal.ox, goal.oy] = homeOffset();
+  });
+  for (const el of [core, orch, bar, ...labels, document.querySelector('.dock')]) {
+    if (el) sizeRo.observe(el);
+  }
 
   const ac = new AbortController();
   const on = <E extends Event>(el: EventTarget, type: string, fn: (e: E) => void) =>
@@ -1790,6 +1801,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   const ro = new ResizeObserver(resize);
   ro.observe(hero);
   resize();
+  rig.oy = goal.oy;
 
   /** Frames the system in the reader's porthole: centred in it and sized to it while it is
    * open, a badge at its left end once reading has closed it. */
@@ -1884,21 +1896,46 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     const pc = project(ORIGIN);
     const [cw, ch] = sizes.core as [number, number];
     const warp = shared.uWarp.value;
+    const occupied: Box[] = [{ x: pc.x - cw / 2, y: pc.y - ch / 2, w: cw, h: ch }];
     proj.forEach((p, i) => {
-      const s = THREE.MathUtils.clamp(190 / p.depth, mobile() ? 0.85 : 0.62, 1.7);
-      const o = p.behind ? 0 : THREE.MathUtils.clamp(1.6 - p.depth / 230, 0.25, 1) * (1 - warp * 2);
+      const s = W < 768 ? 1 : THREE.MathUtils.clamp(190 / p.depth, 0.95, 1.28);
+      const o = p.behind ? 0 : THREE.MathUtils.clamp(1.6 - p.depth / 230, 0.8, 1) * (1 - warp * 2);
       const item = items[i] as HTMLElement;
       const label = labels[i] as HTMLElement;
-      const ly = p.y - p.rad * 0.75 - 10;
-      item.style.transform = `translate(${p.x}px, ${ly}px)`;
+      const [lw = 0, lh = 0] = sizes.labels[i] ?? [];
+      const w = lw * s;
+      const h = lh * s;
+      let x = THREE.MathUtils.clamp(p.x, w / 2 + 8, W - w / 2 - 8);
+      // On narrow screens use both sides of the disc to keep the lower galaxies legible.
+      const id = ids[i];
+      const below = id === 'contact' || (W < H && (id === 'projects' || id === 'stack'));
+      const preferred = p.y + (below ? 1 : -1) * (p.rad * 0.75 + 10);
+      let y: number;
+      if (W < 600) {
+        // Two pairs flank the name. Reserve the last row for contact even on a short phone.
+        const left = id === 'experience' || id === 'stack';
+        const upper = id === 'about' || id === 'experience';
+        const last = sky.bottom - h / 2 - Math.max(0, sky.bottom - sky.top - 300) * 0.12;
+        const middle = pc.y + ch / 2 + h / 2 + 4;
+        if (id === 'contact') {
+          y = last;
+        } else {
+          x = left ? Math.min(x, W / 2 - w / 2 - 2) : Math.max(x, W / 2 + w / 2 + 2);
+          y = upper
+            ? THREE.MathUtils.clamp(preferred, sky.top + h / 2, pc.y - ch / 2 - h / 2 - 4)
+            : THREE.MathUtils.clamp(preferred, middle, last - h - 6);
+        }
+      } else {
+        // Ease back to the galaxy when the label clears the name during the opening zoom.
+        const previous = labelCentersY[i] ?? preferred;
+        y = labelY(x, lerp(previous, preferred, settle(dt)), w, h, sky, occupied);
+      }
+      labelCentersY[i] = y;
+      occupied.push({ x: x - w / 2, y: y - h / 2, w, h });
+      item.style.transform = `translate(${x}px, ${y}px)`;
       label.style.setProperty('--s', s.toFixed(3));
       label.style.setProperty('--o', Math.max(0, o).toFixed(3));
       label.classList.toggle('hot', hover === i);
-      const [lw = 0, lh = 0] = sizes.labels[i] ?? [];
-      label.classList.toggle(
-        'under',
-        Math.abs(p.x - pc.x) < (cw + lw * s) / 2 && Math.abs(ly - pc.y) < (ch + lh * s) / 2,
-      );
     });
     core.style.transform = `translate(${pc.x}px, ${pc.y}px) translate(-50%, -50%)`;
 
@@ -2026,11 +2063,12 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
 
     const r = rig.r.toFixed(0);
     if (root.dataset.r !== r) root.dataset.r = r;
+    // Expose the links only after their first projection, so early clicks hit the right target.
+    if (!hero.hasAttribute('data-ready')) hero.dataset.ready = 'true';
     renderer.render(scene, camera);
     if (running()) raf = requestAnimationFrame(frame);
   }
 
-  hero.dataset.ready = 'true';
   show(0);
   setRunning();
   run('intro');

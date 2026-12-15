@@ -35,7 +35,7 @@ const tools = data.stack.map((v) => ({ id: toolId(v), label: v }));
         <AsciiTitle as="h1" text={data.title} size="page" />
       </div>
       <p class="lede" data-step>{data.summary}</p>
-      <div data-step>
+      <div class="case-details" data-step>
         <div class="meta">
           {
             data.metric && (

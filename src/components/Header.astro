@@ -11,6 +11,11 @@ const path = Astro.url.pathname.replace(/\/?$/, '/');
 // The hrefs are the real pages, so without WebGL (or JS) the links still work.
 const links = [
   { href: localizePath('/projects', locale), label: t(locale, 'nav.projects'), route: 'projects' },
+  {
+    href: `${localizePath('/about', locale)}#experience`,
+    label: t(locale, 'nav.experience'),
+    route: 'experience',
+  },
   { href: localizePath('/about', locale), label: t(locale, 'nav.about'), route: 'about' },
   { href: '#contact', label: t(locale, 'nav.contact'), route: 'contact' },
 ];
