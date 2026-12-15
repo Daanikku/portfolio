@@ -1,0 +1,13 @@
+---
+import Figure from './Figure.astro';
+
+type Props = { title: string; jobs: { name: string; checks: string[] }[]; end: string };
+const { title, jobs, end } = Astro.props;
+---
+
+<Figure title={title}>
+  <div class="gates">
+    {jobs.map((j) => <p><span>{j.name}</span>{j.checks.map((c) => <b>{c}</b>)}</p>)}
+    <p class="end">{end}</p>
+  </div>
+</Figure>

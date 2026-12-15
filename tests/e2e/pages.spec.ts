@@ -334,3 +334,27 @@ test('banner lines leave room for descenders before the next line', async ({ pag
   // boxes snap to Chromium's 1/64px layout unit, so a fractional row height can land a hair short
   expect((second?.top ?? 0) - (first?.bottom ?? 0)).toBeGreaterThanOrEqual(lineHeight - 1 / 64);
 });
+
+for (const key of ['crispness-model', 'agent-harness', 'snake-pixelart', 'heim', 'portfolio']) {
+  test(`${key}'s figures fit a phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/es/projects/${key}/`);
+    await expect(page.locator('.fig').first()).toBeVisible();
+    const over = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(over).toBeLessThanOrEqual(0);
+  });
+}
+
+test.describe('figure switches without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+  test('choosing a model shows its curve and its errors', async ({ page }) => {
+    await page.goto('/en/projects/crispness-model/');
+    const fig = page.locator('.fig', { has: page.getByRole('radio', { name: 'tree' }) });
+    await expect(fig.locator('.fit-read:visible')).toContainText('1.07 dB');
+    await fig.getByRole('radio', { name: 'tree' }).check();
+    await expect(fig.locator('.fit-read:visible')).toHaveCount(1);
+    await expect(fig.locator('.fit-read:visible')).toContainText('1.40 dB');
+  });
+});

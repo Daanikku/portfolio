@@ -7,14 +7,41 @@ stack: [typescript, git]
 links:
   repo: https://github.com/Daanikku/portfolio
 ---
+import Contrast from '../../../components/figures/Contrast.astro';
+import FigTable from '../../../components/figures/FigTable.astro';
+import Gates from '../../../components/figures/Gates.astro';
+import LoadPath from '../../../components/figures/LoadPath.astro';
+import Shot from '../../../components/figures/Shot.astro';
+import { portfolio } from '../../../data/figures/portfolio';
+
+export const f = portfolio.es;
 
 ## TL;DR
 
-Un sitio estático en Astro, en inglés y español. La página de inicio es un universo hecho con three.js, con una galaxia por cada sección del sitio.
+Un sitio estático en Astro, en inglés y español, con una galaxia por cada sección.
 
-## Decisiones
+<Shot {...f.home} />
 
-- **El contenido primero.** Cada página es HTML simple que funciona sin JavaScript. Los scripts solo agregan animación encima, y respetan `prefers-reduced-motion`.
-- **three.js solo cuando vale la pena.** La escena carga cuando el navegador está libre y solo si hay WebGL2. Si no, el inicio muestra una lista simple de enlaces.
-- **Bilingüe.** Cada página existe en los dos idiomas. Una página que todavía no está traducida muestra la otra versión con un aviso, y su URL canónica apunta a la original.
-- **Con pruebas.** Vitest cubre las partes puras (layout, rutas, datos). Playwright cubre las páginas con y sin JavaScript, en escritorio y en móvil. La CI también revisa tipos, lint y contraste, y la meta es un puntaje de Lighthouse de 95 o más.
+## Carga
+
+El contenido es HTML. three.js solo llega si el navegador puede con él.
+
+Los scripts solo agregan animación encima, y respetan `prefers-reduced-motion`.
+
+<LoadPath {...f.load} />
+
+## Idiomas
+
+Cada página existe en los dos idiomas. Si falta una traducción, la página lo avisa.
+
+<FigTable {...f.languages} />
+
+## Pruebas
+
+Cada cambio pasa por tres revisiones antes de llegar a `main`.
+
+La meta es un puntaje de Lighthouse de 95 o más.
+
+<Contrast {...f.contrast} />
+
+<Gates {...f.gates} />

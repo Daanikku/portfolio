@@ -1,0 +1,36 @@
+---
+import Figure from './Figure.astro';
+import type { Cell, Col } from './types';
+
+type Props = { title: string; cols: Col[]; rows: Cell[][]; note?: string };
+const { title, cols, rows, note } = Astro.props;
+---
+
+<Figure title={title} note={note}>
+  <div class="fig-table">
+    <table>
+      <thead>
+        <tr>{cols.map((c) => <th scope="col" class:list={[c.num && 'num', c.minor && 'minor']}>{c.label}</th>)}</tr>
+      </thead>
+      <tbody>
+        {
+          rows.map((r) => (
+            <tr>
+              {r.map((cell, i) => (
+                <td
+                  class:list={[
+                    cols[i]?.num && 'num',
+                    cols[i]?.minor && 'minor',
+                    typeof cell !== 'string' && cell.tone && `t-${cell.tone}`,
+                  ]}
+                >
+                  {typeof cell === 'string' ? cell : cell.text}
+                </td>
+              ))}
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+</Figure>

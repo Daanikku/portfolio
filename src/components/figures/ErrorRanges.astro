@@ -1,0 +1,38 @@
+---
+// Each model's error from training (hollow) to validation (solid), on one scale.
+import Figure from './Figure.astro';
+
+type Props = {
+  title: string;
+  from: string;
+  to: string;
+  rows: { name: string; train: number; cv: number; best?: boolean }[];
+  note: string;
+};
+const { title, from, to, rows, note } = Astro.props;
+const [lo, hi] = [0.6, 1.5];
+const at = (v: number) => `${(((v - lo) / (hi - lo)) * 100).toFixed(2)}%`;
+---
+
+<Figure title={title} note={note}>
+  <p class="fig-key"><span><i class="from"></i>{from}</span><span><i class="to"></i>{to}</span></p>
+  <div class="ranges">
+    <div class="axis" aria-hidden="true">
+      <span></span>
+      <div>{[0.6, 0.8, 1, 1.2, 1.4].map((v) => <i style={`left:${at(v)}`}>{v.toFixed(1)}</i>)}</div>
+    </div>
+    {
+      rows.map((r) => (
+        <div class:list={['row', r.best && 'best']}>
+          <b>{r.name}</b>
+          <div style={`--a:${at(r.train)};--b:${at(r.cv)}`}>
+            <i class="span" />
+            <i class="from" title={`${from}: ${r.train.toFixed(2)} dB`}><span class="sr-only">{r.train.toFixed(2)} dB → </span></i>
+            <i class="to" title={`${to}: ${r.cv.toFixed(2)} dB`} />
+            <span>{r.cv.toFixed(2)}</span>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+</Figure>

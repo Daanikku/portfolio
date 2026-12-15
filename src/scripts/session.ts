@@ -49,7 +49,7 @@ export async function print(el: HTMLElement) {
 }
 
 function drawBars(scope: Element) {
-  const bars = [...scope.querySelectorAll<HTMLElement>('.track i, .wf .seg')];
+  const bars = [...scope.querySelectorAll<HTMLElement>('.wf .seg')];
   for (const b of bars) b.style.setProperty('--k', '0');
   requestAnimationFrame(() => {
     bars.forEach((b, i) => {
@@ -73,7 +73,7 @@ async function play(session: Element) {
     for (const el of step.querySelectorAll<HTMLElement>('[data-type]')) await type(el);
     for (const el of step.querySelectorAll<HTMLElement>('[data-spin]')) await spin(el);
     for (const el of step.querySelectorAll<HTMLElement>('[data-print]')) await print(el);
-    if (step.querySelector('.track, .wf')) drawBars(step);
+    if (step.querySelector('.wf')) drawBars(step);
     addTokens(160 + Math.floor(Math.random() * 200));
     await sleep(260);
   }

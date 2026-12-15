@@ -1,0 +1,9 @@
+---
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+type Props = { src: ImageMetadata; alt: string };
+const { src, alt } = Astro.props;
+---
+
+<Image class="shot" src={src} alt={alt} widths={[640, 1100, 1800]} sizes="(max-width: 1164px) 100vw, 1100px" />

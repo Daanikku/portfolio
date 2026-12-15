@@ -11,43 +11,52 @@ stack: [python, scikit-learn, numpy, pandas, matplotlib]
 links:
   repo: https://github.com/Daanikku/crispness-predictive-model
 ---
-import EvalRun from '../../../components/EvalRun.astro';
-import StatRow from '../../../components/StatRow.astro';
-import { showcase } from '../../../data/showcase';
+import Bars from '../../../components/figures/Bars.astro';
+import BeforeAfter from '../../../components/figures/BeforeAfter.astro';
+import ErrorRanges from '../../../components/figures/ErrorRanges.astro';
+import FigTable from '../../../components/figures/FigTable.astro';
+import FitChart from '../../../components/figures/FitChart.astro';
+import Measure from '../../../components/figures/Measure.astro';
+import { crispness } from '../../../data/figures/crispness';
 
-export const show = showcase['crispness-model'];
+export const f = crispness.es;
 
 ## TL;DR
 
-¿Qué tan crocante queda una rodaja de papa según la temperatura a la que se hornea? Un polinomio cúbico la predice con un error de 1.07 dB en validación cruzada, 19% menos que una recta. Los modelos de árboles parecían mejores, pero solo porque memorizaban los datos.
+Un polinomio cúbico predice qué tan crocante queda una rodaja de papa con un error de 1.07 dB, 19% menos que una recta.
 
-## Problema
+Los modelos de árboles parecían mejores, pero solo porque memorizaban los datos. Cambia de modelo y compáralo.
 
-Fue un proyecto en equipo del curso de Modelación (Reto 1, marzo de 2026), con Juan Echeverri y Tomás Saldarriaga. La pregunta: ¿la temperatura de horneado predice la crocancia lo bastante bien como para modelarla, y qué tipo de modelo lo hace mejor?
+<FitChart {...f.fit} />
 
 ## Datos
 
-Horneamos rodajas finas de papa (unos 2 mm, con un poco de aceite) en una freidora de aire durante unos 15 minutos, a temperaturas de 80 a 185 °C. Medimos la crocancia como el pico de volumen al romper cada rodaja a 2 cm del micrófono del celular, con una app de sonómetro. Salieron 150 mediciones en 106 temperaturas distintas, de 32 a 56 dB.
+Horneamos y rompimos 150 rodajas junto a un celular, para saber si la temperatura predice la crocancia.
 
-<StatRow stats={show.stats.es} />
+Fue un proyecto en equipo del curso de Modelación (Reto 1, marzo de 2026), con Juan Echeverri y Tomás Saldarriaga. Son 150 mediciones en 106 temperaturas distintas, de 32 a 56 dB, tomadas con una app de sonómetro.
 
-## Modelos
-
-Una app de escritorio en Tkinter carga el CSV, entrena ocho modelos, los grafica y exporta un reporte en PDF (ReportLab):
-
-- regresión lineal por fórmula cerrada (Cov/Var), la línea base
-- mínimos cuadrados y `polyfit`, de grado 1 a 5
-- KNN (k = 3), SVR (RBF), un árbol de decisión (profundidad 5) y un random forest (100 árboles), sobre variables cúbicas escaladas con `StandardScaler`
-- una red neuronal pequeña escrita desde cero en NumPy: entradas x, x², x³, una sigmoide y 5.000 épocas de descenso de gradiente
+<Measure {...f.measure} />
 
 ## Resultados
 
-La app evalúa cada modelo sobre los mismos 150 puntos con los que lo entrenó, sin datos de prueba aparte. Medido así, gana el random forest (RMSE 0.68 dB) y el árbol queda segundo. Eso es memorizar, no predecir. Para esta página repetí la comparación con validación cruzada de 5 particiones, y el orden se invirtió:
+Con los datos de entrenamiento gana el random forest. Con datos que no ha visto, gana el cúbico.
 
-<EvalRun {...show.evalRun} />
+La app evalúa cada modelo sobre los mismos puntos con los que lo entrenó. Para esta página repetí la comparación con validación cruzada de 5 particiones. Las cifras y el script están en `docs/content/crispness-results.md`, en el repositorio de este sitio.
 
-El polinomio cúbico es el que mejor generaliza. El random forest cae al nivel de la línea base y el árbol queda por debajo de ella. Con esos parámetros (C = 10⁸, ε = 10⁻⁷), el SVR no logra ajustarse a los datos. Todas las cifras, y el script que las produjo, están en `docs/content/crispness-results.md`, en el repositorio de este sitio.
+<ErrorRanges {...f.ranges} />
+
+## Modelos
+
+Una app de escritorio en Tkinter carga el CSV, entrena los ocho modelos, los grafica y exporta un reporte en PDF.
+
+KNN, SVR, el árbol y el random forest usan variables cúbicas escaladas con `StandardScaler`.
+
+<Bars {...f.degrees} />
+
+<FigTable {...f.models} />
 
 ## Qué cambiaría
 
-Separar los datos de entrenamiento y de prueba en la propia app desde la primera versión. Reportar el error con validación cruzada junto al error de entrenamiento. Medir varias rupturas por rodaja para reducir el ruido del micrófono.
+Tres cambios, todos en cómo se mide.
+
+<BeforeAfter {...f.change} />

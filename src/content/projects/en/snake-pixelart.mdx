@@ -7,49 +7,36 @@ stack: [python, pygame]
 links:
   repo: https://github.com/Daanikku/snake_pixelart
 ---
+import FigSteps from '../../../components/figures/FigSteps.astro';
+import FoodBoard from '../../../components/figures/FoodBoard.astro';
+import FoodOdds from '../../../components/figures/FoodOdds.astro';
+import Layers from '../../../components/figures/Layers.astro';
+import { snake } from '../../../data/figures/snake';
+
+export const f = snake.en;
 
 ## TL;DR
 
-An academic project on software architecture and pseudo-randomness. It's Snake, but the game logic doesn't depend on Pygame, and every random number comes from a generator I wrote.
+It's Snake, but no random number comes from Python: a generator I wrote makes them all.
+
+It's an academic project on software architecture and pseudo-randomness. Each food draws three numbers: type, column and row. With these constants the generator goes through all 32768 values before it repeats.
+
+<FoodBoard {...f.board} />
 
 ## Architecture
 
-The game follows MVC, and the layers can't reach into each other:
+The game rules know nothing about Pygame, so they can be tested without opening a window.
 
-- `models/`: the game rules (board, snake, food, collisions), pure Python with no Pygame import
-- `views/`: drawing only
-- `controllers/`: `game.py`, the state machine that runs the loop and the menus, plus `audio.py`
-- `persistence/`: the top-5 high-score table, saved to `ranking.json`
-
-## A random generator from scratch
-
-Python's `random` module isn't used anywhere. Food positions, types and power-ups all come from a linear congruential generator:
-
-From `snake_game/lcg.py` (abridged). With these constants the period is the full m = 32768.
-
-```python
-class LCG:
-    """Generador congruencial lineal: Xn+1 = (a * Xn + c) mod m."""
-
-    def __init__(self, seed: int, a: int = 1103515245, c: int = 12345, m: int = 32768) -> None:
-        self.Xn = seed
-        self.a = a
-        self.c = c
-        self.m = m
-
-    def next_int(self) -> int:
-        self.Xn = (self.a * self.Xn + self.c) % self.m
-        return self.Xn
-
-    def random(self) -> float:
-        return self.next_int() / self.m
-
-    def randint(self, a: int, b: int) -> int:
-        return a + int(self.random() * (b - a + 1))
-```
+<Layers {...f.layers} />
 
 ## Gameplay
 
-- Six kinds of food (normal, bonus, speed up, slow, grow, shrink), each with its own spawn weight.
-- Power-ups that change the game for a limited time.
-- Music and sound effects, with fallbacks when an asset or the audio device is missing.
+Each food changes the score, the length or the speed.
+
+<FoodOdds {...f.food} />
+
+## A game
+
+The controller is a machine with five states.
+
+<FigSteps {...f.states} />

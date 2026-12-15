@@ -1,0 +1,29 @@
+---
+// A chain of questions: "no" leaves to the side with what the visitor gets, "yes" goes on down.
+import Figure from './Figure.astro';
+
+type Props = {
+  title: string;
+  yes: string;
+  no: string;
+  checks: { ask: string; otherwise: string }[];
+  end: string;
+};
+const { title, yes, no, checks, end } = Astro.props;
+---
+
+<Figure title={title}>
+  <ol class="load">
+    {
+      checks.map((c) => (
+        <li>
+          <div class="fig-node"><b>{c.ask}</b></div>
+          <i class="no"><span>{no}</span></i>
+          <span>{c.otherwise}</span>
+          <i class="yes">{yes}</i>
+        </li>
+      ))
+    }
+    <li><div class="fig-node on"><b>{end}</b></div></li>
+  </ol>
+</Figure>
