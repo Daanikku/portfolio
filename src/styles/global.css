@@ -1251,6 +1251,10 @@ body.home {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+/* …so the label and the lede need the space the title kept between them */
+.reader.port .rbody .case-head .lede {
+  margin-top: 24px;
+}
 /* A system's window opens in one move with its system (docs/mockups/l-porthole-flow.html): the
    line is drawn through the system as it lands on the screen's centre (0.2s), then parts on the
    travel curve (0.65s) while the window's content rides up from the line, so the porthole
@@ -2282,6 +2286,9 @@ section.block {
   color: var(--muted);
   max-width: 60ch;
   margin: 0;
+}
+.case-head .ctas {
+  margin-top: 40px;
 }
 .meta {
   display: flex;

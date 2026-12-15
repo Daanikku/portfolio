@@ -57,7 +57,10 @@ const tools = data.stack.map((v) => ({ id: toolId(v), label: v }));
           links.length > 0 && (
             <div class="ctas">
               {links.map((k) => (
-                <a class="btn" href={data.links[k]}><i>/</i>{t(locale, `case.${k}`)} ↗</a>
+                <a class:list={['btn', k === 'repo' && 'primary']} href={data.links[k]}>
+                  {k === 'repo' && <img src="/icons/github.svg" alt="" width="18" height="18" />}
+                  {t(locale, `case.${k}`)}
+                </a>
               ))}
             </div>
           )
