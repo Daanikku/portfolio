@@ -72,6 +72,7 @@ export function pageFor(
   base: string,
   projects: readonly string[],
 ): Page | null {
+  if (r.sec === 'about') return null;
   if (r.sys) {
     if (r.sec === 'projects' && projects.includes(r.sys))
       return { url: `${base}projects/${r.sys}/` };

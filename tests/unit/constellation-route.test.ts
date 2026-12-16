@@ -78,7 +78,7 @@ describe('routeOfLink', () => {
 
 describe('pageFor', () => {
   it('maps sections to their standalone page and anchor', () => {
-    expect(pageFor({ sec: 'about' }, HREFS, '/en/', PROJECTS)).toEqual({ url: '/en/about/' });
+    expect(pageFor({ sec: 'about' }, HREFS, '/en/', PROJECTS)).toBeNull();
     expect(pageFor({ sec: 'stack' }, HREFS, '/en/', PROJECTS)).toEqual({
       url: '/en/about/',
       anchor: 'stack',
