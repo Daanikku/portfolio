@@ -821,6 +821,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   // ---------------------------------------------------------------- DOM
   const labels = ids.map((id) => $<HTMLAnchorElement>(`a.lbl[data-c="${id}"]`));
   const items = labels.map((l) => l.parentElement as HTMLElement);
+  const cards = items.map((li) => li.querySelector<HTMLElement>('.lbl-x'));
   const labelCentersY: number[] = [];
   const panels = ids.map((id) => document.getElementById(`p-${id}`) as HTMLElement);
   const spanel = document.getElementById('p-system') as HTMLElement;
@@ -829,12 +830,13 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   const layer = $<HTMLElement>('[data-layer]');
   const flash = $<HTMLElement>('[data-flash]');
   const bar = document.querySelector<HTMLElement>('header.bar');
-  const sizes = { core: [0, 0], labels: [] as number[][] };
+  const sizes = { core: [0, 0], labels: [] as number[][], cards: [] as number[] };
   const measure = () => {
     sky.top = (bar?.offsetHeight ?? 0) + 8;
     sky.bottom = orch.offsetTop - 8;
     sizes.core = [core.offsetWidth, core.offsetHeight];
     sizes.labels = labels.map((l) => [l.offsetWidth, l.offsetHeight]);
+    sizes.cards = cards.map((c) => c?.offsetWidth ?? 0);
   };
   const sizeRo = new ResizeObserver(() => {
     measure();
@@ -1933,6 +1935,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       labelCentersY[i] = y;
       occupied.push({ x: x - w / 2, y: y - h / 2, w, h });
       item.style.transform = `translate(${x}px, ${y}px)`;
+      // the preview row under the label can be wider than it: keep it on screen too
+      const half = (sizes.cards[i] ?? 0) / 2 + 8;
+      const dx = THREE.MathUtils.clamp(x, half, Math.max(half, W - half)) - x;
+      item.style.setProperty('--dx', `${dx.toFixed(1)}px`);
       label.style.setProperty('--s', s.toFixed(3));
       label.style.setProperty('--o', Math.max(0, o).toFixed(3));
       label.classList.toggle('hot', hover === i);

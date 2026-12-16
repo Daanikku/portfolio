@@ -319,6 +319,10 @@ body.home {
   top: 0;
   will-change: transform;
 }
+/* the hovered section's row goes over the name and the other labels */
+.hero[data-ready] #systems li:has(> .lbl.hot) {
+  z-index: 6;
+}
 .hero[data-ready] .lbl {
   pointer-events: auto;
   transform: translate(-50%, -50%) scale(var(--s, 1));
@@ -364,7 +368,7 @@ body.home {
 .lbl[data-done] .mk {
   border-color: var(--accent);
 }
-/* hover card: the first three real tokens of the constellation, under its label */
+/* hover card: up to three symbols (or names) of the section in a row, under its label */
 .lbl-x {
   display: none;
 }
@@ -374,10 +378,9 @@ body.home {
   top: 20px;
   z-index: 3;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  transform: translate(-50%, -4px);
+  gap: 6px;
+  /* --dx keeps a wide row inside the screen (scene.ts) */
+  transform: translate(calc(-50% + var(--dx, 0px)), -4px);
   opacity: 0;
   pointer-events: none;
   transition:
@@ -385,16 +388,27 @@ body.home {
     transform 0.2s;
 }
 .lbl-x i {
+  display: grid;
+  place-items: center;
+  height: 34px;
   font: normal 11px / 1 var(--font-mono);
   white-space: nowrap;
   color: var(--accent);
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-  padding: 4px 6px;
+  padding: 0 7px;
+}
+/* the file is only a shape: the colour is the accent */
+.lbl-x .ic::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: var(--accent);
+  mask: var(--i) center / contain no-repeat;
 }
 .hero[data-ready]:not(.is-open) .lbl.hot:not(.off) + .lbl-x {
   opacity: 1;
-  transform: translate(-50%, 0);
+  transform: translate(calc(-50% + var(--dx, 0px)), 0);
 }
 /* the centre: the name is the largest type in the hero (labels are 15px) */
 .core {

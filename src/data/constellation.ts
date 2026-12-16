@@ -16,13 +16,34 @@ export const SECTIONS: Section[] = [
   { id: 'contact', mark: '→', href: () => `mailto:${site.email}` },
 ];
 
-/** Real words that surface on the stars of a hovered constellation. */
-export const TOKENS: Record<SectionId, string[]> = {
-  about: ['systems eng. student', 'ai agents', 'software architecture', 'luis amigó', 'grad 2027'],
-  experience: ['home power', 'intern', 'luis amigó', 'aws', 'google ai'],
-  projects: ['crispness-model', 'agent-harness', 'snake-pixelart', 'heim', 'best RMSE'],
-  stack: ['python', 'typescript', 'nestjs', 'mcp', 'scikit-learn', 'linux'],
-  contact: ['email', 'github', 'linkedin', 'cv.pdf'],
+/** What a hovered section previews: a symbol (`icon`, a file in public/icons without `.svg`,
+ * drawn as an accent silhouette), or its label where no symbol would say what it is. */
+export type Token = { label: string; icon?: string };
+
+/** The row under each section's label on hover: three at most. */
+export const TOKENS: Record<SectionId, Token[]> = {
+  about: [
+    { label: 'systems eng. student', icon: 'graduation-cap' },
+    { label: 'ai agents', icon: 'bot' },
+    { label: 'software architecture', icon: 'network' },
+  ],
+  experience: [
+    { label: 'home power' },
+    { label: 'google', icon: 'google-icon' },
+    { label: 'aws', icon: 'aws' },
+  ],
+  projects: [{ label: 'crispness-model' }, { label: 'agent-harness' }, { label: 'snake-pixelart' }],
+  stack: [
+    { label: 'python', icon: 'python' },
+    // the colour logo is a filled square: its silhouette would lose the letters
+    { label: 'typescript', icon: 'typescript-mono' },
+    { label: 'nestjs', icon: 'nestjs' },
+  ],
+  contact: [
+    { label: 'email', icon: 'mail' },
+    { label: 'github', icon: 'github' },
+    { label: 'linkedin', icon: 'linkedin' },
+  ],
 };
 
 /** What an agent costs when the orchestrator routes a task to it. */

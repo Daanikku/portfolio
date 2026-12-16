@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { about } from '../../src/data/about';
 import { ARMS, RESULTS, SECTIONS, TASKS, TOKENS } from '../../src/data/constellation';
@@ -46,10 +47,14 @@ describe('constellation data', () => {
     expect(href('contact')).toBe('mailto:cardonamu.daniel@proton.me');
   });
 
-  it('has four to six hover tokens per constellation', () => {
+  it('previews each section with one to three tokens, every icon a file in public/icons', () => {
     for (const id of ids) {
-      expect(TOKENS[id].length).toBeGreaterThanOrEqual(4);
-      expect(TOKENS[id].length).toBeLessThanOrEqual(6);
+      expect(TOKENS[id].length).toBeGreaterThanOrEqual(1);
+      expect(TOKENS[id].length).toBeLessThanOrEqual(3);
+      for (const { label, icon } of TOKENS[id]) {
+        expect(label.length).toBeGreaterThan(0);
+        if (icon) expect(existsSync(`public/icons/${icon}.svg`), icon).toBe(true);
+      }
     }
   });
 
