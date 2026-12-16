@@ -304,6 +304,9 @@ export function createReader(
   dialog.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     e.preventDefault();
+    // with reduced motion the dialog is closed by the time the key would reach the scene, which
+    // would take it for its own and climb a level
+    e.stopPropagation();
     close();
   });
   dialog.addEventListener('cancel', (e) => {
