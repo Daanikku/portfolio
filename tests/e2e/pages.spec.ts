@@ -205,8 +205,8 @@ test.describe('seo in the drafts build', () => {
 
 // ---------- experience by kind ----------
 for (const [path, names] of [
-  ['/en/about/', ['work', 'education', 'certifications']],
-  ['/es/about/', ['laboral', 'académica', 'certificaciones']],
+  ['/en/about/', ['work experience', 'education', 'certifications']],
+  ['/es/about/', ['experiencia laboral', 'formación académica', 'certificaciones']],
 ] as const) {
   test(`${path} groups the experience by kind`, async ({ page }) => {
     await page.goto(path);
@@ -238,7 +238,7 @@ for (const path of [
 test('banner headings expose plain text names', async ({ page }) => {
   await page.goto('/en/projects/crispness-model/');
   // MDX smartypants turns ' into ’
-  for (const name of ['Results', 'TL;DR', 'What I’d change']) {
+  for (const name of ['Results', 'Summary', 'What I’d change']) {
     const h = page.getByRole('heading', { name, exact: true });
     await h.scrollIntoViewIfNeeded();
     await expect(h).toBeVisible({ timeout: 10_000 });

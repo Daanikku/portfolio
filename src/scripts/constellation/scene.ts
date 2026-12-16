@@ -1197,8 +1197,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   }
   function fillSystemPanel(i: number, sys: GalaxySystem, orbit: Orbit[]) {
     const id = ids[i] as SectionId;
-    (spanel.querySelector('[data-sys-cmd]') as HTMLElement).textContent =
-      `$ cat ./${sys.label} --links`;
     (spanel.querySelector('h2') as HTMLElement).textContent = sys.label;
     const list = spanel.querySelector('[data-orbit]') as HTMLElement;
     list.replaceChildren(

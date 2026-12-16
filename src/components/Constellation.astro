@@ -161,7 +161,11 @@ const config = {
           <button class="back" type="button" data-back>
             {t(locale, 'hero.back')}
           </button>
-          <p class="sys">$ ls ./{s.id}</p>
+          {
+            (s.id === 'projects' || s.id === 'stack' || s.id === 'experience') && (
+              <p class="sys">{t(locale, `hero.explore.${s.id}`)}</p>
+            )
+          }
           <h2 id={`h-${s.id}`}>{t(locale, `hero.sec.${s.id}`)}</h2>
           {s.id === 'about' && <p>{t(locale, 'hero.about.intro')}</p>}
           {s.id === 'experience' &&
@@ -257,7 +261,7 @@ const config = {
       <button class="back" type="button" data-back>
         {t(locale, 'hero.back.galaxy')}
       </button>
-      <p class="sys" data-sys-cmd></p>
+      <p class="sys">{t(locale, 'hero.details')}</p>
       <h2 id="h-system"></h2>
       <p class="k">{t(locale, 'hero.orbit')}</p>
       <ul class="rows" data-orbit></ul>

@@ -450,14 +450,14 @@ test.describe('reader window', () => {
     await expect(page.locator('.hero')).toHaveAttribute('data-land', 'centre');
     const ride = await reader.evaluate((d) => Number.parseFloat(d.style.getPropertyValue('--d')));
     expect(ride).toBeGreaterThan(0);
-    await expect(reader.locator('[data-reader-crumb]')).toHaveText('universe / about');
+    await expect(reader.locator('[data-reader-crumb]')).toHaveText('home / about');
     await expect(reader.locator('.prose-plain p').first()).toBeVisible();
     // the session's prompt lines belong to the page, not to the window
     await expect(reader.locator('.user, .tool')).toHaveCount(0);
     // its head is a porthole onto its galaxy, which keeps running behind it
     await expect(reader.locator('[data-reader-port]')).toBeVisible();
     await expect(reader.locator('[data-port-title]')).toHaveText('About');
-    await expect(reader.locator('[data-port-kicker]')).toHaveText(/^galaxy · \d+ systems$/);
+    await expect(reader.locator('[data-port-kicker]')).toHaveText(/^section · \d+ categories$/);
     await expect(page.locator('.hero')).toHaveAttribute('data-running', 'true');
     // the section's panel and the dock step aside while the window is open
     await expect(page.locator('#p-about')).toHaveCSS('transform', /matrix\(1, 0, 0, 1, \d+/);
