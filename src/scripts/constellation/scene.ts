@@ -1153,7 +1153,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           layer.append(el);
           tags.push({ el, kind: 'cat', c });
         }
-      else
+      else if (ids[state.sec] !== 'about')
         D.arms.forEach((arm, a) => {
           const el = document.createElement('div');
           el.className = 'arm';
@@ -1301,6 +1301,16 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       ? { kicker: `${name} · ${config.copy.kinds[kind]}` }
       : { kicker: galaxyKicker(detail(i).systems.length, config.copy), mark: config.marks[i] };
     const view = { crumb, title, up: !!r.sys, href, port };
+    if (r.sec === 'about') {
+      const template = root.querySelector<HTMLTemplateElement>('[data-about-reader]');
+      if (template) {
+        const summary = template.content.cloneNode(true) as DocumentFragment;
+        for (const paragraph of summary.querySelectorAll<HTMLElement>('[data-topic]')) {
+          if (paragraph.dataset.topic === r.sys) paragraph.setAttribute('aria-current', 'true');
+        }
+        return { ...view, nodes: [summary] };
+      }
+    }
     if (page) return { ...view, page };
     const box = document.createElement('div');
     box.className = 'rsys';

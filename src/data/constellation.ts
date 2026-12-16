@@ -21,12 +21,14 @@ export const SECTIONS: Section[] = [
 export type Token = { label: string; icon?: string };
 
 /** The row under each section's label on hover: three at most. */
-export const TOKENS: Record<SectionId, Token[]> = {
-  about: [
-    { label: 'systems eng. student', icon: 'graduation-cap' },
-    { label: 'ai agents', icon: 'bot' },
-    { label: 'software architecture', icon: 'network' },
-  ],
+export const ABOUT_TOPICS = [
+  { label: 'profile', icon: 'profile' },
+  { label: 'approach', icon: 'network' },
+  { label: 'direction', icon: 'compass' },
+] as const;
+
+export const TOKENS: Record<SectionId, readonly Token[]> = {
+  about: ABOUT_TOPICS,
   experience: [
     { label: 'home power' },
     { label: 'google', icon: 'google-icon' },
@@ -75,12 +77,7 @@ export const CATEGORISED: SectionId[] = ['experience'];
 
 /** Arms for the galaxies that the site's data does not fill yet (stack and experience come from
  * src/data, projects from the content collection when they have entries). */
-export const ARMS: Record<'about' | 'projects' | 'contact', Arm[]> = {
-  about: [
-    { name: 'role', items: [{ label: 'systems eng. student' }, { label: 'ai agents' }] },
-    { name: 'focus', items: [{ label: 'software architecture' }, { label: 'machine learning' }] },
-    { name: 'now', items: [{ label: 'home power intern' }, { label: 'grad 2027' }] },
-  ],
+export const ARMS: Record<'projects' | 'contact', Arm[]> = {
   projects: [
     { name: 'ml', items: [{ label: 'crispness-model', id: 'crispness-model' }] },
     { name: 'agents', items: [{ label: 'agent-harness', id: 'agent-harness' }] },

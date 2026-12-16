@@ -2699,3 +2699,67 @@ body:not(.home) .dock {
     font-size: var(--fs-xs);
   }
 }
+
+/* The home reader keeps the profile short. The standalone page carries the full CV. */
+.reader.port:has(.about-summary) {
+  --port-h: clamp(132px, 16svh, 168px);
+}
+.about-summary {
+  padding: 20px var(--pad) 0;
+}
+.about-heading,
+.about-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.about-heading {
+  margin-bottom: 24px;
+}
+.about-heading .banner {
+  width: min(260px, 100%);
+}
+.about-heading p {
+  flex: 1 1 32ch;
+  color: var(--muted);
+}
+.about-summary .prose-plain {
+  max-width: 85ch;
+}
+.about-summary [aria-current] {
+  box-shadow:
+    -12px 0 var(--surface),
+    -14px 0 var(--accent);
+}
+.about-summary .prose-plain a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.about-links {
+  margin-top: 28px;
+  font-size: var(--fs-sm);
+}
+.about-links .btn {
+  margin-right: auto;
+}
+.about-links a:not(.btn) {
+  padding-block: 12px;
+}
+.about-links i,
+.about-links a:not(.btn):hover {
+  color: var(--accent);
+  font-style: normal;
+}
+.about-links i {
+  margin-right: 6px;
+}
+.reading .cn:has(.about-summary) .planet {
+  visibility: hidden;
+}
+@media (max-width: 767px) {
+  .reading:has(.about-summary) header.bar {
+    opacity: 0;
+  }
+}

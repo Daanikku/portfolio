@@ -213,6 +213,22 @@ test('a galaxy of six systems or fewer shows them without categories', async ({ 
   await expect(page.locator('.layer .sys').first()).toBeVisible();
 });
 
+test('About systems highlight the matching paragraph in the shared profile', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/es/');
+  await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+  await pickGalaxy(page, 'about');
+  const topics = page.locator('.layer .sys');
+  await expect(topics).toHaveCount(3);
+  await topics.filter({ hasText: 'mi enfoque' }).click();
+  const profile = page.locator('dialog .about-summary');
+  await expect(profile.locator('[data-topic]')).toHaveCount(3);
+  await expect(profile.locator('[aria-current]')).toContainText('Mi forma de trabajar');
+  await expect(profile.locator('[download]')).toHaveAttribute('href', '/cv/cv-es.pdf');
+  await profile.locator('a[href="#projects/agent-harness"]').click();
+  await expect(page).toHaveURL(/#projects\/agent-harness$/);
+});
+
 test('the experience galaxy always shows its categories, also one of a single system', async ({
   page,
 }) => {

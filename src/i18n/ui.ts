@@ -58,7 +58,18 @@ const en = {
   'reader.up': '← galaxy',
   'reader.page': 'open as a page ↗',
   'reader.close': 'Close the window',
-  'hero.go.about': 'Read the full story →',
+  'hero.go.about': 'Open profile →',
+  'hero.about.profile': 'my profile',
+  'hero.about.approach': 'my approach',
+  'hero.about.direction': 'my direction',
+  'hero.about.role': 'Software engineering · Artificial intelligence',
+  'hero.about.intro':
+    'I develop software at Home Power Colombia and am completing my final year of Systems Engineering at Universidad Católica Luis Amigó. My professional focus is artificial intelligence and software architecture.',
+  'hero.about.method':
+    'Before implementing a solution, I study the problem, research alternatives and weigh the reasons behind each technical decision.',
+  'hero.about.goal':
+    'I’m currently exploring the development of {project}, applying software engineering principles to build secure, reliable and maintainable systems.',
+  'hero.about.project': 'AI agents',
   'hero.go.experience': 'See the experience →',
   'hero.go.projects': 'See every project →',
   'hero.go.stack': 'See the full stack →',
@@ -177,7 +188,18 @@ const es: Partial<Record<keyof typeof en, string>> = {
   'reader.up': '← galaxia',
   'reader.page': 'abrir como página ↗',
   'reader.close': 'Cerrar la ventana',
-  'hero.go.about': 'Leer la historia completa →',
+  'hero.go.about': 'Abrir perfil →',
+  'hero.about.profile': 'mi perfil',
+  'hero.about.approach': 'mi enfoque',
+  'hero.about.direction': 'mi dirección',
+  'hero.about.role': 'Ingeniería de software · Inteligencia artificial',
+  'hero.about.intro':
+    'Desarrollo software en Home Power Colombia y curso el último año de Ingeniería de Sistemas en la Universidad Católica Luis Amigó. Mi enfoque profesional está en la inteligencia artificial y la arquitectura de software.',
+  'hero.about.method':
+    'Mi forma de trabajar parte de comprender el problema, investigar las alternativas y fundamentar las decisiones técnicas antes de implementar una solución.',
+  'hero.about.goal':
+    'Actualmente profundizo en el {project}, aplicando principios de ingeniería de software para construir sistemas seguros, confiables y mantenibles.',
+  'hero.about.project': 'desarrollo de agentes de inteligencia artificial',
   'hero.go.experience': 'Ver la experiencia →',
   'hero.go.projects': 'Ver todos los proyectos →',
   'hero.go.stack': 'Ver el stack completo →',
