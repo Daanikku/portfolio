@@ -598,6 +598,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   }
   /** The category a system unfolds from in a crowded galaxy; none for a system on its own. */
   const catFor = (D: Detail, s: { a: number }) => (D.grouped ? categoryOf(D.cats, s.a) : undefined);
+  /** The only system of arm `a`'s category: there is nothing to unfold, so it opens directly. */
+  const onlyOf = (D: Detail, a: number) =>
+    catFor(D, { a })?.count === 1 ? D.systems.find((s) => s.a === a) : undefined;
   const place3 = (s: { a: number; u: number }, out: THREE.Vector3, D: Detail) =>
     out.set(...spiral(s.a, Math.max(1, D.arms.length), s.u, DET_R, galTime));
 
@@ -1039,6 +1042,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     const D = detail(i);
     if (!catFor(D, { a })) return;
     touched();
+    const only = onlyOf(D, a);
+    if (only) {
+      enterSystem(only, then);
+      return;
+    }
     state = { ...state, arm: a };
     set(D.pts, 'uArmSel', a);
     syncArm();
@@ -1075,10 +1083,15 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           spanel.hidden = true;
           aim();
           openPanel(panels[i] as HTMLElement);
-          const btn = [...layer.querySelectorAll<HTMLElement>('[data-sys]')].find(
-            (b) => b.dataset.sys === sys?.label,
-          );
-          btn?.focus({ preventScroll: true });
+          // a category's only system was entered from its category's chip
+          if (sys && onlyOf(detail(i), sys.a))
+            focusChip(tags.find((t) => t.kind === 'cat' && t.c?.a === sys.a));
+          else {
+            const btn = [...layer.querySelectorAll<HTMLElement>('[data-sys]')].find(
+              (b) => b.dataset.sys === sys?.label,
+            );
+            btn?.focus({ preventScroll: true });
+          }
           then?.();
         },
       );
@@ -1234,7 +1247,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     for (const t of tags) {
       if (t.kind === 'cat' && t.c) {
         t.el.inert = state.arm >= 0;
-        t.el.setAttribute('aria-expanded', String(t.c.a === state.arm));
+        // a category of one system opens a window: it has nothing to expand
+        if (D && !onlyOf(D, t.c.a)) t.el.setAttribute('aria-expanded', String(t.c.a === state.arm));
       } else if (t.kind === 'sys' && t.s && D?.grouped)
         // a system on its own steps aside, like the other chips, while a category is open
         t.el.inert = catFor(D, t.s) ? t.s.a !== state.arm : state.arm >= 0;
@@ -1465,8 +1479,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       return;
     }
     // a crowded galaxy: through the system's category, as a visitor would (a system on its own
-    // needs every category closed)
-    const want = catFor(D, sys) ? sys.a : -1;
+    // or the only one of its category needs every category closed)
+    const want = catFor(D, sys) && !onlyOf(D, sys.a) ? sys.a : -1;
     if (state.arm !== want) {
       if (state.arm >= 0) back(again);
       else enterCategory(sys.a, again);

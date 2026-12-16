@@ -248,30 +248,41 @@ test('the experience galaxy always shows its categories, also one of a single sy
     'formación académica1',
     'certificaciones3',
   ]);
-  const cat = page.locator('.layer .cat[data-cat="formación académica"]');
+  const cat = page.locator('.layer .cat[data-cat="certificaciones"]');
   await expect(cat).toBeVisible();
   await cat.click({ force: true });
-  await expect(hero).toHaveAttribute('data-arm', 'formación académica');
-  await expect(panel.locator('[data-arm="formación académica"]')).toHaveClass(/\bon\b/);
-  await expect(page.locator('.layer .sys[data-sys^="Ingeniería de Sistemas"]')).toBeFocused();
+  await expect(hero).toHaveAttribute('data-arm', 'certificaciones');
+  await expect(panel.locator('[data-arm="certificaciones"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('.layer .sys[data-sys^="Google AI Essentials"]')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(hero).toHaveAttribute('data-arm', '');
   await expect(cat).toBeFocused();
 });
 
-/** The experience galaxy, its panel open; `extra` adds certificates the real data does not have. */
-async function openExperience(page: import('@playwright/test').Page, path: string, extra = 0) {
-  await page.addInitScript((n) => {
-    const parse = JSON.parse;
-    JSON.parse = (...args: Parameters<typeof parse>) => {
-      const v = parse(...args);
-      const certs = v?.galaxies?.experience?.at(-1);
-      if (certs)
-        for (let k = 1; k <= n; k++)
-          certs.items.push({ label: `Extra professional certificate ${k} · Org` });
-      return v;
-    };
-  }, extra);
+/** The experience galaxy, its panel open; `extra` and `jobs` add certificates and jobs the real
+ * data does not have. */
+async function openExperience(
+  page: import('@playwright/test').Page,
+  path: string,
+  extra = 0,
+  jobs = 0,
+) {
+  await page.addInitScript(
+    ([certs, work]) => {
+      const parse = JSON.parse;
+      JSON.parse = (...args: Parameters<typeof parse>) => {
+        const v = parse(...args);
+        const arms = v?.galaxies?.experience;
+        if (arms) {
+          for (let k = 1; k <= certs; k++)
+            arms.at(-1).items.push({ label: `Extra professional certificate ${k} · Org` });
+          for (let k = 1; k <= work; k++) arms[0].items.push({ label: `Extra job ${k} · Org` });
+        }
+        return v;
+      };
+    },
+    [extra, jobs] as const,
+  );
   await page.goto(path);
   await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
   await pickGalaxy(page, 'experience');
@@ -279,6 +290,71 @@ async function openExperience(page: import('@playwright/test').Page, path: strin
   await expect(page.locator('#p-experience')).toBeVisible();
   await expect(page.locator('#p-experience')).toHaveCSS('transform', 'none');
 }
+
+/** From a system's window: Esc closes it, Esc again climbs to the galaxy with no category open and
+ * the focus on the category `name`. */
+async function backToCategories(page: import('@playwright/test').Page, name: string) {
+  const hero = page.locator('.hero');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[data-reader]')).toBeHidden();
+  await expect(hero).toHaveAttribute('data-lv', '2');
+  await page.keyboard.press('Escape');
+  await expect(hero).toHaveAttribute('data-lv', '1');
+  await expect(page.locator(`.layer .cat[data-cat="${name}"]`)).toBeFocused();
+  await expect(hero).toHaveAttribute('data-arm', '');
+  await expect(page.locator('.layer .cat:visible')).toHaveCount(3);
+  await expect(page.locator('.layer .sys:not(.cat):visible')).toHaveCount(0);
+}
+
+const DEGREE = 'Ingeniería de Sistemas · Universidad Católica Luis Amigó';
+for (const [name, only] of [
+  ['experiencia laboral', 'Semi Junior de ingeniería de software · Home Power Colombia'],
+  ['formación académica', DEGREE],
+] as const) {
+  test(`a category of a single system goes straight into it: ${name}`, async ({ page }) => {
+    await openExperience(page, '/es/');
+    const cat = page.locator(`.layer .cat[data-cat="${name}"]`);
+    // it opens a window: nothing to expand
+    await expect(cat).not.toHaveAttribute('aria-expanded');
+    await cat.click({ force: true });
+    await expect(page.locator('dialog[data-reader]')).toBeVisible();
+    await expect(page.locator('dialog [data-port-title]')).toContainText(
+      only.split(' · ')[0] ?? '',
+    );
+    expect(new URL(page.url()).hash).toBe(`#experience/${encodeURIComponent(only)}`);
+    await expect(page.locator('.hero')).toHaveAttribute('data-arm', '');
+    await backToCategories(page, name);
+  });
+}
+
+test("a link to a category's only system climbs back to the categories", async ({ page }) => {
+  await page.goto(`/es/#experience/${encodeURIComponent(DEGREE)}`);
+  await expect(page.locator('dialog[data-reader]')).toBeVisible({ timeout: 15_000 });
+  await backToCategories(page, 'formación académica');
+});
+
+test('a category unfolds again once it holds two systems', async ({ page }) => {
+  await openExperience(page, '/es/', 0, 1);
+  await page.locator('.layer .cat[data-cat="experiencia laboral"]').click({ force: true });
+  await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'experiencia laboral');
+  await expect(page.locator('.layer .sys:not(.cat):visible')).toHaveCount(2);
+  await expect(page.locator('dialog[data-reader]')).toBeHidden();
+});
+
+test('a certificate climbs back to its open category', async ({ page }) => {
+  await openExperience(page, '/es/');
+  await page.locator('.layer .cat[data-cat="certificaciones"]').click({ force: true });
+  const cert = page.locator('.layer .sys[data-sys^="Google AI Essentials"]');
+  await expect(cert).toBeFocused();
+  await cert.click({ force: true });
+  await expect(page.locator('dialog[data-reader]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[data-reader]')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
+  await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'certificaciones');
+  await expect(cert).toBeFocused();
+});
 
 /** Turns the galaxy by dragging it, and lists every chip that another chip or the page covers. */
 async function coveredChips(page: import('@playwright/test').Page) {
@@ -330,18 +406,12 @@ for (const [width, height] of [
     await openExperience(page, '/es/');
     await page.waitForTimeout(600);
     expect(await coveredChips(page)).toEqual([]);
-    for (const [cat, n] of [
-      ['experiencia laboral', 1],
-      ['certificaciones', 3],
-    ] as const) {
-      await page.locator(`.layer .cat[data-cat="${cat}"]`).click({ force: true });
-      await expect(page.locator('.layer .sys:not(.cat):visible')).toHaveCount(n);
-      await page.waitForTimeout(900);
-      expect(await coveredChips(page)).toEqual([]);
-      await page.keyboard.press('Escape');
-      await expect(page.locator('.layer .cat:visible')).toHaveCount(3);
-      await page.waitForTimeout(600);
-    }
+    await page.locator('.layer .cat[data-cat="certificaciones"]').click({ force: true });
+    await expect(page.locator('.layer .sys:not(.cat):visible')).toHaveCount(3);
+    await page.waitForTimeout(900);
+    expect(await coveredChips(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.layer .cat:visible')).toHaveCount(3);
   });
 }
 
@@ -366,11 +436,27 @@ for (const [width, height] of [
 test('with reduced motion a category still hands over the focus, both ways', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openExperience(page, '/es/');
-  const cat = page.locator('.layer .cat[data-cat="formación académica"]');
+  const cat = page.locator('.layer .cat[data-cat="certificaciones"]');
   await expect(cat).toBeVisible();
   await cat.click({ force: true });
-  await expect(page.locator('.layer .sys[data-sys^="Ingeniería de Sistemas"]')).toBeFocused();
+  await expect(page.locator('.layer .sys[data-sys^="Google AI Essentials"]')).toBeFocused();
   await page.keyboard.press('Escape');
+  await expect(cat).toBeFocused();
+});
+
+test('with reduced motion Enter on a category of a single system opens it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openExperience(page, '/es/');
+  const cat = page.locator('.layer .cat[data-cat="formación académica"]');
+  await expect(cat).toBeVisible();
+  await cat.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('dialog[data-reader]')).toBeVisible();
+  await page.locator('[data-reader-close]').click();
+  await expect(page.locator('.hero')).toHaveAttribute('data-lv', '2');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
+  await expect(page.locator('.hero')).toHaveAttribute('data-arm', '');
   await expect(cat).toBeFocused();
 });
 
