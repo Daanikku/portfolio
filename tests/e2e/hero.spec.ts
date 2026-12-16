@@ -762,6 +762,36 @@ test.describe('reader window', () => {
     await page.keyboard.press('Escape');
     await expect(reader).toBeHidden({ timeout: 100 });
   });
+
+  test('with reduced motion Esc on a system only closes its window; the next one climbs', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/en/#projects/agent-harness');
+    const reader = page.locator('dialog[data-reader]');
+    const hero = page.locator('.hero');
+    await expect(reader).toBeVisible({ timeout: 10000 });
+    await page.keyboard.press('Escape');
+    await expect(reader).toBeHidden();
+    await expect(hero).toHaveAttribute('data-lv', '2');
+    await expect(page.locator('#p-system a.go')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(hero).toHaveAttribute('data-lv', '1');
+    await expect(page.locator('.layer .sys[data-sys="agent-harness"]')).toBeFocused();
+  });
+
+  test("with reduced motion the window's up button hands the focus to the system's chip", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/en/#projects/agent-harness');
+    const reader = page.locator('dialog[data-reader]');
+    await expect(reader).toBeVisible({ timeout: 10000 });
+    await reader.locator('[data-reader-up]').click();
+    await expect(reader).toBeHidden();
+    await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
+    await expect(page.locator('.layer .sys[data-sys="agent-harness"]')).toBeFocused();
+  });
 });
 
 test.describe('resilience', () => {

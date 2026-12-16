@@ -1286,6 +1286,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       // (never Back: an earlier entry may be another route, and would travel there)
       if (sameRoute(parseHash(location.hash), r))
         history.replaceState(null, '', location.pathname + location.search);
+      // with reduced motion the climb from a system is over before `close` arrives, and `back` has
+      // already handed the focus to its chip
+      if (r?.sys && state.lv === 1 && !anim) return;
       const panel = state.lv === 2 ? spanel : panels[state.sec];
       panel?.querySelector<HTMLElement>('.go')?.focus({ preventScroll: true });
     },
