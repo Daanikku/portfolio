@@ -239,20 +239,20 @@ test('the experience galaxy always shows its categories, also one of a single sy
   const panel = page.locator('#p-experience');
   await expect(panel).toBeVisible();
   await expect(panel.locator('[data-arm] h3')).toHaveText([
-    'laboral',
-    'académica',
+    'experiencia laboral',
+    'formación académica',
     'certificaciones',
   ]);
   await expect(page.locator('.layer .cat')).toHaveText([
-    'laboral1',
-    'académica1',
+    'experiencia laboral1',
+    'formación académica1',
     'certificaciones3',
   ]);
-  const cat = page.locator('.layer .cat[data-cat="académica"]');
+  const cat = page.locator('.layer .cat[data-cat="formación académica"]');
   await expect(cat).toBeVisible();
   await cat.click({ force: true });
-  await expect(hero).toHaveAttribute('data-arm', 'académica');
-  await expect(panel.locator('[data-arm="académica"]')).toHaveClass(/\bon\b/);
+  await expect(hero).toHaveAttribute('data-arm', 'formación académica');
+  await expect(panel.locator('[data-arm="formación académica"]')).toHaveClass(/\bon\b/);
   await expect(page.locator('.layer .sys[data-sys^="Ingeniería de Sistemas"]')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(hero).toHaveAttribute('data-arm', '');
@@ -331,7 +331,7 @@ for (const [width, height] of [
     await page.waitForTimeout(600);
     expect(await coveredChips(page)).toEqual([]);
     for (const [cat, n] of [
-      ['laboral', 1],
+      ['experiencia laboral', 1],
       ['certificaciones', 3],
     ] as const) {
       await page.locator(`.layer .cat[data-cat="${cat}"]`).click({ force: true });
@@ -366,7 +366,7 @@ for (const [width, height] of [
 test('with reduced motion a category still hands over the focus, both ways', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openExperience(page, '/es/');
-  const cat = page.locator('.layer .cat[data-cat="académica"]');
+  const cat = page.locator('.layer .cat[data-cat="formación académica"]');
   await expect(cat).toBeVisible();
   await cat.click({ force: true });
   await expect(page.locator('.layer .sys[data-sys^="Ingeniería de Sistemas"]')).toBeFocused();
@@ -450,14 +450,14 @@ test.describe('reader window', () => {
     await expect(page.locator('.hero')).toHaveAttribute('data-land', 'centre');
     const ride = await reader.evaluate((d) => Number.parseFloat(d.style.getPropertyValue('--d')));
     expect(ride).toBeGreaterThan(0);
-    await expect(reader.locator('[data-reader-crumb]')).toHaveText('universe / about');
+    await expect(reader.locator('[data-reader-crumb]')).toHaveText('home / about');
     await expect(reader.locator('.prose-plain p').first()).toBeVisible();
     // the session's prompt lines belong to the page, not to the window
     await expect(reader.locator('.user, .tool')).toHaveCount(0);
     // its head is a porthole onto its galaxy, which keeps running behind it
     await expect(reader.locator('[data-reader-port]')).toBeVisible();
     await expect(reader.locator('[data-port-title]')).toHaveText('About');
-    await expect(reader.locator('[data-port-kicker]')).toHaveText(/^galaxy · \d+ systems$/);
+    await expect(reader.locator('[data-port-kicker]')).toHaveText(/^section · \d+ categories$/);
     await expect(page.locator('.hero')).toHaveAttribute('data-running', 'true');
     // the section's panel and the dock step aside while the window is open
     await expect(page.locator('#p-about')).toHaveCSS('transform', /matrix\(1, 0, 0, 1, \d+/);

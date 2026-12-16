@@ -26,7 +26,7 @@ const projects = await getProjects(locale);
   <section class="block wrap page-top" data-session>
     <SessionStep
       prompt={t(locale, 'about.prompt')}
-      tool={{ name: 'Read', args: 'about.md', result: copy.lede }}
+      tool={{ name: t(locale, 'about.presentation'), result: copy.lede }}
       node="about"
     />
     <div class="sec-head">

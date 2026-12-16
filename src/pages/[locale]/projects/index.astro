@@ -23,8 +23,7 @@ const projects = await getProjects(locale);
     <SessionStep
       prompt={t(locale, 'projects.prompt')}
       tool={{
-        name: 'Glob',
-        args: 'projects/*.mdx',
+        name: t(locale, 'projects.list'),
         result: `${projects.length} ${t(locale, 'projects.items')}`,
       }}
       node="projects"
