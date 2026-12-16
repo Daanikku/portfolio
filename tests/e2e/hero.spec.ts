@@ -67,7 +67,9 @@ test('a label warps into its galaxy and opens its panel; Esc returns focus to th
   );
 });
 
-test('agents finish without floating text; a label opens its tokens on hover', async ({ page }) => {
+test('agents finish without floating text; a label opens its row of symbols on hover', async ({
+  page,
+}) => {
   await page.goto('/en/');
   await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
   await expect(page.locator('.res, .tok, [data-readout]')).toHaveCount(0);
@@ -76,7 +78,28 @@ test('agents finish without floating text; a label opens its tokens on hover', a
   await expect(card).toHaveCSS('opacity', '0');
   await page.locator('a.lbl[data-c="stack"]').hover({ force: true });
   await expect(card).toHaveCSS('opacity', '1');
-  await expect(card).toContainText('python');
+  // three symbols side by side
+  const boxes = await card
+    .locator('i.ic')
+    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+  expect(boxes).toHaveLength(3);
+  expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(1);
+  expect(boxes[1].x).toBeGreaterThan(boxes[0].x);
+  expect(boxes[2].x).toBeGreaterThan(boxes[1].x);
+});
+
+test('the preview rows stay inside a phone screen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto('/en/');
+  await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+  for (const id of Object.keys(HREFS)) {
+    await page.locator(`a.lbl[data-c="${id}"]`).focus();
+    const card = page.locator(`a.lbl[data-c="${id}"] + .lbl-x`);
+    await expect(card).toHaveCSS('opacity', '1');
+    const r = await card.evaluate((el) => el.getBoundingClientRect().toJSON());
+    expect(r.left, id).toBeGreaterThanOrEqual(0);
+    expect(r.right, id).toBeLessThanOrEqual(375);
+  }
 });
 
 test('a task chip routes the run to its agents', async ({ page }) => {

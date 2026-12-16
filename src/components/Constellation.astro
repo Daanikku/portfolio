@@ -125,9 +125,9 @@ const config = {
               <i class="mk" aria-hidden="true">{s.mark}</i>{t(locale, `hero.sec.${s.id}`)}<span class="sl" aria-hidden="true">/</span>
             </a>
             <span class="lbl-x js-only" aria-hidden="true">
-              {TOKENS[s.id].slice(0, 3).map((w) => (
-                <i>{w}</i>
-              ))}
+              {TOKENS[s.id].map(({ label, icon }) =>
+                icon ? <i class="ic" style={`--i: url(${iconSrc(icon)})`} /> : <i>{label}</i>,
+              )}
             </span>
           </li>
         ))
