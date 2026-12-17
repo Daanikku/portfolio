@@ -2727,10 +2727,21 @@ body:not(.home) .dock {
 .about-summary .prose-plain {
   max-width: 85ch;
 }
-.about-summary [aria-current] {
-  box-shadow:
-    -12px 0 var(--surface),
-    -14px 0 var(--accent);
+.about-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--muted);
+  font: 500 var(--fs-sm) / 1.5 var(--font-mono);
+}
+.about-nav a {
+  padding-block: 10px;
+}
+.about-nav a:hover,
+.about-nav [aria-current] {
+  color: var(--accent);
+  box-shadow: inset 0 -2px currentColor;
 }
 .about-summary .prose-plain a {
   color: var(--accent);
@@ -2763,3 +2774,15 @@ body:not(.home) .dock {
     opacity: 0;
   }
 }
+<<<<<<< Updated upstream
+=======
+
+.about-summary [data-topic] + [data-topic] {
+  margin-top: 1.25em;
+}
+.about-summary h2 {
+  margin-bottom: 0.35em;
+  color: var(--accent);
+  font: 500 var(--fs-sm) / 1.5 var(--font-mono);
+}
+>>>>>>> Stashed changes
