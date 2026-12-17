@@ -205,9 +205,8 @@ export function createReader(
       body.replaceChildren(...view.nodes);
       const current = body.querySelector<HTMLElement>('[data-topic][aria-current]');
       if (current) {
-        const overflow =
-          current.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom;
-        body.scrollTop = Math.max(0, overflow + 24);
+        const top = current.getBoundingClientRect().top - body.getBoundingClientRect().top;
+        body.scrollTop = Math.max(0, top - 16);
         start = body.scrollTop;
       }
       return;

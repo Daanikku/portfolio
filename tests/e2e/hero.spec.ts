@@ -213,7 +213,27 @@ test('a galaxy of six systems or fewer shows them without categories', async ({ 
   await expect(page.locator('.layer .sys').first()).toBeVisible();
 });
 
-test('About systems highlight the matching paragraph in the shared profile', async ({ page }) => {
+test('About diagrams fit the English mobile reader', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/en/#about');
+  const diagrams = page.locator('dialog .about-summary svg.sky');
+  await expect(diagrams).toHaveCount(3);
+  for (const diagram of await diagrams.all()) {
+    await diagram.scrollIntoViewIfNeeded();
+    await expect(diagram).toBeInViewport();
+    expect(
+      await diagram.evaluate((svg) => {
+        const bounds = svg.getBoundingClientRect();
+        return [...svg.querySelectorAll('text')].every((label) => {
+          const box = label.getBoundingClientRect();
+          return box.left >= bounds.left && box.right <= bounds.right;
+        });
+      }),
+    ).toBe(true);
+  }
+});
+
+test('About systems highlight the matching topic in the shared profile', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/es/');
   await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
@@ -223,7 +243,9 @@ test('About systems highlight the matching paragraph in the shared profile', asy
   await topics.filter({ hasText: 'mi enfoque' }).click();
   const profile = page.locator('dialog .about-summary');
   await expect(profile.locator('[data-topic]')).toHaveCount(3);
-  await expect(profile.locator('[aria-current]')).toContainText('Mi forma de trabajar');
+  await expect(profile.locator('[aria-current] h2')).toHaveText('mi enfoque');
+  await expect(profile.locator('[aria-current] h2')).toBeInViewport();
+  await expect(profile.locator('[data-topic] svg')).toHaveCount(3);
   await expect(profile.locator('[download]')).toHaveAttribute('href', '/cv/cv-es.pdf');
   await profile.locator('a[href="#projects/agent-harness"]').click();
   await expect(page).toHaveURL(/#projects\/agent-harness$/);
