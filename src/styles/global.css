@@ -2700,7 +2700,7 @@ body:not(.home) .dock {
   }
 }
 
-/* The home reader keeps the profile short. The standalone page carries the full CV. */
+/* The home reader groups all three topics. The standalone page carries the full CV. */
 .reader.port:has(.about-summary) {
   --port-h: clamp(132px, 16svh, 168px);
 }
@@ -2762,4 +2762,13 @@ body:not(.home) .dock {
   .reading:has(.about-summary) header.bar {
     opacity: 0;
   }
+}
+
+.about-summary [data-topic] + [data-topic] {
+  margin-top: 2.5em;
+}
+.about-summary h2 {
+  margin-bottom: 1em;
+  color: var(--accent);
+  font: 500 var(--fs-sm) / 1.5 var(--font-mono);
 }

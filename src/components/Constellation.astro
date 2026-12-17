@@ -18,6 +18,7 @@ import { AREAS, iconSrc, TOOLS, toolId, toolsIn } from '../data/stack';
 import { type Locale, localizePath, t } from '../i18n';
 import { getProjects } from '../lib/content';
 import { cvPath, site } from '../site';
+import AboutSky from './AboutSky.astro';
 import AsciiTitle from './AsciiTitle.astro';
 import Logo from './Logo.astro';
 import ReaderWindow from './ReaderWindow.astro';
@@ -43,7 +44,7 @@ const topics = ABOUT_TOPICS.map(({ label, icon }) => ({
   label: t(locale, `hero.about.${label}`),
   icon,
 }));
-const [beforeProject, afterProject] = t(locale, 'hero.about.goal').split('{project}');
+const [beforeProject, afterProject] = t(locale, 'hero.about.harness').split('{project}');
 const hasHarness = all.some(({ key }) => key === 'agent-harness');
 const galaxies: Record<SectionId, Arm[]> = {
   about: topics.map(({ label }) => ({ name: label, items: [{ label }] })),
@@ -275,11 +276,28 @@ const config = {
         <p>{t(locale, 'hero.about.role')}</p>
       </div>
       <div class="prose-plain">
-        <p data-topic={topics[0]?.label}>{t(locale, 'hero.about.intro')}</p>
-        <p data-topic={topics[1]?.label}>{t(locale, 'hero.about.method')}</p>
-        <p data-topic={topics[2]?.label}>{beforeProject}{hasHarness
-          ? <a href="#projects/agent-harness">{t(locale, 'hero.about.project')}</a>
-          : t(locale, 'hero.about.project')}{afterProject}</p>
+        <section data-topic={topics[0]?.label}>
+          <h2>{topics[0]?.label}</h2>
+          <p>{t(locale, 'hero.about.intro')}</p>
+          <AboutSky kind="profile" {locale} />
+          <p>{beforeProject}{hasHarness
+            ? <a href="#projects/agent-harness">{t(locale, 'hero.about.project')}</a>
+            : t(locale, 'hero.about.project')}{afterProject}</p>
+        </section>
+        <section data-topic={topics[1]?.label}>
+          <h2>{topics[1]?.label}</h2>
+          <p>{t(locale, 'hero.about.method')}</p>
+          <p>{t(locale, 'hero.about.workflow')}</p>
+          <AboutSky kind="approach" {locale} />
+          <p>{t(locale, 'hero.about.quality')}</p>
+        </section>
+        <section data-topic={topics[2]?.label}>
+          <h2>{topics[2]?.label}</h2>
+          <p>{t(locale, 'hero.about.goal')}</p>
+          <p>{t(locale, 'hero.about.focus')}</p>
+          <AboutSky kind="direction" {locale} />
+          <p>{t(locale, 'hero.about.future')}</p>
+        </section>
       </div>
       <div class="about-links">
         <a class="btn primary" href={cvPath(locale)} download><i>/</i>cv ↓</a>
