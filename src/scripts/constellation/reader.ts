@@ -203,12 +203,6 @@ export function createReader(
   async function fill(view: ReaderView, n: number) {
     if (view.nodes) {
       body.replaceChildren(...view.nodes);
-      const current = body.querySelector<HTMLElement>('[data-topic][aria-current]');
-      if (current) {
-        const top = current.getBoundingClientRect().top - body.getBoundingClientRect().top;
-        body.scrollTop = Math.max(0, top - 16);
-        start = body.scrollTop;
-      }
       return;
     }
     if (!view.page) return;

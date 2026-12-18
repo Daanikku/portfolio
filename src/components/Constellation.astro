@@ -17,6 +17,7 @@ import {
 import { AREAS, iconSrc, TOOLS, toolId, toolsIn } from '../data/stack';
 import { type Locale, localizePath, t } from '../i18n';
 import { getProjects } from '../lib/content';
+import { toHash } from '../scripts/constellation/route';
 import { cvPath, site } from '../site';
 import AboutSky from './AboutSky.astro';
 import AsciiTitle from './AsciiTitle.astro';
@@ -275,9 +276,15 @@ const config = {
         <AsciiTitle text={site.name} lines={site.name.split(' ')} size="case" />
         <p>{t(locale, 'hero.about.role')}</p>
       </div>
+      <nav class="about-nav" aria-label={t(locale, 'about.title')}>
+        <a href="#about">{t(locale, 'about.title')}</a>
+        {topics.map(({ label }) => (
+          <a href={toHash({ sec: 'about', sys: label })}>{label}</a>
+        ))}
+      </nav>
       <div class="prose-plain">
         <section data-topic={topics[0]?.label}>
-          <h2>{topics[0]?.label}</h2>
+          <h2><a href={toHash({ sec: 'about', sys: topics[0]?.label })}>{topics[0]?.label} →</a></h2>
           <p>{t(locale, 'hero.about.intro')}</p>
           <AboutSky kind="profile" {locale} />
           <p>{beforeProject}{hasHarness
@@ -285,14 +292,14 @@ const config = {
             : t(locale, 'hero.about.project')}{afterProject}</p>
         </section>
         <section data-topic={topics[1]?.label}>
-          <h2>{topics[1]?.label}</h2>
+          <h2><a href={toHash({ sec: 'about', sys: topics[1]?.label })}>{topics[1]?.label} →</a></h2>
           <p>{t(locale, 'hero.about.method')}</p>
           <p>{t(locale, 'hero.about.workflow')}</p>
           <AboutSky kind="approach" {locale} />
           <p>{t(locale, 'hero.about.quality')}</p>
         </section>
         <section data-topic={topics[2]?.label}>
-          <h2>{topics[2]?.label}</h2>
+          <h2><a href={toHash({ sec: 'about', sys: topics[2]?.label })}>{topics[2]?.label} →</a></h2>
           <p>{t(locale, 'hero.about.goal')}</p>
           <p>{t(locale, 'hero.about.focus')}</p>
           <AboutSky kind="direction" {locale} />

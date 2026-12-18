@@ -216,9 +216,12 @@ test('a galaxy of six systems or fewer shows them without categories', async ({ 
 test('About diagrams fit the English mobile reader', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/en/#about');
-  const diagrams = page.locator('dialog .about-summary svg.sky');
-  await expect(diagrams).toHaveCount(3);
-  for (const diagram of await diagrams.all()) {
+  const profile = page.locator('dialog .about-summary');
+  await expect(profile.locator('section p')).toHaveCount(3);
+  for (const topic of ['my profile', 'my approach', 'career goals']) {
+    await profile.getByRole('link', { name: topic }).click();
+    await expect(profile.locator('.about-nav [aria-current]')).toHaveText(topic);
+    const diagram = profile.locator('svg.sky');
     await diagram.scrollIntoViewIfNeeded();
     await expect(diagram).toBeInViewport();
     expect(
@@ -233,7 +236,7 @@ test('About diagrams fit the English mobile reader', async ({ page }) => {
   }
 });
 
-test('About systems highlight the matching topic in the shared profile', async ({ page }) => {
+test('About systems show one topic and link to the others', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/es/');
   await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
@@ -242,10 +245,11 @@ test('About systems highlight the matching topic in the shared profile', async (
   await expect(topics).toHaveCount(3);
   await topics.filter({ hasText: 'mi enfoque' }).click();
   const profile = page.locator('dialog .about-summary');
-  await expect(profile.locator('[data-topic]')).toHaveCount(3);
-  await expect(profile.locator('[aria-current] h2')).toHaveText('mi enfoque');
-  await expect(profile.locator('[aria-current] h2')).toBeInViewport();
-  await expect(profile.locator('[data-topic] svg')).toHaveCount(3);
+  await expect(profile.locator('[data-topic]')).toHaveCount(1);
+  await expect(profile.locator('[aria-current]')).toHaveText('mi enfoque');
+  await expect(profile.locator('[data-topic] svg')).toHaveCount(1);
+  await profile.getByText('mi perfil', { exact: true }).click();
+  await expect(profile.locator('[data-topic]')).toHaveAttribute('data-topic', 'mi perfil');
   await expect(profile.locator('[download]')).toHaveAttribute('href', '/cv/cv-es.pdf');
   await profile.locator('a[href="#projects/agent-harness"]').click();
   await expect(page).toHaveURL(/#projects\/agent-harness$/);

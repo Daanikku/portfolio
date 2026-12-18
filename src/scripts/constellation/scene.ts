@@ -1320,8 +1320,21 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       const template = root.querySelector<HTMLTemplateElement>('[data-about-reader]');
       if (template) {
         const summary = template.content.cloneNode(true) as DocumentFragment;
-        for (const paragraph of summary.querySelectorAll<HTMLElement>('[data-topic]')) {
-          if (paragraph.dataset.topic === r.sys) paragraph.setAttribute('aria-current', 'true');
+        const sections = summary.querySelectorAll<HTMLElement>('[data-topic]');
+        if (r.sys) {
+          summary.querySelector('.about-heading')?.remove();
+          for (const link of summary.querySelectorAll('.about-nav a')) {
+            if (link.getAttribute('href') === toHash(r)) link.setAttribute('aria-current', 'page');
+          }
+          for (const section of sections) {
+            if (section.dataset.topic !== r.sys) section.remove();
+            else section.querySelector('h2')?.remove();
+          }
+        } else {
+          summary.querySelector('.about-nav')?.remove();
+          for (const section of sections) {
+            for (const node of section.querySelectorAll('p:first-of-type ~ *')) node.remove();
+          }
         }
         return { ...view, nodes: [summary] };
       }
