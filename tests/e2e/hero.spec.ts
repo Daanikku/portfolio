@@ -213,9 +213,6 @@ test('a galaxy of six systems or fewer shows them without categories', async ({ 
   await expect(page.locator('.layer .sys').first()).toBeVisible();
 });
 
-<<<<<<< Updated upstream
-test('About systems highlight the matching paragraph in the shared profile', async ({ page }) => {
-=======
 test('About diagrams fit the English mobile reader', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/en/#about');
@@ -240,7 +237,6 @@ test('About diagrams fit the English mobile reader', async ({ page }) => {
 });
 
 test('About systems show one topic and link to the others', async ({ page }) => {
->>>>>>> Stashed changes
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/es/');
   await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
@@ -249,16 +245,11 @@ test('About systems show one topic and link to the others', async ({ page }) => 
   await expect(topics).toHaveCount(3);
   await topics.filter({ hasText: 'mi enfoque' }).click();
   const profile = page.locator('dialog .about-summary');
-<<<<<<< Updated upstream
-  await expect(profile.locator('[data-topic]')).toHaveCount(3);
-  await expect(profile.locator('[aria-current]')).toContainText('Mi forma de trabajar');
-=======
   await expect(profile.locator('[data-topic]')).toHaveCount(1);
   await expect(profile.locator('[aria-current]')).toHaveText('mi enfoque');
   await expect(profile.locator('[data-topic] svg')).toHaveCount(1);
   await profile.getByText('mi perfil', { exact: true }).click();
   await expect(profile.locator('[data-topic]')).toHaveAttribute('data-topic', 'mi perfil');
->>>>>>> Stashed changes
   await expect(profile.locator('[download]')).toHaveAttribute('href', '/cv/cv-es.pdf');
   await profile.locator('a[href="#projects/agent-harness"]').click();
   await expect(page).toHaveURL(/#projects\/agent-harness$/);

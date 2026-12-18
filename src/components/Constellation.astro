@@ -19,6 +19,7 @@ import { type Locale, localizePath, t } from '../i18n';
 import { getProjects } from '../lib/content';
 import { toHash } from '../scripts/constellation/route';
 import { cvPath, site } from '../site';
+import AboutSky from './AboutSky.astro';
 import AsciiTitle from './AsciiTitle.astro';
 import Logo from './Logo.astro';
 import ReaderWindow from './ReaderWindow.astro';
@@ -44,7 +45,7 @@ const topics = ABOUT_TOPICS.map(({ label, icon }) => ({
   label: t(locale, `hero.about.${label}`),
   icon,
 }));
-const [beforeProject, afterProject] = t(locale, 'hero.about.goal').split('{project}');
+const [beforeProject, afterProject] = t(locale, 'hero.about.harness').split('{project}');
 const hasHarness = all.some(({ key }) => key === 'agent-harness');
 const galaxies: Record<SectionId, Arm[]> = {
   about: topics.map(({ label }) => ({ name: label, items: [{ label }] })),
@@ -282,13 +283,6 @@ const config = {
         ))}
       </nav>
       <div class="prose-plain">
-<<<<<<< Updated upstream
-        <p data-topic={topics[0]?.label}>{t(locale, 'hero.about.intro')}</p>
-        <p data-topic={topics[1]?.label}>{t(locale, 'hero.about.method')}</p>
-        <p data-topic={topics[2]?.label}>{beforeProject}{hasHarness
-          ? <a href="#projects/agent-harness">{t(locale, 'hero.about.project')}</a>
-          : t(locale, 'hero.about.project')}{afterProject}</p>
-=======
         <section data-topic={topics[0]?.label}>
           <h2><a href={toHash({ sec: 'about', sys: topics[0]?.label })}>{topics[0]?.label} →</a></h2>
           <p>{t(locale, 'hero.about.intro')}</p>
@@ -311,7 +305,6 @@ const config = {
           <AboutSky kind="direction" {locale} />
           <p>{t(locale, 'hero.about.future')}</p>
         </section>
->>>>>>> Stashed changes
       </div>
       <div class="about-links">
         <a class="btn primary" href={cvPath(locale)} download><i>/</i>cv ↓</a>
