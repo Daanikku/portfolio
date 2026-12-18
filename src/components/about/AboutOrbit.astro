@@ -62,15 +62,15 @@ const spokes: string[] = [];
 let core: [string, string] = ['', ''];
 let summary = '';
 
-const work = [
-  { title: tr('about.orbit.app'), sub: tr('about.orbit.app.sub') },
-  { title: tr('about.orbit.explore'), sub: tr('about.orbit.withai') },
-  { title: tr('about.orbit.automate'), sub: tr('about.orbit.withai') },
+// what I build sits on the inner ring, what I use AI for on the outer one, as in "approach"
+const build = [
+  { title: tr('about.orbit.develop'), sub: tr('about.orbit.apps') },
+  { title: tr('about.orbit.maintain'), sub: tr('about.orbit.apps') },
 ];
-const project = [
-  { title: tr('about.orbit.permissions'), sub: tr('about.orbit.permissions.sub') },
-  { title: tr('about.orbit.isolation'), sub: tr('about.orbit.isolation.sub') },
-  { title: tr('about.orbit.memory'), sub: tr('about.orbit.memory.sub') },
+const withAi = [
+  { title: tr('about.orbit.explore') },
+  { title: tr('about.orbit.automate') },
+  { title: tr('about.orbit.test') },
 ];
 // who leads each step, and whether each side takes part in it
 const steps = [
@@ -84,43 +84,42 @@ const steps = [
 
 if (kind === 'profile') {
   const outer = [270, 124] as const;
-  const inner = [130, 60] as const;
+  const inner = [118, 54] as const;
   rings.push({
     d: ring(cx, cy, ...outer),
     crest: crest(cx, cy, ...outer),
-    name: tr('about.orbit.project'),
+    name: tr('about.orbit.withai'),
     accent: true,
     pulse: '16s',
   });
   rings.push({
     d: ring(cx, cy, ...inner),
     crest: crest(cx, cy, ...inner),
-    name: tr('about.orbit.work'),
+    name: tr('about.orbit.build'),
     accent: false,
     pulse: '9s',
   });
   const innerAt: [number, Side][] = [
     [180, 'below'],
     [0, 'below'],
-    [90, 'right'],
   ];
   const outerAt: [number, Side][] = [
     [215, 'above'],
     [325, 'above'],
     [90, 'right'],
   ];
-  work.forEach((item, i) => {
+  build.forEach((item, i) => {
     const [deg, side] = innerAt[i] ?? [0, 'below'];
     const [x, y] = at(cx, cy, ...inner, deg);
     bodies.push({ x, y, r: 6, look: 'fg', side, ...item });
   });
-  project.forEach((item, i) => {
+  withAi.forEach((item, i) => {
     const [deg, side] = outerAt[i] ?? [0, 'above'];
     const [x, y] = at(cx, cy, ...outer, deg);
     bodies.push({ x, y, r: 7, look: 'accent', side, ...item });
   });
   core = ['', tr('about.orbit.role')];
-  summary = `${tr('about.orbit.work')}: ${work.map((w) => `${w.title} (${w.sub})`).join(', ')}. ${tr('about.orbit.project')}: ${project.map((w) => `${w.title} (${w.sub})`).join(', ')}.`;
+  summary = `${tr('about.orbit.build')}: ${build.map((w) => `${w.title} (${w.sub})`).join(', ')}. ${tr('about.orbit.withai')}: ${withAi.map((w) => w.title).join(', ')}.`;
 } else {
   cy = 165;
   height = 330;
@@ -242,8 +241,8 @@ const dust = Array.from({ length: 60 }, (_, i) => [
     kind === 'profile' ? (
       <div class="tracks">
         {[
-          { name: tr('about.orbit.work'), items: work, accent: false },
-          { name: tr('about.orbit.project'), items: project, accent: true },
+          { name: tr('about.orbit.build'), items: build, accent: false },
+          { name: tr('about.orbit.withai'), items: withAi, accent: true },
         ].map((track) => (
           <div class:list={['track', { accent: track.accent }]}>
             <span class="track-name">{track.name}</span>
@@ -251,7 +250,7 @@ const dust = Array.from({ length: 60 }, (_, i) => [
               {track.items.map((item) => (
                 <li>
                   <b>{item.title}</b>
-                  <span>{item.sub}</span>
+                  {'sub' in item && <span>{item.sub}</span>}
                 </li>
               ))}
             </ul>

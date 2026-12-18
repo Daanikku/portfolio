@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>q · mi perfil sin el proyecto</title>
+<style>
+@font-face { font-family: "Instrument Sans"; src: url(../../public/fonts/instrument-sans-latin.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 100%; }
+@font-face { font-family: "JetBrains Mono"; src: url(../../public/fonts/jetbrains-mono-latin.woff2) format("woff2"); font-weight: 100 800; }
+@font-face { font-family: "Inter"; src: url(../../public/fonts/inter-latin.woff2) format("woff2"); font-weight: 100 900; }
+:root { --bg: #07080b; --surface: #0c0e12; --surface-2: #12151b; --term: #090a0d; --fg: #e9edf2; --muted: #9aa3b0; --dim: #7a8392; --border: #1b1f27; --line: #2b313c; --grey: #4a515d; --accent: #c8f051; --on-accent: #0a0b0e; --mono: "JetBrains Mono", monospace; --display: "Instrument Sans", system-ui, sans-serif; --pad: 32px; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.6 var(--mono); display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+p, h2, h4, ul, ol, figure { margin: 0; padding: 0; } ul, ol { list-style: none; }
+
+.ctl { flex: none; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 10px 24px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.ctl > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.ctl button { min-height: 32px; padding: 0 12px; border: 1px solid var(--border); color: var(--muted); }
+.ctl button:hover { border-color: var(--dim); color: var(--fg); }
+.ctl button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.note { flex: 1 1 100%; color: var(--muted); } .note b { color: var(--fg); font-weight: 500; }
+.stage { flex: 1; min-height: 0; padding: 20px 16px; display: flex; justify-content: center; }
+
+.win0 { width: min(960px, 100%); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.win0.movil { width: 390px; --pad: 20px; }
+.rbar { flex: none; display: flex; justify-content: space-between; align-items: center; height: 44px; padding: 0 20px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); } .rbar b { color: var(--accent); font-weight: 400; }
+.scroll { flex: 1; overflow-y: auto; min-height: 0; }
+.body0 { padding: 24px var(--pad) 72px; }
+.topic h2 { font: 500 14px/1.5 var(--mono); color: var(--accent); margin-bottom: 14px; }
+.topic > p { font: 400 15.5px/1.65 Inter, sans-serif; color: var(--muted); max-width: 72ch; margin-bottom: 14px; text-wrap: pretty; }
+.topic > p:first-of-type { color: var(--fg); }
+
+.fig { margin: 22px 0 24px; border: 1px solid var(--border); background: var(--term); padding: 22px; }
+.movil .fig { padding: 14px; }
+h4 { font: 500 14px/1.4 var(--mono); margin-bottom: 14px; }
+
+svg { display: block; overflow: visible; width: 100%; height: auto; }
+svg text { font: 12px var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--term); stroke-width: 4px; stroke-linejoin: round; }
+svg text.hi { fill: var(--fg); font-weight: 600; }
+svg text.sm { font-size: 11px; fill: var(--dim); }
+svg text.cap { font-size: 10.5px; letter-spacing: .14em; fill: var(--dim); }
+svg text.cap.ac { fill: var(--accent); }
+.dust circle { fill: var(--muted); opacity: .3; }
+.orbit { fill: none; stroke: var(--muted); stroke-opacity: .35; }
+.orbit.ac { stroke: var(--accent); stroke-opacity: .55; stroke-dasharray: 3 5; }
+.pulse { fill: var(--accent); }
+.glow { fill: var(--accent); opacity: .07; }
+.planet { fill: var(--surface-2); stroke: var(--line); }
+.body { color: var(--fg); } .body.ac { color: var(--accent); }
+.body .dot { fill: currentColor; }
+.body .halo { fill: currentColor; opacity: 0; transition: opacity .2s; }
+.body:hover .halo { opacity: .18; } .body:hover text.hi { fill: var(--accent); }
+
+[data-v] { display: none; } [data-v].on { display: block; }
+.movil svg { display: none; }
+.tracks { display: none; } .movil .tracks { display: block; }
+.track + .track { margin-top: 18px; }
+.track-name { display: block; margin-bottom: 10px; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.track.ac .track-name { color: var(--accent); }
+.track ul { display: grid; gap: 12px; padding-left: 26px; border-left: 1px solid var(--grey); margin-left: 6px; }
+.track.ac ul { border-left: 1px dashed var(--accent); }
+.track li { position: relative; }
+.track li::before { content: ''; position: absolute; left: -33px; top: 4px; width: 13px; height: 13px; border-radius: 50%; background: var(--term); border: 2px solid var(--muted); }
+.track.ac li::before { background: var(--accent); border-color: var(--accent); }
+.track b { display: block; color: var(--fg); font-weight: 600; }
+.track li span { display: block; font-size: 12px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .pulse { display: none; } }
+</style>
+</head>
+<body>
+<div class="ctl">
+  <div role="group" aria-label="Variante">
+    <button data-set="q1" aria-pressed="true">Q1 · un anillo</button>
+    <button data-set="q2">Q2 · construyo / con IA</button>
+    <button data-set="q3">Q3 · un anillo en dos tramos</button>
+  </div>
+  <div role="group" aria-label="Ancho">
+    <button data-w="desk" aria-pressed="true">Escritorio</button>
+    <button data-w="movil">Móvil 390</button>
+  </div>
+  <p class="note" data-n="q1"><b>Q1 · un anillo.</b> La versión más simple. Queda solo el anillo de trabajo diario, con tres cuerpos que repiten lo que dice el párrafo: aplicaciones empresariales, explorar alternativas y automatizar y probar. No hay nada que comparar ni descifrar.</p>
+  <p class="note" data-n="q2" hidden><b>Q2 · construyo / con IA.</b> Mantiene dos anillos, pero ahora el de dentro es lo que construyo (desarrollo y mantenimiento de aplicaciones) y el de fuera, discontinuo y en verde, son los tres usos de la IA que cita el párrafo. Usa el mismo lenguaje que la figura de "mi enfoque" (yo dentro, IA fuera), así que las dos se explican entre sí.</p>
+  <p class="note" data-n="q3" hidden><b>Q3 · un anillo en dos tramos.</b> Una sola órbita partida en dos: el tramo continuo es lo que construyo y el tramo verde, lo que hago con IA. Dice lo mismo que Q2 con menos líneas, pero el corte del anillo es menos evidente a primera vista.</p>
+</div>
+
+<div class="stage">
+  <div class="win0" id="win">
+    <div class="rbar"><span>sobre mí / <b>mi perfil</b></span><span>esc</span></div>
+    <div class="scroll"><div class="body0">
+      <section class="topic">
+        <p>Desarrollador backend con experiencia en desarrollo asistido por IA y en la construcción de herramientas para agentes inteligentes. Desarrollo y mantengo aplicaciones empresariales y utilizo la IA para explorar alternativas, automatizar tareas y probar cambios.</p>
+
+        <figure class="fig" data-v="q1"><h4>Qué hago en mi trabajo</h4><svg id="q1" viewBox="0 0 640 300" role="img"></svg>
+          <div class="tracks"><div class="track"><span class="track-name">Trabajo diario</span><ul>
+            <li><b>Aplicaciones empresariales</b><span>las desarrollo y mantengo</span></li>
+            <li><b>Explorar alternativas</b><span>con IA</span></li>
+            <li><b>Automatizar y probar</b><span>con IA</span></li>
+          </ul></div></div>
+        </figure>
+
+        <figure class="fig" data-v="q2"><h4>Qué construyo y cómo uso la IA</h4><svg id="q2" viewBox="0 0 640 300" role="img"></svg>
+          <div class="tracks">
+            <div class="track"><span class="track-name">Lo que construyo</span><ul>
+              <li><b>Desarrollo</b><span>aplicaciones empresariales</span></li>
+              <li><b>Mantenimiento</b><span>aplicaciones empresariales</span></li>
+            </ul></div>
+            <div class="track ac"><span class="track-name">Con IA</span><ul>
+              <li><b>Explorar alternativas</b></li><li><b>Automatizar tareas</b></li><li><b>Probar cambios</b></li>
+            </ul></div>
+          </div>
+        </figure>
+
+        <figure class="fig" data-v="q3"><h4>Qué construyo y cómo uso la IA</h4><svg id="q3" viewBox="0 0 640 300" role="img"></svg>
+          <div class="tracks">
+            <div class="track"><span class="track-name">Construyo</span><ul>
+              <li><b>Aplicaciones empresariales</b><span>las desarrollo y mantengo</span></li>
+            </ul></div>
+            <div class="track ac"><span class="track-name">Con IA</span><ul>
+              <li><b>Explorar alternativas</b></li><li><b>Automatizar tareas</b></li><li><b>Probar cambios</b></li>
+            </ul></div>
+          </div>
+        </figure>
+
+        <p>Trabajar con herramientas de desarrollo asistido por IA me llevó a investigar cómo funcionan y cómo podría mejorarlas. Actualmente diseño y desarrollo <a href="#" style="color:var(--accent)">mi propio entorno de ejecución para agentes</a> que permite controlar qué herramientas pueden usar, aislar sus acciones y conservar el contexto entre sesiones.</p>
+      </section>
+    </div></div>
+  </div>
+</div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const cx = 320, cy = 150;
+const el = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text) n.textContent = text; return n; };
+const at = (rx, ry, deg) => { const a = deg * Math.PI / 180; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; };
+const ring = (rx, ry) => `M${cx - rx} ${cy} A${rx} ${ry} 0 1 1 ${cx + rx} ${cy} A${rx} ${ry} 0 1 1 ${cx - rx} ${cy}`;
+const arc = (rx, ry, from, to) => { const [x1, y1] = at(rx, ry, from), [x2, y2] = at(rx, ry, to); const sweep = ((to - from) + 360) % 360; return `M${x1} ${y1} A${rx} ${ry} 0 ${sweep > 180 ? 1 : 0} 1 ${x2} ${y2}`; };
+
+function base(svg) {
+  const g = el('g', { class: 'dust' });
+  for (let i = 0; i < 60; i++) g.append(el('circle', { cx: (i * 137) % 640, cy: (i * i * 17 + 11) % 300, r: i % 7 ? .6 : 1.1 }));
+  svg.append(g);
+}
+function named(svg, id, rx, ry, name, ac, pulse) {
+  const d = ring(rx, ry);
+  svg.append(el('path', { class: 'orbit' + (ac ? ' ac' : ''), d }));
+  svg.append(el('path', { id, d: `M${cx - rx} ${cy} A${rx} ${ry} 0 0 1 ${cx + rx} ${cy}`, fill: 'none' }));
+  const t = el('text', { class: 'cap' + (ac ? ' ac' : ''), dy: -6 });
+  const tp = el('textPath', { href: '#' + id, startOffset: '50%', 'text-anchor': 'middle' }, name);
+  t.append(tp); svg.append(t);
+  if (pulse) { const c = el('circle', { class: 'pulse', r: 2.6 }); c.append(el('animateMotion', { dur: pulse, repeatCount: 'indefinite', path: d })); svg.append(c); }
+}
+function planet(svg) {
+  svg.append(el('circle', { class: 'glow', cx, cy, r: 46 }));
+  svg.append(el('circle', { class: 'planet', cx, cy, r: 30 }));
+  svg.append(el('text', { class: 'hi', x: cx, y: cy - 2, 'text-anchor': 'middle', style: 'font-size:11px;letter-spacing:.1em' }, 'DANIEL'));
+  svg.append(el('text', { class: 'sm', x: cx, y: cy + 13, 'text-anchor': 'middle' }, 'backend'));
+}
+// side: below | above | right | left | inside-left
+function body(svg, x, y, r, ac, title, sub, side) {
+  const g = el('g', { class: 'body' + (ac ? ' ac' : '') });
+  g.append(el('circle', { class: 'halo', cx: x, cy: y, r: r + 9 }));
+  g.append(el('circle', { class: 'dot', cx: x, cy: y, r }));
+  let lx = x, ly = y, a = 'middle';
+  const lift = sub ? 2 : -4;
+  if (side === 'below') ly = y + r + 16;
+  if (side === 'above') ly = y - r - (sub ? 22 : 8);
+  if (side === 'right') { lx = x + r + 10; ly = y - lift; a = 'start'; }
+  if (side === 'left') { lx = x - r - 10; ly = y - lift; a = 'end'; }
+  g.append(el('text', { class: 'hi', x: lx, y: ly, 'text-anchor': a }, title));
+  if (sub) g.append(el('text', { class: 'sm', x: lx, y: ly + 15, 'text-anchor': a }, sub));
+  svg.append(g);
+}
+
+// Q1: one ring
+{
+  const s = document.getElementById('q1'); base(s);
+  const R = [220, 100];
+  named(s, 'q1r', ...R, 'TRABAJO DIARIO', false, '12s');
+  planet(s);
+  let [x, y] = at(...R, 180); body(s, x, y, 7, false, 'Aplicaciones empresariales', 'las desarrollo y mantengo', 'below');
+  [x, y] = at(...R, 0); body(s, x, y, 7, false, 'Explorar alternativas', 'con IA', 'below');
+  [x, y] = at(...R, 90); body(s, x, y, 7, false, 'Automatizar y probar', 'con IA', 'right');
+}
+// Q2: what I build inside, AI outside
+{
+  const s = document.getElementById('q2'); base(s);
+  const out = [270, 120], inn = [118, 54];
+  named(s, 'q2o', ...out, 'CON IA', true, '16s');
+  named(s, 'q2i', ...inn, 'LO QUE CONSTRUYO', false, '9s');
+  planet(s);
+  let [x, y] = at(...inn, 180); body(s, x, y, 6, false, 'Desarrollo', 'apps empresariales', 'below');
+  [x, y] = at(...inn, 0); body(s, x, y, 6, false, 'Mantenimiento', 'apps empresariales', 'below');
+  [x, y] = at(...out, 215); body(s, x, y, 7, true, 'Explorar alternativas', '', 'above');
+  [x, y] = at(...out, 325); body(s, x, y, 7, true, 'Automatizar tareas', '', 'above');
+  [x, y] = at(...out, 90); body(s, x, y, 7, true, 'Probar cambios', '', 'right');
+}
+// Q3: one ring in two stretches
+{
+  const s = document.getElementById('q3'); base(s);
+  const R = [230, 106];
+  s.append(el('path', { class: 'orbit', d: arc(...R, 95, 265) }));
+  const right = arc(...R, 275, 85);
+  s.append(el('path', { class: 'orbit ac', d: right }));
+  const c = el('circle', { class: 'pulse', r: 2.6 }); c.append(el('animateMotion', { dur: '7s', repeatCount: 'indefinite', path: right })); s.append(c);
+  let [x, y] = at(...R, 150); s.append(el('text', { class: 'cap', x: x - 14, y: y + 18, 'text-anchor': 'end' }, 'CONSTRUYO'));
+  [x, y] = at(...R, 30); s.append(el('text', { class: 'cap ac', x: x + 14, y: y + 18, 'text-anchor': 'start' }, 'CON IA'));
+  planet(s);
+  [x, y] = at(...R, 180); body(s, x, y, 8, false, 'Apps empresariales', 'las desarrollo y mantengo', 'right');
+  [x, y] = at(...R, 300); body(s, x, y, 6, true, 'Explorar alternativas', '', 'above');
+  [x, y] = at(...R, 0); body(s, x, y, 6, true, 'Automatizar tareas', '', 'left');
+  [x, y] = at(...R, 60); body(s, x, y, 6, true, 'Probar cambios', '', 'below');
+}
+
+document.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => {
+  const v = b.dataset.set;
+  document.querySelectorAll('[data-set]').forEach((o) => o.setAttribute('aria-pressed', o === b));
+  document.querySelectorAll('[data-v]').forEach((f) => f.classList.toggle('on', f.dataset.v === v));
+  document.querySelectorAll('[data-n]').forEach((n) => n.hidden = n.dataset.n !== v);
+}));
+document.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-w]').forEach((o) => o.setAttribute('aria-pressed', o === b));
+  document.getElementById('win').classList.toggle('movil', b.dataset.w === 'movil');
+}));
+document.querySelector('[data-v="q1"]').classList.add('on');
+</script>
+</body>
+</html>
