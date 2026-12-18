@@ -1,0 +1,144 @@
+---
+// Career goals as orbits seen edge-on (docs/mockups/p-orbital-variants.html, O3): three stops
+// that climb from today to the goal, and the disciplines that power the climb.
+import { type Locale, t } from '../../i18n';
+import Figure from '../figures/Figure.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const stops = [
+  {
+    cap: t(locale, 'about.goal.now'),
+    title: t(locale, 'about.goal.now.title'),
+    text: t(locale, 'about.goal.now.text'),
+  },
+  {
+    cap: t(locale, 'about.goal.next'),
+    title: t(locale, 'about.goal.next.title'),
+    text: t(locale, 'about.goal.next.text'),
+  },
+  {
+    cap: t(locale, 'about.goal.end'),
+    title: t(locale, 'hero.about.target'),
+    text: t(locale, 'about.goal.end.text'),
+  },
+];
+const fuel = (['software', 'architecture', 'applied'] as const).map((k) =>
+  t(locale, `hero.about.${k}`),
+);
+---
+
+<Figure title={t(locale, 'about.fig.goals')}>
+  <ol class="climb">
+    {
+      stops.map((s) => (
+        <li>
+          <small>{s.cap}</small>
+          <b>{s.title}</b>
+          <span>{s.text}</span>
+        </li>
+      ))
+    }
+  </ol>
+  <div class="fuel">
+    <span>{t(locale, 'about.goal.fuel')}</span>
+    {fuel.map((f, i) => <b class:list={{ accent: i === fuel.length - 1 }}>{f}</b>)}
+  </div>
+</Figure>
+
+<style>
+  .climb {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    align-items: end;
+  }
+  li {
+    position: relative;
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+  }
+  li:nth-child(1) {
+    height: 120px;
+  }
+  li:nth-child(2) {
+    height: 170px;
+  }
+  li:nth-child(3) {
+    height: 220px;
+    border-color: var(--accent);
+  }
+  li::before {
+    content: '';
+    position: absolute;
+    left: -7px;
+    top: 0;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--term);
+    border: 2px solid var(--fg);
+  }
+  li:nth-child(3)::before {
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 8px #c8f05126;
+  }
+  small {
+    display: block;
+    padding-top: 22px;
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  li b {
+    display: block;
+    margin: 4px 0;
+    font: 600 17px/1.2 var(--display);
+    font-stretch: 85%;
+    color: var(--fg);
+  }
+  li:nth-child(3) b {
+    color: var(--accent);
+  }
+  li span {
+    display: block;
+    font-size: var(--fs-xs);
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  .fuel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: var(--fs-xs);
+    color: var(--dim);
+  }
+  .fuel b {
+    padding: 3px 9px;
+    border: 1px solid var(--line);
+    font-weight: 400;
+    color: var(--fg);
+  }
+  .fuel b.accent {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  @container (max-width: 559px) {
+    .climb {
+      grid-template-columns: 1fr;
+    }
+    li {
+      height: auto !important;
+      padding-bottom: 14px;
+    }
+  }
+</style>

@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>p · sobre mí, variantes orbitales</title>
+<style>
+@font-face { font-family: "Instrument Sans"; src: url(../../public/fonts/instrument-sans-latin.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 100%; }
+@font-face { font-family: "JetBrains Mono"; src: url(../../public/fonts/jetbrains-mono-latin.woff2) format("woff2"); font-weight: 100 800; }
+@font-face { font-family: "Inter"; src: url(../../public/fonts/inter-latin.woff2) format("woff2"); font-weight: 100 900; }
+:root { --bg: #07080b; --surface: #0c0e12; --surface-2: #12151b; --term: #090a0d; --fg: #e9edf2; --muted: #9aa3b0; --dim: #7a8392; --border: #1b1f27; --line: #2b313c; --grey: #4a515d; --accent: #c8f051; --on-accent: #0a0b0e; --mono: "JetBrains Mono", monospace; --display: "Instrument Sans", system-ui, sans-serif; --pad: 32px; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.6 var(--mono); display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+p, h2, h4, ul, ol, figure { margin: 0; padding: 0; } ul, ol { list-style: none; }
+a { color: var(--accent); }
+
+.ctl { flex: none; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 10px 24px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.ctl > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.ctl button { min-height: 32px; padding: 0 12px; border: 1px solid var(--border); color: var(--muted); }
+.ctl button:hover { border-color: var(--dim); color: var(--fg); }
+.ctl button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.note { flex: 1 1 100%; color: var(--muted); } .note b { color: var(--fg); font-weight: 500; }
+.stage { flex: 1; min-height: 0; padding: 20px 16px; display: flex; justify-content: center; }
+
+.win0 { width: min(960px, 100%); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.win0.movil { width: 390px; --pad: 20px; }
+.rbar { flex: none; display: flex; justify-content: space-between; align-items: center; height: 44px; padding: 0 20px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); } .rbar b { color: var(--accent); font-weight: 400; }
+.scroll { flex: 1; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.body0 { padding: 24px var(--pad) 72px; }
+.head0 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-bottom: 20px; }
+.head0 h1 { margin: 0; font: 700 34px/1 var(--display); font-stretch: 75%; text-transform: uppercase; }
+.head0 p { color: var(--muted); }
+.topic { padding-top: 28px; }
+.topic h2 { font: 500 14px/1.5 var(--mono); color: var(--accent); margin-bottom: 14px; }
+.topic > p { font: 400 15.5px/1.65 Inter, sans-serif; color: var(--muted); max-width: 72ch; margin-bottom: 14px; text-wrap: pretty; }
+.topic > p:first-of-type { color: var(--fg); }
+
+.fig { margin: 22px 0 24px; border: 1px solid var(--border); background: var(--term); padding: 22px; }
+.movil .fig { padding: 14px; }
+.fh { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+h4 { font: 500 14px/1.4 var(--mono); }
+.hint { font-size: 12px; color: var(--dim); }
+.key { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); }
+.key i { display: inline-block; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+.k-big { width: 12px; height: 12px; background: var(--accent); }
+.k-small { width: 7px; height: 7px; background: var(--accent); vertical-align: 1px !important; }
+.k-ai { width: 11px; height: 11px; border: 2px solid var(--muted); }
+
+svg { display: block; overflow: visible; width: 100%; height: auto; }
+svg text { font: 12px var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--term); stroke-width: 4px; stroke-linejoin: round; }
+svg text.hi { fill: var(--fg); font-weight: 600; }
+svg text.ac { fill: var(--accent); font-weight: 600; }
+svg text.sm { font-size: 11px; fill: var(--dim); }
+svg text.cap { font-size: 10.5px; letter-spacing: .14em; fill: var(--dim); }
+svg text.cap.ac { fill: var(--accent); font-weight: 400; }
+.dust circle { fill: var(--muted); opacity: .3; }
+.orbit { fill: none; stroke: var(--muted); stroke-opacity: .35; }
+.orbit.ac { stroke: var(--accent); stroke-opacity: .55; stroke-dasharray: 3 5; }
+.spoke { stroke: var(--line); }
+.pulse { fill: var(--accent); }
+.body { cursor: default; }
+.body .halo { fill: currentColor; opacity: 0; transition: opacity .2s; }
+.body:hover .halo, .body.sel .halo { opacity: .18; }
+.body:hover text.hi, .body.sel text.hi { fill: var(--accent); }
+.pick { cursor: pointer; }
+.pick:focus-visible { outline: none; } .pick:focus-visible .halo { opacity: .3; }
+.core-t { transition: opacity .25s; }
+[data-v] { display: none; } [data-v].on { display: block; }
+
+/* O3 · tracks in HTML */
+.sys { display: grid; grid-template-columns: 96px 1fr; gap: 0 18px; align-items: stretch; }
+.sun { grid-row: 1 / span 3; display: grid; place-items: center; position: relative; }
+.sun span { width: 84px; height: 84px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: radial-gradient(circle, var(--surface-2) 60%, transparent 62%), radial-gradient(circle, #c8f05122, transparent 70%); border: 1px solid var(--line); font-size: 11px; line-height: 1.3; }
+.sun b { font-weight: 600; letter-spacing: .1em; }
+.track { position: relative; padding: 18px 0 10px; }
+.track + .track { border-top: 1px solid var(--border); }
+.track > small { font-size: 10.5px; letter-spacing: .14em; color: var(--dim); text-transform: uppercase; display: flex; gap: 10px; align-items: center; }
+.track.ac > small { color: var(--accent); }
+.track ol { position: relative; display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 12px; margin-top: 14px; }
+.track ol::before { content: ""; position: absolute; left: -18px; right: 0; top: 6px; border-top: 1px solid var(--muted); opacity: .4; }
+.track.ac ol::before { border-top: 1px dashed var(--accent); opacity: .7; }
+.track ol::after { content: ""; position: absolute; top: 3px; left: -18px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: ride 4s linear infinite; }
+@keyframes ride { to { left: 100%; } }
+.track li { position: relative; padding-top: 22px; font-size: 13px; color: var(--fg); }
+.track li::before { content: ""; position: absolute; top: 0; left: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--term); border: 2px solid var(--muted); }
+.track.ac li::before { background: var(--accent); border-color: var(--accent); }
+.track li b { display: block; font-weight: 600; }
+.track li span { display: block; font-size: 12px; color: var(--muted); line-height: 1.45; margin-top: 2px; }
+.movil .sys { grid-template-columns: 1fr; }
+.movil .sun { grid-row: auto; justify-items: start; margin-bottom: 6px; }
+.movil .track ol { grid-template-columns: 1fr; gap: 14px; padding-left: 26px; }
+.movil .track ol::before { left: 6px; right: auto; top: 0; bottom: 0; border-top: 0; border-left: 1px solid var(--muted); }
+.movil .track.ac ol::before { border-left: 1px dashed var(--accent); }
+.movil .track ol::after { display: none; }
+.movil .track li { padding: 0; }
+.movil .track li::before { left: -26px; top: 2px; }
+
+.stages { display: grid; grid-template-columns: 70px repeat(6, 1fr); row-gap: 0; position: relative; }
+.stages > div { display: contents; }
+.stages .nm { font-size: 12px; color: var(--fg); padding-bottom: 10px; text-align: center; }
+.stages .nm b { display: block; font-size: 11px; color: var(--dim); font-weight: 400; }
+.stages .rl { font-size: 10.5px; letter-spacing: .14em; color: var(--dim); align-self: center; }
+.stages .rl.ac { color: var(--accent); }
+.stages .dot { height: 52px; display: grid; place-items: center; position: relative; }
+.stages .dot::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--muted); opacity: .35; }
+.stages .dot.ac::before { border-top: 1px dashed var(--accent); opacity: .6; }
+.stages .dot i { position: relative; border-radius: 50%; }
+.stages .dot i.lead { width: 18px; height: 18px; box-shadow: 0 0 0 6px #c8f0511f; }
+.stages .dot i.help { width: 9px; height: 9px; }
+.stages .dot.me i { background: var(--accent); }
+.stages .dot.ai i { background: var(--term); border: 2px solid var(--fg); }
+.stages .dot em { position: absolute; top: 36px; font-style: normal; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.movil .stages { grid-template-columns: 1fr 64px 64px; }
+.movil .stages > div { display: contents; }
+.movil .stages .nm { text-align: left; padding: 0; align-self: center; }
+.movil .stages .rl { text-align: center; }
+.movil .stages .dot { height: 48px; }
+.movil .stages .dot::before { left: 50%; right: auto; top: 0; bottom: 0; border-top: 0; border-left: 1px solid var(--muted); }
+.movil .stages .dot.ac::before { border-left: 1px dashed var(--accent); }
+.movil .stages .dot em { display: none; }
+.stages .head { display: contents; }
+
+.climb { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: end; position: relative; }
+.climb li { border-left: 1px solid var(--line); padding: 0 0 0 14px; position: relative; }
+.climb li:nth-child(1) { height: 120px; } .climb li:nth-child(2) { height: 170px; } .climb li:nth-child(3) { height: 220px; border-color: var(--accent); }
+.climb li::before { content: ""; position: absolute; left: -7px; top: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--term); border: 2px solid var(--fg); }
+.climb li:nth-child(3)::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 8px #c8f05126; }
+.climb small { display: block; font-size: 10.5px; letter-spacing: .14em; color: var(--dim); padding-top: 22px; }
+.climb b { display: block; font: 600 17px/1.2 var(--display); font-stretch: 85%; margin: 4px 0; }
+.climb li:nth-child(3) b { color: var(--accent); }
+.climb span { display: block; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.fuel { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--dim); }
+.fuel span { border: 1px solid var(--line); padding: 3px 9px; color: var(--fg); }
+.fuel span.ac { border-color: var(--accent); color: var(--accent); }
+.movil .climb { grid-template-columns: 1fr; }
+.movil .climb li { height: auto !important; padding-bottom: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .track ol::after, .moving { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="ctl">
+  <div role="group" aria-label="variante">
+    <button data-set="o1" aria-pressed="true">O1 · órbitas rotuladas</button>
+    <button data-set="o2" aria-pressed="false">O2 · el núcleo explica</button>
+    <button data-set="o3" aria-pressed="false">O3 · órbitas desplegadas</button>
+  </div>
+  <div role="group" aria-label="ancho">
+    <button data-w="desk" aria-pressed="true">escritorio</button>
+    <button data-w="movil" aria-pressed="false">móvil 390</button>
+  </div>
+  <p class="note" data-n="o1"><b>O1 · órbitas rotuladas.</b> La órbita es el dato: cada anillo lleva su nombre escrito sobre la línea y cada cuerpo su texto pegado al lado. No hay leyenda aparte. En enfoque, el anillo en el que está cada cuerpo dice quién hace la etapa (interior: yo, exterior: IA) y su tamaño dice quién lidera. En objetivos, los anillos son etapas de carrera y la espiral es la transferencia de uno a otro.</p>
+  <p class="note" data-n="o2" hidden><b>O2 · el núcleo explica.</b> El mismo sistema, más limpio: los cuerpos llevan solo su nombre y el centro del sistema muestra la explicación del cuerpo elegido. Recorre los cuerpos solo, cada pocos segundos, hasta que el visitante pasa el ratón o elige uno (también con teclado). Se puede hacer sin JavaScript con un grupo de radios, como las figuras de proyectos.</p>
+  <p class="note" data-n="o3" hidden><b>O3 · órbitas desplegadas.</b> Las órbitas vistas de canto: cada anillo se convierte en una pista horizontal que sale del planeta, con los cuerpos y su texto debajo. Se lee como una tabla, pero conserva la gramática orbital (planeta, pistas, cuerpos, pulso). En móvil las pistas pasan a vertical sin perder texto.</p>
+</div>
+
+<div class="stage">
+  <div class="win0" id="win">
+    <div class="rbar"><span><b>~/</b>sobre-mí</span><span>esc · cerrar</span></div>
+    <div class="scroll">
+      <div class="body0">
+        <div class="head0"><h1>Daniel Cardona</h1><p>Ingeniería de software · Inteligencia artificial aplicada</p></div>
+
+        <section class="topic">
+          <h2>mi perfil →</h2>
+          <p>Desarrollador backend con experiencia en desarrollo asistido por IA y en la construcción de herramientas para agentes inteligentes. Desarrollo y mantengo aplicaciones empresariales y utilizo la IA para explorar alternativas, automatizar tareas y probar cambios.</p>
+          <figure class="fig" data-v="o1"><div class="fh"><h4>Qué hago y qué estoy construyendo</h4></div><svg id="o1-profile" viewBox="0 0 640 312" role="img"></svg></figure>
+          <figure class="fig" data-v="o2"><div class="fh"><h4>Qué hago y qué estoy construyendo</h4><span class="hint">elige un cuerpo</span></div><svg id="o2-profile" viewBox="0 0 640 300"></svg></figure>
+          <figure class="fig" data-v="o3"><div class="fh"><h4>Qué hago y qué estoy construyendo</h4></div>
+            <div class="sys">
+              <div class="sun"><span><b>DANIEL</b>backend</span></div>
+              <div class="track"><small>Órbita 1 · trabajo diario</small>
+                <ol><li><b>Aplicaciones empresariales</b><span>Las desarrollo y las mantengo.</span></li><li><b>Explorar alternativas</b><span>Con IA, antes de decidir.</span></li><li><b>Automatizar y probar</b><span>Tareas repetitivas y cambios, con IA.</span></li></ol></div>
+              <div class="track ac"><small>Órbita 2 · proyecto propio · en desarrollo</small>
+                <ol><li><b>Permisos</b><span>Decide qué herramientas usa cada agente.</span></li><li><b>Aislamiento</b><span>Sus acciones no tocan el resto del sistema.</span></li><li><b>Memoria</b><span>Conserva el contexto entre sesiones.</span></li></ol></div>
+            </div>
+          </figure>
+          <p>Trabajar con herramientas de desarrollo asistido por IA me llevó a investigar cómo funcionan. Actualmente diseño y desarrollo <a href="#">mi propio entorno de ejecución para agentes</a>.</p>
+        </section>
+
+        <section class="topic">
+          <h2>mi enfoque →</h2>
+          <p>Combino investigación, pensamiento crítico e inteligencia artificial para desarrollar software. Reviso el plan propuesto, tomo las decisiones técnicas y verifico los resultados con pruebas automatizadas y comprobaciones manuales.</p>
+          <figure class="fig" data-v="o1"><div class="fh"><h4>Quién hace qué en cada etapa</h4>
+            <div class="key"><span><i class="k-big"></i>lidera</span><span><i class="k-small"></i>apoya</span></div></div>
+            <svg id="o1-approach" viewBox="0 0 640 330" role="img"></svg></figure>
+          <figure class="fig" data-v="o2"><div class="fh"><h4>Quién hace qué en cada etapa</h4><span class="hint">elige una etapa</span></div><svg id="o2-approach" viewBox="0 0 640 330"></svg></figure>
+          <figure class="fig" data-v="o3"><div class="fh"><h4>Quién hace qué en cada etapa</h4>
+            <div class="key"><span><i class="k-big"></i>lidera</span><span><i class="k-small"></i>apoya</span></div></div>
+            <div class="stages" id="o3-approach"></div></figure>
+          <p>Valoro la simplicidad, el orden y la claridad.</p>
+        </section>
+
+        <section class="topic">
+          <h2>objetivos profesionales →</h2>
+          <p>Mi objetivo es especializarme en el diseño e integración de sistemas de inteligencia artificial, y en las arquitecturas que permiten integrar agentes de manera segura y confiable en entornos empresariales.</p>
+          <figure class="fig" data-v="o1"><div class="fh"><h4>Hacia dónde voy</h4></div><svg id="o1-goals" viewBox="0 0 640 320" role="img"></svg></figure>
+          <figure class="fig" data-v="o2"><div class="fh"><h4>Hacia dónde voy</h4><span class="hint">elige una órbita</span></div><svg id="o2-goals" viewBox="0 0 640 320"></svg></figure>
+          <figure class="fig" data-v="o3"><div class="fh"><h4>Hacia dónde voy</h4></div>
+            <ol class="climb">
+              <li><small>HOY</small><b>Desarrollador backend</b><span>Aplicaciones empresariales con IA en el flujo de trabajo.</span></li>
+              <li><small>SIGUIENTE</small><b>Rol junior en software e IA</b><span>Agentes y su integración en empresas.</span></li>
+              <li><small>META</small><b>AI Systems Engineer</b><span>Diseñar e integrar sistemas de IA útiles para el trabajo diario.</span></li>
+            </ol>
+            <p class="fuel">impulsado por <span>ingeniería de software</span><span>arquitectura de sistemas</span><span class="ac">IA aplicada</span></p>
+          </figure>
+          <p>A largo plazo, aspiro a trabajar como AI Systems Engineer.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, text) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, v); if (text != null) n.textContent = text; return n; };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dust = (s, w, h) => { const g = el('g', { class: 'dust' }); for (let i = 0; i < 70; i++) g.append(el('circle', { cx: (i * 137) % w, cy: (i * i * 17 + 11) % h, r: i % 7 ? .6 : 1.1 })); s.append(g); };
+const ell = (cx, cy, rx, ry, deg) => { const a = deg * Math.PI / 180; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; };
+const ellPath = (cx, cy, rx, ry) => `M${cx - rx} ${cy} A${rx} ${ry} 0 1 1 ${cx + rx} ${cy} A${rx} ${ry} 0 1 1 ${cx - rx} ${cy}`;
+const topArc = (cx, cy, rx, ry) => `M${cx - rx} ${cy} A${rx} ${ry} 0 0 1 ${cx + rx} ${cy}`;
+let uid = 0;
+const orbit = (s, cx, cy, rx, ry, cls, name, nameCls, dur) => {
+  const d = ellPath(cx, cy, rx, ry); s.append(el('path', { class: `orbit ${cls}`, d }));
+  if (name) {
+    const id = `arc${uid++}`; s.append(el('path', { id, d: topArc(cx, cy, rx, ry), fill: 'none' }));
+    const t = el('text', { class: `cap ${nameCls || ''}`, dy: -6 }); const tp = el('textPath', { href: `#${id}`, startOffset: '50%', 'text-anchor': 'middle' }, name); t.append(tp); s.append(t);
+  }
+  if (dur && !reduce) { const p = el('circle', { class: 'pulse moving', r: 2.6 }); p.append(el('animateMotion', { dur, repeatCount: 'indefinite', path: d })); s.append(p); }
+};
+// a body: dot + optional label lines; anchor decides which side the text sits on
+const body = (s, x, y, { r = 6, fill = 'var(--fg)', stroke, title, sub, side = 'below', titleCls = 'hi' }) => {
+  const g = el('g', { class: 'body' }); g.style.color = fill.includes('accent') ? 'var(--accent)' : 'var(--fg)';
+  g.append(el('circle', { class: 'halo', cx: x, cy: y, r: r + 9 }));
+  g.append(el('circle', { cx: x, cy: y, r, fill, stroke, 'stroke-width': stroke ? 2 : null }));
+  const pos = { below: [x, y + r + 16, 'middle'], above: [x, y - r - (sub ? 22 : 8), 'middle'], right: [x + r + 10, y - (sub ? 2 : -4), 'start'], left: [x - r - 10, y - (sub ? 2 : -4), 'end'] }[side];
+  if (title) g.append(el('text', { class: titleCls, x: pos[0], y: pos[1], 'text-anchor': pos[2] }, title));
+  if (sub) g.append(el('text', { class: 'sm', x: pos[0], y: pos[1] + 15, 'text-anchor': pos[2] }, sub));
+  s.append(g); return g;
+};
+const planet = (s, cx, cy, r, a, b) => {
+  s.append(el('circle', { cx, cy, r: r + 14, fill: 'var(--accent)', opacity: .07 }));
+  s.append(el('circle', { cx, cy, r, fill: 'var(--surface-2)', stroke: 'var(--line)' }));
+  if (a) s.append(el('text', { class: 'hi', x: cx, y: cy - 2, 'text-anchor': 'middle', style: 'font-size:11px;letter-spacing:.1em' }, a));
+  if (b) s.append(el('text', { class: 'sm', x: cx, y: cy + 13, 'text-anchor': 'middle' }, b));
+};
+
+const WORK = [['Aplicaciones empresariales', 'las desarrollo y mantengo', 'Desarrollo y mantengo aplicaciones empresariales: es mi trabajo diario como backend.'],
+  ['Explorar alternativas', 'con IA', 'Uso la IA para comparar enfoques antes de decidir cuál encaja con el proyecto.'],
+  ['Automatizar y probar', 'con IA', 'Automatizo tareas repetitivas y pruebo cambios con ayuda de la IA.']];
+const PROJ = [['Permisos', 'elige sus herramientas', 'Decide qué herramientas puede usar cada agente de IA.'],
+  ['Aislamiento', 'acciones separadas', 'Las acciones del agente quedan separadas del resto del sistema.'],
+  ['Memoria', 'recuerda entre sesiones', 'El agente conserva el contexto de una sesión a la siguiente.']];
+// [name, who leads, does Daniel take part, does AI take part, plain line]
+const STEPS = [
+  ['Comprender', 'me', 1, 0, 'lo hago yo', 'Entiendo el problema antes de tocar código.'],
+  ['Investigar', 'me', 1, 1, 'yo, con apoyo de IA', 'Consulto fuentes actuales; la IA me ayuda a comparar alternativas.'],
+  ['Decidir', 'me', 1, 0, 'lo hago yo', 'Las decisiones técnicas son siempre mías.'],
+  ['Planificar', 'ai', 1, 1, 'la IA propone, yo reviso', 'La IA propone un plan; yo lo reviso y lo ajusto.'],
+  ['Implementar', 'ai', 1, 1, 'la IA escribe, yo reviso', 'La IA escribe parte del código; yo reviso cada cambio.'],
+  ['Validar', 'me', 1, 1, 'yo, con pruebas automáticas', 'Pruebas automatizadas y comprobaciones manuales.'],
+];
+const RINGS = [['HOY', 'Desarrollador backend', 'Aplicaciones empresariales, con IA en el flujo de trabajo.', 'IA en el flujo de trabajo'],
+  ['SIGUIENTE', 'Rol junior en software e IA', 'Desarrollar agentes e integrarlos en empresas.', 'agentes en empresas'],
+  ['META', 'AI Systems Engineer', 'Diseñar e integrar sistemas de IA útiles para el trabajo diario.', 'diseñar e integrar sistemas de IA']];
+
+/* ---------------- O1 ---------------- */
+{ // profile
+  const s = document.getElementById('o1-profile'); dust(s, 640, 312);
+  const cx = 320, cy = 150;
+  orbit(s, cx, cy, 270, 124, 'ac', 'PROYECTO PROPIO · EN DESARROLLO', 'ac', '16s');
+  orbit(s, cx, cy, 130, 60, '', 'TRABAJO DIARIO', '', '9s');
+  planet(s, cx, cy, 30, 'DANIEL', 'backend');
+  const inner = [[180, 'below'], [0, 'below'], [90, 'right']];
+  WORK.forEach(([t, sub], i) => { const [x, y] = ell(cx, cy, 130, 60, inner[i][0]); body(s, x, y, { r: 6, title: t, sub, side: inner[i][1] }); });
+  const outer = [[215, 'above'], [325, 'above'], [90, 'right']];
+  PROJ.forEach(([t, sub], i) => { const [x, y] = ell(cx, cy, 270, 124, outer[i][0]); body(s, x, y, { r: 7, fill: 'var(--accent)', title: t, sub, side: outer[i][1] }); });
+  s.setAttribute('aria-label', 'Trabajo diario: ' + WORK.map((w) => w[0]).join(', ') + '. Proyecto propio, en desarrollo: ' + PROJ.map((w) => `${w[0]} (${w[1]})`).join(', ') + '.');
+}
+{ // approach: two rings, inner = me, outer = AI
+  const s = document.getElementById('o1-approach'); dust(s, 640, 330);
+  const cx = 320, cy = 165, rMe = 62, rAi = 112;
+  STEPS.forEach((_, i) => { const a = -90 + i * 60; const [x1, y1] = ell(cx, cy, 34, 34, a), [x2, y2] = ell(cx, cy, 128, 128, a); s.append(el('path', { class: 'spoke', d: `M${x1} ${y1} L${x2} ${y2}` })); });
+  orbit(s, cx, cy, rAi, rAi, '', null, null, null);
+  orbit(s, cx, cy, rMe, rMe, 'ac', null, null, '8s');
+  s.append(el('text', { class: 'cap ac', x: cx - rMe, y: cy + 4, 'text-anchor': 'middle' }, 'YO'));
+  s.append(el('text', { class: 'cap', x: cx - rAi, y: cy + 4, 'text-anchor': 'middle' }, 'IA'));
+  planet(s, cx, cy, 30, null, null);
+  s.append(el('text', { class: 'sm', x: cx, y: cy - 3, 'text-anchor': 'middle' }, 'decido'));
+  s.append(el('text', { class: 'ac', x: cx, y: cy + 12, 'text-anchor': 'middle', style: 'font-size:11px' }, 'yo'));
+  STEPS.forEach(([name, lead, me, ai, who], i) => {
+    const a = -90 + i * 60;
+    if (me) { const [x, y] = ell(cx, cy, rMe, rMe, a); body(s, x, y, { r: lead === 'me' ? 8 : 4, fill: 'var(--accent)' }); }
+    if (ai) { const [x, y] = ell(cx, cy, rAi, rAi, a); body(s, x, y, { r: lead === 'ai' ? 7 : 4, fill: 'var(--term)', stroke: 'var(--fg)' }); }
+    const [lx, ly] = ell(cx, cy, 146, 146, a);
+    const anchor = Math.abs(lx - cx) < 4 ? 'middle' : lx > cx ? 'start' : 'end';
+    const y0 = anchor === 'middle' ? (ly < cy ? ly - 12 : ly + 6) : ly - 2;
+    s.append(el('text', { class: 'hi', x: lx, y: y0, 'text-anchor': anchor }, `0${i + 1} ${name}`));
+    s.append(el('text', { class: 'sm', x: lx, y: y0 + 15, 'text-anchor': anchor }, who));
+  });
+  s.setAttribute('aria-label', STEPS.map(([n, , , , w]) => `${n}: ${w}`).join('. ') + '.');
+}
+const spiral = (s, cx, cy, rings, from, sweep) => {
+  const pts = []; const N = 90;
+  for (let k = 0; k <= N; k++) {
+    const t = k / N; const seg = t * (rings.length - 1); const j = Math.min(Math.floor(seg), rings.length - 2); const f = seg - j;
+    const rx = rings[j][0] + (rings[j + 1][0] - rings[j][0]) * f, ry = rings[j][1] + (rings[j + 1][1] - rings[j][1]) * f;
+    pts.push(ell(cx, cy, rx, ry, from + sweep * t));
+  }
+  return 'M' + pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join(' L');
+};
+const goals = (id, interactive) => {
+  const s = document.getElementById(id); dust(s, 640, 320);
+  const cx = 320, cy = 178; const R = [[84, 36], [170, 76], [268, 122]];
+  const names = [];
+  R.forEach(([rx, ry], i) => {
+    s.append(el('path', { class: `orbit ${i === 2 ? 'ac' : ''}`, d: ellPath(cx, cy, rx, ry), 'data-ring': i }));
+  });
+  const FROM = 150, SWEEP = 170;
+  const d = spiral(s, cx, cy, R, FROM, SWEEP);
+  s.append(el('path', { d, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 1.6, 'stroke-linecap': 'round', opacity: .9 }));
+  if (!reduce) { const p = el('circle', { class: 'pulse moving', r: 3.5 }); p.append(el('animateMotion', { dur: '5s', repeatCount: 'indefinite', path: d })); s.append(p); }
+  s.append(el('circle', { cx, cy, r: 14, fill: 'var(--accent)', opacity: .1 }));
+  s.append(el('path', { d: `M${cx} ${cy - 9} Q${cx + 1} ${cy - 1} ${cx + 9} ${cy} Q${cx + 1} ${cy + 1} ${cx} ${cy + 9} Q${cx - 1} ${cy + 1} ${cx - 9} ${cy} Q${cx - 1} ${cy - 1} ${cx} ${cy - 9}`, fill: 'var(--grey)' }));
+  const at = [FROM, FROM + SWEEP / 2, FROM + SWEEP];
+  const out = [];
+  RINGS.forEach(([cap, title, line, short], i) => {
+    const [x, y] = ell(cx, cy, R[i][0], R[i][1], at[i]);
+    const g = body(s, x, y, { r: i === 2 ? 9 : 6, fill: i === 2 ? 'var(--accent)' : 'var(--term)', stroke: i === 2 ? null : 'var(--fg)' });
+    const [tx, ty, anc] = i === 2 ? [x, y - 50, 'middle'] : [x - 16, y + (i === 0 ? 18 : 2), 'end'];
+    g.append(el('text', { class: i === 2 ? 'cap ac' : 'cap', x: tx, y: ty - 16, 'text-anchor': anc }, cap));
+    g.append(el('text', { class: i === 2 ? 'ac' : 'hi', x: tx, y: ty, 'text-anchor': anc, style: i === 2 ? 'font-size:14px' : null }, title));
+    if (!interactive) g.append(el('text', { class: 'sm', x: tx, y: ty + 15, 'text-anchor': anc }, short));
+    out.push(g);
+  });
+  const burns = [[FROM + 45, 'software', 'end', -10, -8], [FROM + 110, 'arquitectura', 'middle', 0, -12], [FROM + 140, 'IA aplicada', 'end', -8, 20]];
+  burns.forEach(([deg, label, anc, dx, dy], k) => {
+    const t = (deg - FROM) / SWEEP; const seg = t * 2; const j = Math.min(Math.floor(seg), 1); const f = seg - j;
+    const rx = R[j][0] + (R[j + 1][0] - R[j][0]) * f, ry = R[j][1] + (R[j + 1][1] - R[j][1]) * f;
+    const [x, y] = ell(cx, cy, rx, ry, deg);
+    s.append(el('path', { d: `M${x - 4} ${y} L${x + 4} ${y} M${x} ${y - 4} L${x} ${y + 4}`, stroke: 'var(--accent)', 'stroke-width': 1.5 }));
+    s.append(el('text', { class: k === 2 ? 'cap ac' : 'cap', x: x + dx, y: y + dy, 'text-anchor': anc }, `+ ${label}`));
+  });
+  s.setAttribute('aria-label', RINGS.map(([c, t]) => `${c.toLowerCase()}: ${t}`).join(', ') + '. Impulsado por ingeniería de software, arquitectura de sistemas e IA aplicada.');
+  return { s, out, cx, cy };
+};
+goals('o1-goals', false);
+
+/* ---------------- O2: the core explains ---------------- */
+const wrap = (str, n) => { const w = str.split(' '); const lines = ['']; for (const x of w) { if ((lines.at(-1) + ' ' + x).trim().length > n) lines.push(x); else lines[lines.length - 1] = (lines.at(-1) + ' ' + x).trim(); } return lines; };
+const core = (s, x, y, n, cls = 'hi') => {
+  const g = el('g', { class: 'core-t' }); s.append(g);
+  return (title, line, tag) => {
+    g.replaceChildren();
+    let yy = y - (wrap(line, n).length * 15) / 2;
+    if (tag) { g.append(el('text', { class: 'cap ac', x, y: yy - 12, 'text-anchor': 'middle' }, tag)); }
+    if (title) g.append(el('text', { class: cls, x, y: yy + 4, 'text-anchor': 'middle' }, title));
+    const off = title ? 22 : 6;
+    wrap(line, n).forEach((l, k) => g.append(el('text', { class: 'sm', x, y: yy + off + k * 15, 'text-anchor': 'middle', style: 'fill:var(--muted)' }, l)));
+  };
+};
+const picker = (items, show) => {
+  let i = 0, timer;
+  const sel = (k) => { i = k; items.forEach((g, j) => g.classList.toggle('sel', j === k)); show(k); };
+  items.forEach((g, k) => {
+    g.classList.add('pick'); g.setAttribute('tabindex', 0); g.setAttribute('role', 'button');
+    const go = () => { clearInterval(timer); sel(k); };
+    g.addEventListener('mouseenter', go); g.addEventListener('click', go); g.addEventListener('focus', go);
+  });
+  sel(0);
+  if (!reduce) timer = setInterval(() => sel((i + 1) % items.length), 3200);
+};
+{
+  const s = document.getElementById('o2-profile'); dust(s, 640, 300);
+  const cx = 320, cy = 150;
+  orbit(s, cx, cy, 280, 122, 'ac', 'PROYECTO PROPIO · EN DESARROLLO', 'ac', '16s');
+  orbit(s, cx, cy, 168, 80, '', null, '', '9s');
+  s.append(el('ellipse', { cx, cy, rx: 122, ry: 50, fill: 'var(--surface-2)', stroke: 'var(--line)' }));
+  const show = core(s, cx, cy + 6, 32);
+  const items = [];
+  [[180, 'left'], [0, 'right'], [90, 'below']].forEach(([a, side], i) => { const [x, y] = ell(cx, cy, 168, 80, a); items.push(body(s, x, y, { r: 6, title: WORK[i][0], side: side === 'below' ? 'below' : 'above' })); });
+  [[215, 'above'], [325, 'above'], [90, 'below']].forEach(([a, side], i) => { const [x, y] = ell(cx, cy, 280, 122, a); items.push(body(s, x, y, { r: 7, fill: 'var(--accent)', title: PROJ[i][0], side })); });
+  const all = [...WORK.map((w) => [w[0], w[2], 'TRABAJO DIARIO']), ...PROJ.map((w) => [w[0], w[2], 'PROYECTO PROPIO'])];
+  picker(items, (k) => show(null, all[k][1], all[k][2]));
+}
+{
+  const s = document.getElementById('o2-approach'); dust(s, 640, 330);
+  const cx = 320, cy = 165, r = 130;
+  orbit(s, cx, cy, r, r, '', null, null, '10s');
+  s.append(el('circle', { cx, cy, r: 92, fill: 'var(--surface-2)', stroke: 'var(--line)' }));
+  const show = core(s, cx, cy, 22);
+  const items = STEPS.map(([name, lead, , ai], i) => {
+    const a = -90 + i * 60; const [x, y] = ell(cx, cy, r, r, a);
+    const anchor = Math.abs(x - cx) < 4 ? (y < cy ? 'above' : 'below') : x > cx ? 'right' : 'left';
+    const g = body(s, x, y, { r: 8, fill: lead === 'me' ? 'var(--accent)' : 'var(--term)', stroke: lead === 'me' ? null : 'var(--fg)', title: `0${i + 1} ${name}`, sub: lead === 'me' ? (ai ? 'yo + IA' : 'yo') : 'IA → yo reviso', side: anchor });
+    if (ai && lead === 'me') g.insertBefore(el('circle', { cx: x + 11, cy: y - 9, r: 3.5, fill: 'var(--term)', stroke: 'var(--fg)', 'stroke-width': 1.5 }), g.children[2]);
+    if (lead === 'ai') g.insertBefore(el('circle', { cx: x + 11, cy: y - 9, r: 3.5, fill: 'var(--accent)' }), g.children[2]);
+    return g;
+  });
+  picker(items, (k) => show(STEPS[k][0], STEPS[k][5], STEPS[k][4].toUpperCase()));
+}
+{
+  const { s, out, cx, cy } = goals('o2-goals', true);
+  s.append(el('rect', { x: 0, y: 262, width: 250, height: 58, fill: 'var(--term)' }));
+  const g = el('g'); s.append(g);
+  picker(out, (k) => { g.replaceChildren(); wrap(RINGS[k][2], 34).forEach((l, j) => g.append(el('text', { class: j ? 'sm' : 'sm', x: 4, y: 286 + j * 16, style: 'fill:var(--fg);font-size:12px' }, l))); g.prepend(el('text', { class: 'cap ac', x: 4, y: 270 }, RINGS[k][0])); });
+}
+
+/* ---------------- O3: stages as tracks ---------------- */
+{
+  const box = document.getElementById('o3-approach');
+  const row = (cells) => { const d = document.createElement('div'); d.innerHTML = cells; box.append(d); };
+  row('<span></span>' + STEPS.map(([n], i) => `<span class="nm"><b>0${i + 1}</b>${n}</span>`).join(''));
+  const html = (who, cls) => `<span class="rl ${cls}">${who === 'me' ? 'YO' : 'IA'}</span>` + STEPS.map(([, lead, me, ai]) => {
+    const on = who === 'me' ? me : ai; const big = lead === who;
+    return `<span class="dot ${cls} ${who}">${on ? `<i class="${big ? 'lead' : 'help'}"></i>` : ''}</span>`;
+  }).join('');
+  // mobile wants one row per step; desktop one row per lane
+  const desk = () => { box.replaceChildren(); row('<span></span>' + STEPS.map(([n], i) => `<span class="nm"><b>0${i + 1}</b>${n}</span>`).join('')); row(html('me', 'ac')); row(html('ai', '')); };
+  const mob = () => { box.replaceChildren(); row('<span></span><span class="rl ac">YO</span><span class="rl">IA</span>');
+    STEPS.forEach(([n, lead, me, ai], i) => row(`<span class="nm"><b>0${i + 1}</b>${n}</span><span class="dot ac me">${me ? `<i class="${lead === 'me' ? 'lead' : 'help'}"></i>` : ''}</span><span class="dot ai">${ai ? `<i class="${lead === 'ai' ? 'lead' : 'help'}"></i>` : ''}</span>`)); };
+  window.__o3 = { desk, mob }; desk();
+}
+
+/* ---------------- controls ---------------- */
+const win = document.getElementById('win');
+const show = (set) => {
+  document.querySelectorAll('[data-set]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.set === set));
+  document.querySelectorAll('[data-v]').forEach((f) => f.classList.toggle('on', f.dataset.v === set));
+  document.querySelectorAll('[data-n]').forEach((n) => (n.hidden = n.dataset.n !== set));
+};
+document.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => show(b.dataset.set)));
+document.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-w]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  const m = b.dataset.w === 'movil'; win.classList.toggle('movil', m); m ? __o3.mob() : __o3.desk();
+}));
+show('o1');
+</script>
+</body>
+</html>
