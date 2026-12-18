@@ -221,14 +221,16 @@ test('About diagrams fit the English mobile reader', async ({ page }) => {
   for (const topic of ['my profile', 'my approach', 'career goals']) {
     await profile.getByRole('link', { name: topic }).click();
     await expect(profile.locator('.about-nav [aria-current]')).toHaveText(topic);
-    const diagram = profile.locator('svg.sky');
+    const diagram = profile.locator('.fig');
     await diagram.scrollIntoViewIfNeeded();
     await expect(diagram).toBeInViewport();
     expect(
-      await diagram.evaluate((svg) => {
-        const bounds = svg.getBoundingClientRect();
-        return [...svg.querySelectorAll('text')].every((label) => {
+      await diagram.evaluate((fig) => {
+        const bounds = fig.getBoundingClientRect();
+        // narrow figures trade the drawing for tracks: only what is shown has to fit
+        return [...fig.querySelectorAll('text, b, span')].every((label) => {
           const box = label.getBoundingClientRect();
+          if (!box.width) return true;
           return box.left >= bounds.left && box.right <= bounds.right;
         });
       }),

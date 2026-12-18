@@ -1,0 +1,503 @@
+---
+// The About reader's orbit figures (docs/mockups/p-orbital-variants.html, O1): the rings carry
+// the meaning and every body is labelled where it sits. Built at build time and without
+// JavaScript, like the project figures. Narrow figures swap the drawing for the same content
+// laid out as tracks, since the labels would be too small to read there.
+import { type Locale, t, type UIKey } from '../../i18n';
+import { site } from '../../site';
+import Figure from '../figures/Figure.astro';
+
+interface Props {
+  locale: Locale;
+  kind: 'profile' | 'approach';
+}
+
+const { locale, kind } = Astro.props;
+const tr = (key: UIKey) => t(locale, key);
+
+type Side = 'below' | 'above' | 'right' | 'left' | 'none';
+type Body = {
+  x: number;
+  y: number;
+  r: number;
+  look: 'fg' | 'accent' | 'hollow';
+  title?: string;
+  sub?: string;
+  side: Side;
+};
+
+const round = (n: number) => Math.round(n * 10) / 10;
+const at = (cx: number, cy: number, rx: number, ry: number, deg: number) => {
+  const a = (deg * Math.PI) / 180;
+  return [round(cx + rx * Math.cos(a)), round(cy + ry * Math.sin(a))] as const;
+};
+const ring = (cx: number, cy: number, rx: number, ry: number) =>
+  `M${cx - rx} ${cy} A${rx} ${ry} 0 1 1 ${cx + rx} ${cy} A${rx} ${ry} 0 1 1 ${cx - rx} ${cy}`;
+/** The upper half of a ring, left to right: the path a ring's name is written along. */
+const crest = (cx: number, cy: number, rx: number, ry: number) =>
+  `M${cx - rx} ${cy} A${rx} ${ry} 0 0 1 ${cx + rx} ${cy}`;
+const label = ({ x, y, r, sub, side }: Body) => {
+  const lift = sub ? 2 : -4;
+  if (side === 'below') return { x, y: y + r + 16, anchor: 'middle' };
+  if (side === 'above') return { x, y: y - r - (sub ? 22 : 8), anchor: 'middle' };
+  if (side === 'right') return { x: x + r + 10, y: y - lift, anchor: 'start' };
+  return { x: x - r - 10, y: y - lift, anchor: 'end' };
+};
+
+const cx = 320;
+let cy = 150;
+let height = 312;
+const rings: { d: string; crest?: string; name?: string; accent: boolean; pulse?: string }[] = [];
+const bodies: Body[] = [];
+type Note = {
+  x: number;
+  y: number;
+  text: string;
+  anchor?: 'start' | 'middle' | 'end';
+  look?: 'title' | 'who';
+  accent?: boolean;
+};
+const notes: Note[] = [];
+const spokes: string[] = [];
+let core: [string, string] = ['', ''];
+let summary = '';
+
+const work = [
+  { title: tr('about.orbit.app'), sub: tr('about.orbit.app.sub') },
+  { title: tr('about.orbit.explore'), sub: tr('about.orbit.withai') },
+  { title: tr('about.orbit.automate'), sub: tr('about.orbit.withai') },
+];
+const project = [
+  { title: tr('about.orbit.permissions'), sub: tr('about.orbit.permissions.sub') },
+  { title: tr('about.orbit.isolation'), sub: tr('about.orbit.isolation.sub') },
+  { title: tr('about.orbit.memory'), sub: tr('about.orbit.memory.sub') },
+];
+// who leads each step, and whether each side takes part in it
+const steps = [
+  { key: 'hero.about.understand', lead: 'me', ai: false, who: 'about.who.me' },
+  { key: 'hero.about.research', lead: 'me', ai: true, who: 'about.who.research' },
+  { key: 'hero.about.decide', lead: 'me', ai: false, who: 'about.who.me' },
+  { key: 'hero.about.plan', lead: 'ai', ai: true, who: 'about.who.plan' },
+  { key: 'hero.about.build', lead: 'ai', ai: true, who: 'about.who.build' },
+  { key: 'hero.about.validate', lead: 'me', ai: true, who: 'about.who.validate' },
+] as const satisfies readonly { key: UIKey; lead: 'me' | 'ai'; ai: boolean; who: UIKey }[];
+
+if (kind === 'profile') {
+  const outer = [270, 124] as const;
+  const inner = [130, 60] as const;
+  rings.push({
+    d: ring(cx, cy, ...outer),
+    crest: crest(cx, cy, ...outer),
+    name: tr('about.orbit.project'),
+    accent: true,
+    pulse: '16s',
+  });
+  rings.push({
+    d: ring(cx, cy, ...inner),
+    crest: crest(cx, cy, ...inner),
+    name: tr('about.orbit.work'),
+    accent: false,
+    pulse: '9s',
+  });
+  const innerAt: [number, Side][] = [
+    [180, 'below'],
+    [0, 'below'],
+    [90, 'right'],
+  ];
+  const outerAt: [number, Side][] = [
+    [215, 'above'],
+    [325, 'above'],
+    [90, 'right'],
+  ];
+  work.forEach((item, i) => {
+    const [deg, side] = innerAt[i] ?? [0, 'below'];
+    const [x, y] = at(cx, cy, ...inner, deg);
+    bodies.push({ x, y, r: 6, look: 'fg', side, ...item });
+  });
+  project.forEach((item, i) => {
+    const [deg, side] = outerAt[i] ?? [0, 'above'];
+    const [x, y] = at(cx, cy, ...outer, deg);
+    bodies.push({ x, y, r: 7, look: 'accent', side, ...item });
+  });
+  core = ['', tr('about.orbit.role')];
+  summary = `${tr('about.orbit.work')}: ${work.map((w) => `${w.title} (${w.sub})`).join(', ')}. ${tr('about.orbit.project')}: ${project.map((w) => `${w.title} (${w.sub})`).join(', ')}.`;
+} else {
+  cy = 165;
+  height = 330;
+  const me = 62;
+  const ai = 112;
+  rings.push({ d: ring(cx, cy, ai, ai), accent: false });
+  rings.push({ d: ring(cx, cy, me, me), accent: true, pulse: '8s' });
+  notes.push({ x: cx - me, y: cy + 4, text: tr('about.orbit.me').toUpperCase(), accent: true });
+  notes.push({ x: cx - ai, y: cy + 4, text: tr('about.orbit.ai').toUpperCase() });
+  steps.forEach((step, i) => {
+    const deg = -90 + i * 60;
+    const [x1, y1] = at(cx, cy, 36, 36, deg);
+    const [x2, y2] = at(cx, cy, 128, 128, deg);
+    spokes.push(`M${x1} ${y1} L${x2} ${y2}`);
+    const [mx, my] = at(cx, cy, me, me, deg);
+    bodies.push({ x: mx, y: my, r: step.lead === 'me' ? 8 : 4, look: 'accent', side: 'none' });
+    if (step.ai) {
+      const [ax, ay] = at(cx, cy, ai, ai, deg);
+      bodies.push({ x: ax, y: ay, r: step.lead === 'ai' ? 7 : 4, look: 'hollow', side: 'none' });
+    }
+    const [lx, ly] = at(cx, cy, 146, 146, deg);
+    const centred = Math.abs(lx - cx) < 4;
+    const anchor = centred ? 'middle' : lx > cx ? 'start' : 'end';
+    const y0 = centred ? (ly < cy ? ly - 12 : ly + 6) : ly - 2;
+    notes.push({ x: lx, y: y0, text: `0${i + 1} ${tr(step.key)}`, anchor, look: 'title' });
+    notes.push({ x: lx, y: y0 + 15, text: tr(step.who), anchor, look: 'who' });
+  });
+  core = [tr('about.orbit.core'), tr('about.orbit.core.sub')];
+  summary = steps.map((s) => `${tr(s.key)}: ${tr(s.who)}`).join('. ');
+}
+const id = `orbit-${kind}`;
+const dust = Array.from({ length: 60 }, (_, i) => [
+  (i * 137) % 640,
+  (i * i * 17 + 11) % height,
+  i % 7 ? 0.6 : 1.1,
+]);
+---
+
+<Figure title={tr(kind === 'profile' ? 'about.fig.profile' : 'about.fig.approach')}>
+  {
+    kind === 'approach' && (
+      <div class="key">
+        <span><i class="big" />{tr('about.orbit.lead')}</span>
+        <span><i class="small" />{tr('about.orbit.help')}</span>
+      </div>
+    )
+  }
+  <svg class="orb" viewBox={`0 0 640 ${height}`} role="img" aria-label={summary}>
+    <g class="dust">{dust.map(([x, y, r]) => <circle cx={x} cy={y} r={r} />)}</g>
+    {spokes.map((d) => <path class="spoke" d={d} />)}
+    {
+      rings.map((o, i) => (
+        <>
+          <path class:list={['ring', { accent: o.accent }]} d={o.d} />
+          {o.crest && <path id={`${id}-${i}`} d={o.crest} fill="none" />}
+          {o.name && (
+            <text class:list={['cap', { accent: o.accent }]} dy="-6">
+              <textPath href={`#${id}-${i}`} startOffset="50%" text-anchor="middle">
+                {o.name.toUpperCase()}
+              </textPath>
+            </text>
+          )}
+          {o.pulse && (
+            <circle class="pulse" r="2.6">
+              <animateMotion dur={o.pulse} repeatCount="indefinite" path={o.d} />
+            </circle>
+          )}
+        </>
+      ))
+    }
+    <circle class="glow" cx={cx} cy={cy} r={46} />
+    <circle class="orb-planet" cx={cx} cy={cy} r={kind === 'profile' ? 30 : 34} />
+    {
+      kind === 'profile' ? (
+        <>
+          <text class="hi orb-name" x={cx} y={cy - 2}>{site.name.split(' ')[0]?.toUpperCase()}</text>
+          <text class="sm" x={cx} y={cy + 13} text-anchor="middle">{core[1]}</text>
+        </>
+      ) : (
+        <>
+          <text class="sm" x={cx} y={cy - 3} text-anchor="middle">{core[0]}</text>
+          <text class="ac" x={cx} y={cy + 12} text-anchor="middle">{core[1]}</text>
+        </>
+      )
+    }
+    {
+      bodies.map((b) => {
+        const l = label(b);
+        return (
+          <g class:list={['body', b.look]}>
+            <circle class="halo" cx={b.x} cy={b.y} r={b.r + 9} />
+            <circle class="dot" cx={b.x} cy={b.y} r={b.r} />
+            {b.title && (
+              <text class="hi" x={l.x} y={l.y} text-anchor={l.anchor}>{b.title}</text>
+            )}
+            {b.sub && (
+              <text class="sm" x={l.x} y={l.y + 15} text-anchor={l.anchor}>{b.sub}</text>
+            )}
+          </g>
+        );
+      })
+    }
+    {
+      notes.map((n) => (
+        <text
+          class:list={[{ hi: n.look === 'title', sm: n.look === 'who', cap: !n.look, accent: n.accent }]}
+          x={n.x}
+          y={n.y}
+          text-anchor={n.anchor ?? 'middle'}
+        >
+          {n.text}
+        </text>
+      ))
+    }
+  </svg>
+
+  {/* the same content as tracks, for narrow figures */}
+  {
+    kind === 'profile' ? (
+      <div class="tracks">
+        {[
+          { name: tr('about.orbit.work'), items: work, accent: false },
+          { name: tr('about.orbit.project'), items: project, accent: true },
+        ].map((track) => (
+          <div class:list={['track', { accent: track.accent }]}>
+            <span class="track-name">{track.name}</span>
+            <ul>
+              {track.items.map((item) => (
+                <li>
+                  <b>{item.title}</b>
+                  <span>{item.sub}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    ) : (
+      <div class="tracks steps">
+        <span />
+        <span class="lane accent">{tr('about.orbit.me')}</span>
+        <span class="lane">{tr('about.orbit.ai')}</span>
+        {steps.map((s, i) => (
+          <>
+            <span class="step">
+              <b>
+                0{i + 1} {tr(s.key)}
+              </b>
+              <span>{tr(s.who)}</span>
+            </span>
+            <span class="lane-dot accent">
+              <i class:list={[s.lead === 'me' ? 'big' : 'small']} />
+            </span>
+            <span class="lane-dot">{s.ai && <i class:list={['hollow', s.lead === 'ai' ? 'big' : 'small']} />}</span>
+          </>
+        ))}
+      </div>
+    )
+  }
+</Figure>
+
+<style>
+  .orb {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  text {
+    font: 12px var(--font-mono);
+    fill: var(--muted);
+    paint-order: stroke;
+    stroke: var(--term);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+  .hi {
+    fill: var(--fg);
+    font-weight: 600;
+  }
+  .orb-name {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-anchor: middle;
+  }
+  .sm {
+    font-size: 11px;
+    fill: var(--dim);
+  }
+  .ac {
+    fill: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .cap {
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    fill: var(--dim);
+  }
+  .cap.accent {
+    fill: var(--accent);
+  }
+  .dust circle {
+    fill: var(--muted);
+    opacity: 0.3;
+  }
+  .ring {
+    fill: none;
+    stroke: var(--muted);
+    stroke-opacity: 0.35;
+  }
+  .ring.accent {
+    stroke: var(--accent);
+    stroke-opacity: 0.55;
+    stroke-dasharray: 3 5;
+  }
+  .spoke {
+    stroke: var(--line);
+  }
+  .pulse {
+    fill: var(--accent);
+  }
+  .glow {
+    fill: var(--accent);
+    opacity: 0.07;
+  }
+  .orb-planet {
+    fill: var(--surface-2);
+    stroke: var(--line);
+  }
+  .body {
+    color: var(--fg);
+  }
+  .body.accent {
+    color: var(--accent);
+  }
+  .dot {
+    fill: currentColor;
+  }
+  .body.hollow .dot {
+    fill: var(--term);
+    stroke: var(--fg);
+    stroke-width: 2;
+  }
+  .halo {
+    fill: currentColor;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .body:hover .halo {
+    opacity: 0.18;
+  }
+  .body:hover .hi {
+    fill: var(--accent);
+  }
+
+  .key {
+    display: flex;
+    gap: 6px 16px;
+    margin: -8px 0 10px;
+    font-size: var(--fs-xs);
+    color: var(--muted);
+  }
+  i {
+    display: inline-block;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .key i {
+    margin-right: 7px;
+  }
+  i.big {
+    width: 12px;
+    height: 12px;
+    vertical-align: -1px;
+  }
+  i.small {
+    width: 7px;
+    height: 7px;
+    vertical-align: 1px;
+  }
+  i.hollow {
+    background: var(--term);
+    border: 2px solid var(--fg);
+  }
+
+  /* tracks: the narrow layout */
+  .tracks {
+    display: none;
+  }
+  .track + .track {
+    margin-top: 18px;
+  }
+  .track-name {
+    display: block;
+    margin-bottom: 10px;
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .track.accent .track-name {
+    color: var(--accent);
+  }
+  .track ul {
+    display: grid;
+    gap: 12px;
+    padding-left: 26px;
+    border-left: 1px solid var(--grey);
+    margin-left: 6px;
+  }
+  .track.accent ul {
+    border-left: 1px dashed var(--accent);
+  }
+  .track li {
+    position: relative;
+  }
+  .track li::before {
+    content: '';
+    position: absolute;
+    left: -33px;
+    top: 4px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--term);
+    border: 2px solid var(--muted);
+  }
+  .track.accent li::before {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .track b,
+  .step b {
+    display: block;
+    color: var(--fg);
+  }
+  .track li span,
+  .step span {
+    display: block;
+    font-size: var(--fs-xs);
+    color: var(--muted);
+  }
+  .steps {
+    grid-template-columns: 1fr 48px 48px;
+    row-gap: 10px;
+    align-items: center;
+  }
+  .lane {
+    text-align: center;
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .lane.accent {
+    color: var(--accent);
+  }
+  .lane-dot {
+    display: grid;
+    place-items: center;
+  }
+
+  @container (max-width: 559px) {
+    .orb {
+      display: none;
+    }
+    .tracks {
+      display: block;
+    }
+    .tracks.steps {
+      display: grid;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pulse {
+      display: none;
+    }
+  }
+</style>

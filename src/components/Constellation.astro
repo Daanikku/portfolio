@@ -19,8 +19,9 @@ import { type Locale, localizePath, t } from '../i18n';
 import { getProjects } from '../lib/content';
 import { toHash } from '../scripts/constellation/route';
 import { cvPath, site } from '../site';
-import AboutSky from './AboutSky.astro';
 import AsciiTitle from './AsciiTitle.astro';
+import AboutClimb from './about/AboutClimb.astro';
+import AboutOrbit from './about/AboutOrbit.astro';
 import Logo from './Logo.astro';
 import ReaderWindow from './ReaderWindow.astro';
 import ToolChips from './ToolChips.astro';
@@ -286,7 +287,7 @@ const config = {
         <section data-topic={topics[0]?.label}>
           <h2><a href={toHash({ sec: 'about', sys: topics[0]?.label })}>{topics[0]?.label} →</a></h2>
           <p>{t(locale, 'hero.about.intro')}</p>
-          <AboutSky kind="profile" {locale} />
+          <AboutOrbit kind="profile" {locale} />
           <p>{beforeProject}{hasHarness
             ? <a href="#projects/agent-harness">{t(locale, 'hero.about.project')}</a>
             : t(locale, 'hero.about.project')}{afterProject}</p>
@@ -295,14 +296,14 @@ const config = {
           <h2><a href={toHash({ sec: 'about', sys: topics[1]?.label })}>{topics[1]?.label} →</a></h2>
           <p>{t(locale, 'hero.about.method')}</p>
           <p>{t(locale, 'hero.about.workflow')}</p>
-          <AboutSky kind="approach" {locale} />
+          <AboutOrbit kind="approach" {locale} />
           <p>{t(locale, 'hero.about.quality')}</p>
         </section>
         <section data-topic={topics[2]?.label}>
           <h2><a href={toHash({ sec: 'about', sys: topics[2]?.label })}>{topics[2]?.label} →</a></h2>
           <p>{t(locale, 'hero.about.goal')}</p>
           <p>{t(locale, 'hero.about.focus')}</p>
-          <AboutSky kind="direction" {locale} />
+          <AboutClimb {locale} />
           <p>{t(locale, 'hero.about.future')}</p>
         </section>
       </div>
