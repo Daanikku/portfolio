@@ -63,7 +63,7 @@ const galaxies: Record<SectionId, Arm[]> = {
       }))
     : ARMS.projects,
   stack: AREAS.map((a) => ({
-    name: a,
+    name: t(locale, `area.${a}`),
     items: toolsIn(a).map((t) => ({ label: t.label, id: t.id })),
   })),
   contact: ARMS.contact,
@@ -91,7 +91,14 @@ const config = {
   base: localizePath('/', locale),
   projects: all.map((p) => p.key),
   copy: {
-    open: t(locale, 'hero.open'),
+    /** The way from a system's window back to its section's. */
+    go: {
+      about: t(locale, 'hero.go.about'),
+      experience: t(locale, 'hero.go.experience'),
+      projects: t(locale, 'hero.go.projects'),
+      stack: t(locale, 'hero.go.stack'),
+      contact: t(locale, 'hero.see.contact'),
+    },
     cats: t(locale, 'hero.back.cats'),
     galaxy: t(locale, 'hero.galaxy'),
     system: t(locale, 'hero.system'),
@@ -208,8 +215,8 @@ const config = {
           {s.id === 'stack' && (
             <dl class="areas">
               {AREAS.map((a) => (
-                <div data-arm={a}>
-                  <dt>{a}</dt>
+                <div data-arm={t(locale, `area.${a}`)}>
+                  <dt>{t(locale, `area.${a}`)}</dt>
                   <dd>
                     <ToolChips locale={locale} tools={toolsIn(a)} />
                   </dd>
@@ -222,25 +229,25 @@ const config = {
               <p>{t(locale, 'hero.contact')}</p>
               <ul class="rows">
                 <li>
-                  <span>email</span>
+                  <span>{t(locale, 'cta.email')}</span>
                   <span>{site.email}</span>
                 </li>
                 <li>
-                  <span>github</span>
+                  <span>GitHub</span>
                   <a href={site.github} rel="me">
                     github
                   </a>
                 </li>
                 <li>
-                  <span>linkedin</span>
+                  <span>LinkedIn</span>
                   <a href={site.linkedin} rel="me">
                     linkedin
                   </a>
                 </li>
                 <li>
-                  <span>cv</span>
+                  <span>CV</span>
                   <a href={cvPath(locale)} download>
-                    cv.pdf
+                    {t(locale, 'contact.cv')}
                   </a>
                 </li>
               </ul>
@@ -311,7 +318,7 @@ const config = {
         </section>
       </div>
       <div class="about-links">
-        <a class="btn primary" href={cvPath(locale)} download><i>/</i>cv ↓</a>
+        <a class="btn primary" href={cvPath(locale)} download>{t(locale, 'cta.cv')} ↓</a>
         {(['projects', 'experience', 'stack', 'contact'] as const).map((id) => (
           <a href={`#${id}`}><i>/</i>{t(locale, `hero.sec.${id}`).toLowerCase()}</a>
         ))}

@@ -71,7 +71,8 @@ export type Config = {
   /** `cats`: the panel's back button while a category of a crowded galaxy is open; `galaxy`,
    * `system` and `systems`: a section window's porthole kicker (`galaxy · 6 systems`). */
   copy: {
-    open: string;
+    /** The label of the link from a system's window to its section's. */
+    go: Record<SectionId, string>;
     cats: string;
     galaxy: string;
     system: string;
@@ -1598,7 +1599,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         box.append(ul);
       }
     }
-    const go = el('a', `${config.copy.open} ./${r.sec} →`, 'go');
+    const go = el('a', config.copy.go[r.sec], 'go');
     go.href = toHash({ sec: r.sec });
     box.append(go);
     return { ...view, nodes: [box] };
@@ -1982,6 +1983,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     return { x: c.x - w / 2, y: c.y - h / 2, w, h: h / 2 + gc.offsetHeight / 2 + 4 };
   }
   const settle = (dt: number) => (reduce ? 1 : 1 - 0.002 ** dt);
+  /** Between a column's chips (px): tight, so five categories clear the name on a phone. */
+  const GAP = 4;
   /** Lays chips out in a column inside the stage, in their order, however the galaxy turns. */
   function columnOf(chips: { t: Tag; x: number; y: number }[], dt: number) {
     const measure = () =>
@@ -1992,7 +1995,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       });
     let boxes = measure();
     // a name wider than its place ends in an ellipsis
-    const max = Math.floor(perRow(boxes, stage) === 2 ? (stage.w - 6) / 2 : stage.w);
+    const max = Math.floor(perRow(boxes, stage, GAP) === 2 ? (stage.w - GAP) / 2 : stage.w);
     if (chips.some(({ t }) => t.max !== max)) {
       for (const { t } of chips) {
         t.max = max;
@@ -2002,7 +2005,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       boxes = measure();
     }
     const k = settle(dt);
-    column(boxes, stage, nameBox()).forEach((at, i) => {
+    column(boxes, stage, nameBox(), GAP).forEach((at, i) => {
       const { t } = chips[i] as (typeof chips)[number];
       // every chip eases from one clear column to the next, so none crosses another on the way
       t.y = t.y === undefined ? at.y : t.y + (at.y - t.y) * k;
@@ -2262,7 +2265,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           tmp.copy(t.c.pos).lerp(ORIGIN, ease(catMix) * 0.6);
           put(t.el, tmp, 'translate(-15px, -50%)');
           // beside its arm where there is room; a phone's sliver of sky takes a column
-          if (D.always && mobile()) {
+          if (mobile() && (D.always || D.cats.length === D.arms.length)) {
             t.el.style.visibility = '';
             heads.push({ t, ...project(tmp) });
           } else {

@@ -13,10 +13,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   alternates={{ en: '/en/', es: '/es/' }}
 >
   <section class="wrap page-top nf">
-    <div class="user"><span>cd <span data-path>./that-path</span></span></div>
-    <script is:inline>
-      for (const el of document.querySelectorAll('[data-path]')) el.textContent = location.pathname;
-    </script>
     <div class="tool">
       <div class="tool-head"><span class="dot" style="color:var(--bad)">●</span><b>404</b></div>
       <div class="tool-out">{t('en', '404.body')}</div>
@@ -27,8 +23,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       {t('en', '404.title')} · <span lang="es">{t('es', '404.title')}</span>
     </p>
     <div class="ctas">
-      <a class="btn primary" href="/en/" hreflang="en"><i>/</i>{t('en', '404.home').toLowerCase()} · en</a>
-      <a class="btn" href="/es/" hreflang="es" lang="es"><i>/</i>{t('es', '404.home').toLowerCase()} · es</a>
+      <a class="btn primary" href="/en/" hreflang="en">{t('en', '404.home')}</a>
+      <a class="btn" href="/es/" hreflang="es" lang="es">{t('es', '404.home')}</a>
     </div>
   </section>
 </BaseLayout>

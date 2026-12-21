@@ -91,7 +91,7 @@ export const ARMS: Record<'projects' | 'contact', Arm[]> = {
     },
   ],
   contact: [
-    { name: 'direct', items: [{ label: 'email' }, { label: 'cv.pdf' }] },
+    { name: 'direct', items: [{ label: 'email' }, { label: 'cv' }] },
     { name: 'profiles', items: [{ label: 'github' }, { label: 'linkedin' }] },
   ],
 };

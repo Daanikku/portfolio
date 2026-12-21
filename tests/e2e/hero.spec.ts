@@ -127,9 +127,9 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   const sys = page.locator('.layer .sys[data-sys="llms"]');
   await expect(sys).toBeAttached();
   await expect(sys).toBeHidden();
-  await page.locator('.layer .cat[data-cat="ai"]').click({ force: true });
-  await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'ai');
-  await expect(page.locator('#p-stack [data-arm="ai"]')).toHaveClass(/\bon\b/);
+  await page.locator('.layer .cat[data-cat="artificial intelligence"]').click({ force: true });
+  await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'artificial intelligence');
+  await expect(page.locator('#p-stack [data-arm="artificial intelligence"]')).toHaveClass(/\bon\b/);
   await expect(sys).toBeVisible();
   await expect(sys).toBeFocused();
   await sys.click({ force: true });
@@ -137,6 +137,7 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   const reader = page.locator('dialog[data-reader]');
   await expect(reader).toBeVisible();
   await expect(reader.locator('.rsys h2')).toHaveText('llms');
+  await expect(reader.locator('.rsys a.go')).toHaveText('View all skills →');
   await expect(reader.locator('.rows li').first()).toContainText('agent-harness');
   await expect(page).toHaveURL(/#stack\/llms$/);
   // its head is a porthole onto the system, which keeps running behind it
@@ -169,11 +170,11 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(page.locator('#p-stack')).toBeVisible();
-  await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'ai');
+  await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'artificial intelligence');
   await page.keyboard.press('Escape');
   await expect(page.locator('.hero')).toHaveAttribute('data-arm', '');
   await expect(sys).toBeHidden();
-  await expect(page.locator('.layer .cat[data-cat="ai"]')).toBeFocused();
+  await expect(page.locator('.layer .cat[data-cat="artificial intelligence"]')).toBeFocused();
   await expect(page.locator('#p-stack')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#p-stack')).toBeHidden();
@@ -294,6 +295,48 @@ test('the experience galaxy always shows its categories, also one of a single sy
   await page.keyboard.press('Escape');
   await expect(hero).toHaveAttribute('data-arm', '');
   await expect(cat).toBeFocused();
+});
+
+test('the skill categories fit a phone: none cut off, none over another or the name', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/es/');
+  await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+  await pickGalaxy(page, 'stack');
+  await expect(page.locator('#p-stack')).toBeVisible();
+  await expect(page.locator('#p-stack')).toHaveCSS('transform', 'none');
+  await expect(page.locator('.layer .cat:visible')).toHaveCount(5);
+  // the galaxy turns: look at it more than once
+  for (let turn = 0; turn < 4; turn++) {
+    await page.waitForTimeout(500);
+    const wrong = await page.locator('.layer .cat').evaluateAll((els) => {
+      const boxes = els.map((el) => el.getBoundingClientRect());
+      const cut = boxes.filter((b) => b.left < 0 || b.right > innerWidth).length;
+      const over = boxes.filter((a, i) =>
+        boxes
+          .slice(i + 1)
+          .some(
+            (b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom,
+          ),
+      ).length;
+      // the name's letters, without its padding
+      const n = (document.querySelector('.layer .gcore') as Element).getBoundingClientRect();
+      const name = boxes.filter(
+        (b) =>
+          b.left < n.right - 28 &&
+          b.right > n.left + 28 &&
+          b.top < n.bottom - 18 &&
+          b.bottom > n.top + 18,
+      ).length;
+      const short = els.filter((el) => {
+        const nm = el.querySelector('.nm');
+        return nm && nm.scrollWidth > nm.clientWidth;
+      }).length;
+      return { cut, over, name, short };
+    });
+    expect(wrong).toEqual({ cut: 0, over: 0, name: 0, short: 0 });
+  }
 });
 
 /** The experience galaxy, its panel open; `extra` and `jobs` add certificates and jobs the real
@@ -715,8 +758,8 @@ test.describe('reader window', () => {
     const hero = page.locator('.hero');
     await pickGalaxy(page, 'stack');
     await expect(page.locator('#p-stack')).toBeVisible();
-    await page.locator('.layer .cat[data-cat="ai"]').click({ force: true });
-    await expect(hero).toHaveAttribute('data-arm', 'ai');
+    await page.locator('.layer .cat[data-cat="artificial intelligence"]').click({ force: true });
+    await expect(hero).toHaveAttribute('data-arm', 'artificial intelligence');
     await page.waitForTimeout(800);
     // Esc folds the category (0.5 s); the window is asked for in the middle of it
     await page.keyboard.press('Escape');
