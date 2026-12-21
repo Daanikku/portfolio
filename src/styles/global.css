@@ -619,7 +619,6 @@ body.home {
   content: none;
 }
 .layer .sys .ic,
-.layer .planet .ic,
 :is(.cpanel, .reader) .rows .ic {
   width: 16px;
   height: 16px;
@@ -631,12 +630,6 @@ body.home {
   display: inline-block;
   background: var(--accent);
   mask: var(--i) center / contain no-repeat;
-}
-.layer .planet .ic {
-  width: 14px;
-  height: 14px;
-  margin-right: 6px;
-  vertical-align: -3px;
 }
 :is(.cpanel, .reader) .rows .ic {
   margin-right: 8px;
@@ -698,13 +691,19 @@ body.home {
   text-align: center;
   color: var(--accent);
 }
+/* a planet is its logo (scene.ts); its name shows while it is pointed at */
 .layer .planet {
-  font: 11px / 1 var(--font-mono);
-  color: var(--muted);
+  padding: 5px 9px;
+  font: 12px / 1 var(--font-mono);
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
 }
-.layer .planet small {
-  font-size: 10px;
-  color: var(--dim);
+.layer .planet.on {
+  opacity: 1;
 }
 .cpanel p.k {
   margin: 0 0 6px;
@@ -1260,6 +1259,51 @@ body.home {
   font-stretch: 78%;
   text-transform: uppercase;
 }
+/* A system's porthole is taller and its sun close up at the right end, with the name on the left
+   (docs/mockups/r-system-head.html, B). Its logo is a small mark on the kicker's line; closing the
+   porthole takes it to the badge, inside its orbits (scene.ts, BADGE_X). */
+.reader.port.sys {
+  --port-h: clamp(210px, 32svh, 300px);
+  --ls: 20px;
+}
+.reader.sys .rport {
+  background: none;
+}
+.reader.sys.aimed .rport {
+  cursor: pointer;
+}
+.reader.sys .rport .pt {
+  max-width: calc(50% + var(--k, 0) * 50%);
+  font-size: calc(var(--ts, clamp(40px, 6.4vw, 72px)) * (1 - var(--k, 0) * 0.6));
+}
+.reader.sys.has-logo .rport .pk {
+  position: relative;
+  padding-left: 30px;
+}
+.reader .rport .pl {
+  display: none;
+}
+.reader.sys.has-logo .rport .pl {
+  display: block;
+  position: absolute;
+  z-index: 1;
+  /* from the kicker's line, over the name, to the badge */
+  left: calc(var(--pad) * (1 - var(--k, 0)) + 28px * var(--k, 0));
+  bottom: calc(
+    (var(--ts, clamp(40px, 6.4vw, 72px)) * 0.95 + 27px) *
+    (1 - var(--k, 0)) +
+    20px *
+    var(--k, 0)
+  );
+  width: calc(var(--ls) + var(--k, 0) * 4px);
+  height: calc(var(--ls) + var(--k, 0) * 4px);
+}
+.reader .rport .pl .ic {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 /* the porthole carries the name: the text's own title stays for screen readers only */
 .reader.port .rbody .case-head h1,
 .reader.port .rbody .sec-head h1.repeat,
@@ -1373,6 +1417,9 @@ body.home {
   .reader.port {
     --port-h: clamp(132px, 22svh, 220px);
     height: 100svh;
+  }
+  .reader.port.sys {
+    --port-h: clamp(200px, 32svh, 280px);
   }
   /* the window fills the screen here, so the porthole would show the site's header through it */
   .reading header.bar {
@@ -2784,9 +2831,6 @@ body:not(.home) .dock {
 }
 .about-links i {
   margin-right: 6px;
-}
-.reading .cn:has(.about-summary) .planet {
-  visibility: hidden;
 }
 @media (max-width: 767px) {
   .reading:has(.about-summary) header.bar {

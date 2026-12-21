@@ -280,6 +280,13 @@ export function orbitFor(
   return out.slice(0, 4);
 }
 
+/** Two letters for a label without a logo: `crispness-model` → `CM`, `heim` → `HE`. */
+export function initials(label: string): string {
+  const words = label.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const two = words.length > 1 ? `${words[0]?.[0]}${words[1]?.[0]}` : (words[0] ?? '').slice(0, 2);
+  return two.toUpperCase();
+}
+
 /** How many of `boxes` go side by side in `area`: one, or two when a single column is too tall. */
 export function perRow(boxes: Box[], area: Box, gap = 6): 1 | 2 {
   const h = Math.max(0, ...boxes.map((b) => b.h));

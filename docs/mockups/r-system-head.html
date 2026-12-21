@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R · El sistema dentro de la ventana: 3 propuestas</title>
+<meta name="description" content="Mockup: tres formas de mostrar el sistema en la cabecera de su ventana, sin texto flotante y con el logo fuera de la estrella.">
+<style>
+@font-face{font-family:"JetBrains Mono";src:url("../../public/fonts/jetbrains-mono-latin.woff2") format("woff2");font-weight:100 800}
+@font-face{font-family:"Instrument Sans";src:url("../../public/fonts/instrument-sans-latin.woff2") format("woff2");font-weight:400 700;font-stretch:75% 100%}
+@font-face{font-family:"Inter";src:url("../../public/fonts/inter-latin.woff2") format("woff2");font-weight:100 900}
+:root{
+  --bg:#07080b; --surface:#0c0e12; --surface-2:#12151b; --fg:#e9edf2; --muted:#9aa3b0; --dim:#7a8392;
+  --border:#1b1f27; --grey:#4a515d; --accent:#c8f051; --signal:#e6ff2e; --on-accent:#0a0b0e;
+  --mono:"JetBrains Mono",ui-monospace,monospace; --sans:"Inter",system-ui,sans-serif; --display:"Instrument Sans",system-ui,sans-serif;
+  --pad:32px; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:56px}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 var(--mono)}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* ---------- mockup controls (not part of the design) ---------- */
+.tools{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px 24px;min-height:56px;padding:6px 24px;background:var(--bg);border-bottom:1px solid var(--border);font-size:12px;color:var(--muted)}
+.tools nav{display:flex}
+.tools nav a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;color:var(--muted);text-decoration:none}
+.tools nav a:hover,.tools nav a.on{color:var(--accent)}
+.tools label{display:flex;align-items:center;gap:10px;margin-left:auto}
+.tools select,.tools button{min-height:36px;padding:0 12px;background:var(--surface-2);border:1px solid var(--border);color:var(--fg);cursor:pointer}
+.tools :is(select,button):hover{border-color:var(--grey)}
+.tools button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+
+.prop{max-width:1008px;margin:0 auto;padding:36px 24px 72px}
+.prop > header{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:8px 32px;align-items:end;margin-bottom:22px}
+.prop h2{margin:0;font:600 30px/1 var(--display);font-stretch:78%;text-transform:uppercase;text-wrap:balance}
+.prop h2 b{color:var(--accent);font-weight:600;margin-right:8px}
+.prop header p{margin:0;font:14px/1.55 var(--sans);color:var(--muted);max-width:62ch}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:20px 32px;margin:22px 0 0}
+.facts dt{font-size:12px;color:var(--dim);margin-bottom:4px}
+.facts dd{margin:0;font:13.5px/1.5 var(--sans);color:var(--muted)}
+
+/* ---------- the window (as in global.css, .reader.port) ---------- */
+.win{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg)}
+.rbar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;padding:0 20px;border-bottom:1px solid var(--border);background:var(--surface);font:12px/1.3 var(--mono);color:var(--dim)}
+.rbar p{margin:0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rbar b{font-weight:400;color:var(--accent)}
+.ract{display:flex;flex:none;gap:24px;color:var(--muted)}
+
+.head{--k:0;--o:calc(1 - var(--k));position:relative;height:calc(var(--h0)*var(--o) + 64px*var(--k));overflow:hidden;border-bottom:1px solid var(--border)}
+.head > canvas.scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.head .logo{position:absolute;left:calc(var(--lx)*var(--o) + 28px*var(--k));bottom:calc(var(--ly)*var(--o) + 20px*var(--k));
+  width:calc(var(--ls)*var(--o) + 24px*var(--k));height:calc(var(--ls)*var(--o) + 24px*var(--k))}
+.head .logo[hidden]{display:none}
+.head .pt{position:absolute;left:calc(var(--tx)*var(--o) + 76px*var(--k));bottom:calc(var(--ty)*var(--o) + 20px*var(--k));right:24px;margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  font:600 calc(var(--ts)*(1 - var(--k)*.6))/.95 var(--display);font-stretch:78%;text-transform:uppercase}
+.head .pk{position:absolute;left:var(--kx);bottom:var(--ky);margin:0;font:11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);opacity:calc(1 - var(--k)*2)}
+.head.nologo{--tx:var(--pad) !important}
+.tag{position:absolute;left:0;top:0;padding:5px 9px;background:var(--surface);border:1px solid var(--border);border-radius:4px;font:12px/1 var(--mono);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s}
+.tag.on{opacity:1}
+
+/* A: the logo stands at the title's cap height */
+#a .head{--h0:300px;--ts:60px;--ls:44px;--lx:var(--pad);--ly:25px;--tx:92px;--ty:20px;--kx:var(--pad);--ky:86px}
+/* B: the logo is a small mark on the kicker's line */
+#b .head{--h0:300px;--ts:72px;--ls:20px;--lx:var(--pad);--ly:96px;--tx:var(--pad);--ty:18px;--kx:62px;--ky:100px}
+#b .head.nologo{--kx:var(--pad)}
+/* C: the system has the porthole to itself; the name has its own row */
+#c .head{--h0:376px;--ts:52px;--ls:40px;--lx:var(--pad);--ly:24px;--tx:88px;--ty:18px;--kx:auto;--ky:26px}
+#c .head .pk{left:auto;right:var(--pad)}
+#c .head::before{content:"";position:absolute;inset:auto 0 0;height:calc(88px*var(--o) + 64px*var(--k));background:var(--surface);border-top:1px solid var(--border);opacity:var(--o)}
+#c .head > canvas.scene{z-index:1;pointer-events:none}
+#c .head > :is(.logo,.pt,.pk,.tag){z-index:2}
+
+.rbody{padding:32px var(--pad) 36px;background:var(--surface)}
+.rbody .lede{max-width:62ch;margin:0 0 26px;color:var(--muted);font:15px/1.6 var(--sans)}
+.rbody h3{margin:0 0 6px;font:400 12px/1.3 var(--mono);color:var(--dim)}
+.rows{list-style:none;margin:0;padding:0;max-width:576px}
+.rows button{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:0;background:none;border:0;border-bottom:1px solid var(--border);text-align:left;cursor:pointer;transition:border-color .15s,color .15s}
+.rows canvas{width:18px;height:18px;flex:none}
+.rows span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rows small{margin-left:auto;font-size:14px;color:var(--dim)}
+.rows button:is(:hover,:focus-visible,.hot){color:var(--accent);border-color:var(--accent)}
+
+.go{display:inline-flex;align-items:center;min-height:48px;margin-top:28px;padding:0 16px;background:var(--fg);color:var(--on-accent);font-size:13px}
+
+@media (max-width:760px){
+  :root{--pad:20px}
+  .tools{flex-wrap:wrap;padding:6px 16px}
+  html{scroll-padding-top:112px}
+  .tools label{order:3;margin-left:0;flex:1 0 100%}.tools button{margin-left:auto}
+  .tools select{flex:1;min-width:0;min-height:44px}.tools button{min-height:44px}
+  .prop{padding:32px 0 56px}
+  .prop > header,.facts{padding:0 20px;grid-template-columns:1fr}
+  .win{border-radius:0;border-inline:0}
+  .ract span:not(:last-child){display:none}
+  #a .head{--ts:40px;--ls:30px;--ly:24px;--tx:62px;--ky:70px;--h0:260px}
+  #b .head{--ts:44px;--ly:74px;--ky:78px;--kx:50px;--h0:280px}
+  #c .head{--ts:38px;--ls:30px;--ly:27px;--ty:24px;--tx:62px;--h0:320px}
+  #c .head .pk{display:none}
+}
+</style>
+</head>
+<body>
+<div class="tools">
+  <nav aria-label="Propuestas"><a href="#a">A</a><a href="#b">B</a><a href="#c">C</a></nav>
+  <label>sistema <select id="sys"></select></label>
+  <button type="button" id="read" aria-pressed="false">simular lectura</button>
+</div>
+<main id="main"></main>
+
+<script>
+// ------------------------------------------------------------------ the site's own data
+const TOOLS = [
+  ['llms','ai','sparkles'],['agents','ai','bot'],['mcp','ai','mcp'],['rag','ai','database-search'],
+  ['scikit-learn','ml','scikitlearn'],['pandas','ml','pandas-icon'],['numpy','ml','numpy'],['matplotlib','ml','matplotlib-mono'],
+  ['nestjs','backend','nestjs'],['odoo','backend','odoo'],['python','code','python'],['typescript','code','typescript-mono'],['c#','code','c-sharp-mono'],
+  ['git','tools','git'],['aws','tools','aws'],['linux','tools','linux-tux'],['unity','tools','unity'],['pygame','tools','gamepad-2'],['shell','tools','bash-mono'],
+];
+const PROJECTS = {
+  'crispness-model': [['python','scikit-learn','numpy','pandas','matplotlib'],'Predecir la crocancia de una papa según la temperatura de horneado. 150 mediciones con el celular, 8 modelos comparados y una app de escritorio.'],
+  'agent-harness': [['typescript','llms','agents','mcp'],'Un runtime para ejecutar agentes de IA bajo control. Cada llamada a una herramienta pasa por una política y deja una traza.'],
+  'snake-pixelart': [['python','pygame'],'El clásico Snake en Python y Pygame, con capas MVC estrictas y mi propio generador pseudoaleatorio en lugar del módulo random de Python.'],
+  heim: [['shell','linux','python'],'Mi escritorio i3/X11 reproducible para Debian y Ubuntu. Un script de instalación, paquetes de GNU Stow, capas por equipo y pruebas en una VM.'],
+  portfolio: [['typescript','git'],'Este sitio. Astro, bilingüe, un universo en three.js que solo carga cuando puede, y una CI que lo mantiene rápido y accesible.'],
+};
+const ROLES = [
+  ['Google AI Essentials · Google','certs','google-icon','G','Certificado de Google AI.'],
+  ['Cloud Foundations · AWS','certs','aws','AWS','Certificado de Amazon Web Services.'],
+  ['Inglés B1 · EF SET','certs',null,'EF','EF Standard English Test, nivel B1.'],
+  ['Semi Junior de ingeniería de software · Home Power Colombia','work',null,'HP','Desarrollo y mantenimiento de backend con TypeScript, NestJS y Odoo.'],
+  ['Ingeniería de Sistemas · Universidad Católica Luis Amigó','education',null,'UA','Último año en Medellín; me gradúo en julio de 2027.'],
+];
+const SYS = {};
+for (const [l, arm, icon] of TOOLS) SYS[l] = { label: l, gal: 'habilidades', kind: 'herramienta', arm, icon, mono: true, go: './stack' };
+for (const [l, [uses, sum]] of Object.entries(PROJECTS)) SYS[l] = { label: l, gal: 'proyectos', kind: 'proyecto', uses, sum, mark: l.slice(0, 2), go: './projects' };
+for (const [l, arm, icon, mark, sum] of ROLES) SYS[l] = { label: l, gal: 'experiencia', kind: 'elemento', arm, icon, mark, sum, go: './experience' };
+// what orbits a system: layout.ts, orbitFor
+function orbitOf(s) {
+  if (s.uses) return s.uses.map((u) => SYS[u]).slice(0, 4);
+  const sib = Object.values(SYS).filter((x) => x.gal === s.gal && x !== s).sort((a, b) => (b.arm === s.arm) - (a.arm === s.arm));
+  const by = s.gal === 'habilidades' ? Object.values(SYS).filter((x) => x.uses?.includes(s.label)) : [];
+  return [...by, ...sib].slice(0, 4);
+}
+
+// ------------------------------------------------------------------ the three proposals
+const lerp = (a, b, k) => a + (b - a) * k;
+const small = (w) => w < 640;
+const PROPS = {
+  a: {
+    title: 'Logo junto al título',
+    text: 'Tu propuesta. El logo sale de la estrella y pasa a ser parte del nombre, a la altura de sus mayúsculas. En el centro queda un sol de glifos, y en órbita solo van los logos.',
+    facts: [['Logo del elemento','Al lado del título, 44 px.'],['Encuadre','El sistema completo y centrado, igual que hoy pero más grande.'],['Qué implica','El cambio menor. El sistema sigue aterrizando en el centro y subiendo en línea recta.']],
+    geom: (w, h) => { const s = small(w); return { cx: w / 2, cy: h * .4, sun: s ? 26 : 38, r: s ? [62, 92, 122, 150] : [104, 158, 212, 266], inc: .3, rots: [-.1, .09, -.06, .05], size: s ? 20 : 27 }; },
+  },
+  b: {
+    title: 'Primer plano',
+    text: 'La cámara se acerca. El sol crece y ocupa la derecha, que hoy está vacía, y las órbitas cruzan la ventana por encima del título. El logo baja a una marca pequeña sobre el nombre.',
+    facts: [['Logo del elemento','Pequeño, 20 px, en la línea de la categoría.'],['Encuadre','Sol grande a la derecha. Un planeta puede salir de cuadro por un momento.'],['Qué implica','El sistema sube en diagonal al abrir la ventana, porque ya no termina en el centro.']],
+    room: .64,
+    geom: (w, h) => { const s = small(w); return { cx: w * .79, cy: h * (s ? .42 : .54), sun: s ? 62 : 112, r: s ? [104, 148, 192, 236] : [196, 290, 390, 492], inc: .25, rots: [.2, .22, .2, .18], size: s ? 23 : 32 }; },
+  },
+  c: {
+    title: 'Mirilla sin texto',
+    text: 'La mirilla queda solo para el sistema, visto casi de canto, y las órbitas usan todo el ancho. El nombre y su logo bajan a una franja propia, así nada se escribe sobre la escena.',
+    facts: [['Logo del elemento','Al lado del título, 40 px, en la franja.'],['Encuadre','Órbitas a todo el ancho, con profundidad: lo cercano crece y lo lejano se apaga.'],['Qué implica','La cabecera ocupa 76 px más que en A y B, y el texto empieza más abajo.']],
+    geom: (w, h) => { const s = small(w); return { cx: w / 2, cy: (h - 88) / 2, sun: s ? 34 : 60, r: s ? [66, 98, 130, 160] : [142, 232, 326, 424], inc: s ? .3 : .2, rots: [-.13, .07, -.05, .035], size: s ? 22 : 31, depth: .34 }; },
+  },
+};
+
+// ------------------------------------------------------------------ logos
+const loaded = new Map();
+/** A logo as a square canvas, balanced by area so a wide one is not tiny; `mono`: in the accent. */
+function mark(s) {
+  const key = s.icon ?? `#${s.mark}`;
+  if (loaded.has(key)) return loaded.get(key);
+  const c = document.createElement('canvas'); c.width = c.height = 192;
+  const x = c.getContext('2d');
+  const rec = { c, subs: new Set(), side: 140 };
+  loaded.set(key, rec);
+  const paint = () => { for (const f of rec.subs) f(); };
+  if (s.icon) {
+    const img = new Image();
+    img.onload = () => {
+      const [iw, ih] = [img.naturalWidth, img.naturalHeight];
+      const k = Math.min(140 / Math.sqrt(iw * ih), 188 / Math.max(iw, ih));
+      rec.side = Math.max(iw, ih) * k + 4;
+      x.drawImage(img, 96 - iw * k / 2, 96 - ih * k / 2, iw * k, ih * k);
+      if (s.mono) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#c8f051'; x.fillRect(0, 0, 192, 192); }
+      paint();
+    };
+    img.src = `../../public/icons/${s.icon}.svg`;
+  } else {
+    document.fonts.load('600 100px "JetBrains Mono"').then(() => {
+      x.font = `600 ${s.mark.length > 2 ? 76 : 104}px "JetBrains Mono"`; x.fillStyle = '#e9edf2'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(s.mark, 96, 102); paint();
+    });
+  }
+  return rec;
+}
+/** A logo in the page: trimmed to its own box, so its edge sits on the text's edge. */
+function logoInto(el, s, px) {
+  el.width = el.height = Math.round(px * Math.max(2, devicePixelRatio || 1));
+  const rec = mark(s), x = el.getContext('2d');
+  const f = () => { const n = el.width, d = rec.side; x.imageSmoothingQuality = 'high'; x.clearRect(0, 0, n, n); x.drawImage(rec.c, 96 - d / 2, 96 - d / 2, d, d, 0, 0, n, n); };
+  rec.subs.add(f); f();
+}
+
+// ------------------------------------------------------------------ one window
+const GLYPHS = '{}<>/;=()[]01λ*#+:'.split('');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rng = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
+const GOLD = Math.PI * (3 - Math.sqrt(5));
+let current = 'nestjs', reading = 0, readGoal = 0;
+
+class Card {
+  constructor(id, p) {
+    this.id = id; this.p = p; this.hot = -1; this.clock = 0; this.born = 0; this.seen = false; this.pos = [];
+    const el = document.createElement('section');
+    el.className = 'prop'; el.id = id;
+    el.innerHTML = `<header><h2><b>${id}</b>${p.title}</h2><p>${p.text}</p></header>
+      <div class="win"><div class="rbar"><p class="crumb"></p><div class="ract"><span>← volver</span><span>ver página completa ↗</span><span>esc ✕</span></div></div>
+      <div class="head"><canvas class="scene" aria-hidden="true"></canvas><p class="pk"></p><canvas class="logo" aria-hidden="true"></canvas><p class="pt"></p><span class="tag" aria-hidden="true"></span></div>
+      <div class="rbody"></div></div>
+      <dl class="facts">${p.facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
+    document.querySelector('#main').append(el);
+    this.el = el; this.head = el.querySelector('.head'); this.cv = el.querySelector('.scene'); this.x = this.cv.getContext('2d'); this.tag = el.querySelector('.tag');
+    this.head.addEventListener('pointermove', (e) => {
+      const r = this.head.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+      let best = -1, bd = 30;
+      this.pos.forEach((q, i) => { const d = Math.hypot(q.x - mx, q.y - my); if (d < bd && !q.hidden) { bd = d; best = i; } });
+      this.heat(best); this.head.style.cursor = best < 0 ? '' : 'pointer';
+    });
+    this.head.addEventListener('pointerleave', () => this.heat(-1));
+    this.head.addEventListener('click', () => { if (this.hot >= 0 && readGoal === 0) choose(this.orbit[this.hot].label); });
+    new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (this.seen) wake(); }).observe(this.head);
+    new ResizeObserver(() => { this.fit(); if (this.seen) this.draw(0); }).observe(this.head);
+  }
+  /** A long name steps down in size until it leaves the sun clear (B), or fits the window. */
+  fit() {
+    const t = this.el.querySelector('.pt'), w = this.head.clientWidth;
+    this.head.style.removeProperty('--ts');
+    const ts = parseFloat(getComputedStyle(this.head).getPropertyValue('--ts')), room = w * (this.p.room ?? 1) - (this.p.room ? 32 : 130);
+    const x = document.createElement('span'); x.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;text-transform:uppercase;font:600 ${ts}px var(--display);font-stretch:78%`;
+    x.textContent = t.textContent; this.head.append(x);
+    const k = Math.min(1, room / x.offsetWidth); x.remove();
+    if (k < 1) this.head.style.setProperty('--ts', `${Math.max(26, Math.floor(ts * k))}px`);
+  }
+  heat(i) {
+    if (i === this.hot) return;
+    this.hot = i;
+    this.rows.forEach((b, j) => b.classList.toggle('hot', i === j));
+    if (i >= 0) this.tag.textContent = this.orbit[i].label;
+    if (reduce) this.draw(0);
+  }
+  show(name) {
+    const s = SYS[name]; this.sys = s; this.orbit = orbitOf(s); this.hot = -1; this.born = 0;
+    const q = (c) => this.el.querySelector(c);
+    q('.crumb').innerHTML = `inicio / ${s.gal} / <b></b>`; q('.crumb b').textContent = s.label;
+    q('.pk').textContent = `${s.gal} · ${s.kind}`; q('.pt').textContent = s.label;
+    const logo = q('.logo'); logo.hidden = !s.icon; this.head.classList.toggle('nologo', !s.icon);
+    if (s.icon) logoInto(logo, s, 44);
+    this.fit();
+    const body = q('.rbody'); body.innerHTML = (s.sum ? '<p class="lede"></p>' : '') + '<h3>Relacionado</h3><ul class="rows"></ul>' + `<span class="go">abrir ${s.go} →</span>`;
+    if (s.sum) body.querySelector('.lede').textContent = s.sum;
+    this.rows = this.orbit.map((o, i) => {
+      const li = document.createElement('li');
+      li.innerHTML = `<button type="button"><canvas aria-hidden="true"></canvas><span></span><small>${o.kind}</small></button>`;
+      li.querySelector('span').textContent = o.label; logoInto(li.querySelector('canvas'), o, 18);
+      const b = li.firstChild;
+      for (const ev of ['pointerenter', 'focus']) b.addEventListener(ev, () => this.heat(i));
+      for (const ev of ['pointerleave', 'blur']) b.addEventListener(ev, () => this.heat(-1));
+      b.addEventListener('click', () => choose(o.label));
+      body.querySelector('.rows').append(li); return b;
+    });
+    for (const o of this.orbit) mark(o).subs.add(() => reduce && this.draw(0));
+    const rnd = rng(name.length * 31 + 7);
+    this.stars = Array.from({ length: 90 }, () => [rnd(), rnd(), rnd() < .2 ? GLYPHS[rnd() * GLYPHS.length | 0] : null, .1 + rnd() * .35]);
+    this.belt = Array.from({ length: 170 }, () => [rnd() * 6.283, 1.32 + rnd() * .34, GLYPHS[rnd() * GLYPHS.length | 0], rnd(), (rnd() - .5) * .1]);
+    this.seeds = Array.from({ length: 1000 }, () => [GLYPHS[rnd() * GLYPHS.length | 0], rnd()]);
+    this.phase = rnd() * 6.283;
+  }
+  at(i, a, g) {
+    const r = g.r[i] * g.bloom, X = Math.cos(a) * r, Z = Math.sin(a), Y = Z * r * g.inc, t = g.rots[i];
+    return { x: g.cx + X * Math.cos(t) - Y * Math.sin(t), y: g.cy + X * Math.sin(t) + Y * Math.cos(t), z: Z };
+  }
+  sun(g, k) {
+    const { x } = this, R = g.sun * (this.sys.icon ? 1 - k : lerp(1, 7 / g.sun, k)) * Math.min(1, g.bloom);
+    if (R < 2) return;
+    const glow = x.createRadialGradient(g.cx, g.cy, R * .7, g.cx, g.cy, R * 1.9);
+    glow.addColorStop(0, 'rgba(200,240,81,.17)'); glow.addColorStop(1, 'rgba(200,240,81,0)');
+    x.globalAlpha = 1; x.fillStyle = glow; x.beginPath(); x.arc(g.cx, g.cy, R * 1.9, 0, 7); x.fill();
+    x.fillStyle = '#090b0c'; x.beginPath(); x.arc(g.cx, g.cy, R, 0, 7); x.fill();
+    // the ball: glyphs on a sphere that turns, lit from the upper left, with slow granulation
+    const px = Math.max(5, Math.min(12, 5.5 + R * .055)), N = Math.min(1000, Math.round(Math.max(90, 8.5 * (R / px) ** 2)));
+    x.font = `600 ${px}px "JetBrains Mono"`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const turn = this.clock * .16;
+    for (let i = 0; i < N; i++) {
+      const y = 1 - 2 * (i + .5) / N, q = Math.sqrt(1 - y * y), a = i * GOLD + turn, X = Math.cos(a) * q, Z = Math.sin(a) * q;
+      if (Z < .04) continue;
+      const [ch, sd] = this.seeds[i];
+      const grain = Math.sin(a * 3 - turn * 3 + y * 5) * Math.sin(y * 7 + 1.3) * .2;
+      const l = Math.max(.1, Math.min(1, (-X * .52 - y * .5 + Z * .72) * .86 + .1 + grain + (sd - .5) * .22));
+      x.globalAlpha = Math.min(1, l * 1.1) * Math.min(1, Z * 3 + .25);
+      x.fillStyle = l > .9 ? '#e6ff2e' : l > .28 ? '#c8f051' : '#7a8392';
+      x.fillText(ch, g.cx + X * R * .97, g.cy + y * R * .97);
+    }
+  }
+  ring(g, front, k) {
+    const { x } = this; x.font = '600 8px "JetBrains Mono"'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const t = g.rots[0];
+    for (const [a0, r0, ch, c, dy] of this.belt) {
+      const a = a0 + this.clock * .11 / r0, Z = Math.sin(a);
+      if (Z > 0 !== front) continue;
+      const r = r0 * g.sun * g.bloom, X = Math.cos(a) * r, Y = Z * r * g.inc + dy * g.sun * .3;
+      x.globalAlpha = (front ? .75 : .34) * (.35 + c * .65) * (1 - k); x.fillStyle = c > .74 ? '#c8f051' : '#7a8392';
+      x.fillText(ch, g.cx + X * Math.cos(t) - Y * Math.sin(t), g.cy + X * Math.sin(t) + Y * Math.cos(t));
+    }
+  }
+  planet(q, i, g, k) {
+    const { x } = this, hot = this.hot === i, depth = g.depth ?? .2;
+    const size = Math.max(0, g.size * (1 + q.z * depth) * (hot ? 1.18 : 1) * Math.min(1, g.bloom) * (1 - k));
+    if (k > .4) { x.globalAlpha = (k - .4) / .6; x.fillStyle = '#e9edf2'; x.beginPath(); x.arc(q.x, q.y, 1.6, 0, 7); x.fill(); }
+    if (size < 3) return;
+    // the logo clears its own patch of sky, so no orbit or glyph runs through it
+    const R = size * .82, hole = x.createRadialGradient(q.x, q.y, R * .7, q.x, q.y, R);
+    hole.addColorStop(0, '#07080b'); hole.addColorStop(1, 'rgba(7,8,11,0)');
+    x.globalAlpha = 1; x.fillStyle = hole; x.beginPath(); x.arc(q.x, q.y, R, 0, 7); x.fill();
+    x.globalAlpha = (hot ? 1 : lerp(.55, 1, (q.z + 1) / 2)) * (1 - k);
+    x.drawImage(mark(this.orbit[i]).c, q.x - size * .66, q.y - size * .66, size * 1.32, size * 1.32);
+  }
+  draw(dt) {
+    const w = this.head.clientWidth, h = this.head.clientHeight, dpr = Math.min(2, devicePixelRatio || 1), { x } = this;
+    if (!w) return;
+    if (this.cv.width !== Math.round(w * dpr) || this.cv.height !== Math.round(h * dpr)) { this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr); }
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+    if (this.hot < 0) this.clock += dt;
+    this.born = reduce ? 1 : Math.min(1, this.born + dt / .9);
+    const k = reading, h0 = parseFloat(getComputedStyle(this.head).getPropertyValue('--h0')) || h;
+    const g = this.p.geom(w, h0);
+    const kk = k * k * (3 - 2 * k), n = this.orbit.length;
+    g.cx = lerp(g.cx, 40, kk); g.cy = lerp(g.cy, 32, kk); g.bloom = 1 - (1 - this.born) ** 4;
+    g.r = g.r.map((r, i) => lerp(r, 14 + i * 3, kk)); g.inc = lerp(g.inc, .5, kk); g.rots = g.rots.map((r, i) => lerp(r, i % 2 ? .5 : -.5, kk));
+    const hs = this.id === 'c' ? h0 - 96 : h0;
+    for (const [sx, sy, ch, a] of this.stars) {
+      x.globalAlpha = a; x.fillStyle = '#9aa3b0';
+      if (ch) { x.font = '8px "JetBrains Mono"'; x.fillText(ch, sx * w, sy * hs); } else x.fillRect(sx * w, sy * hs, 1.2, 1.2);
+    }
+    // one angular speed for all, evenly apart: two logos never end up on top of each other
+    const ang = this.orbit.map((_, i) => this.phase + this.clock * .12 + i * 6.283 / n + (i % 2 ? .35 : 0));
+    const q = ang.map((a, i) => this.at(i, a, g));
+    const orbits = (front) => this.orbit.forEach((_, i) => {
+      const hot = this.hot === i, S = 96;
+      x.lineWidth = hot ? 1.4 : 1;
+      x.strokeStyle = hot ? '#c8f051' : '#9aa3b0'; x.globalAlpha = hot ? .7 : front ? .3 : .16;
+      x.beginPath();
+      for (let j = 0; j <= S / 2; j++) { const p = this.at(i, (front ? 0 : Math.PI) + j / S * 6.283, g); j ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y); }
+      x.stroke();
+      // the wake: the stretch of orbit it has just travelled
+      x.strokeStyle = '#c8f051'; x.lineWidth = 1.5;
+      for (let j = 0; j < 26; j++) {
+        const a = ang[i] - j * .042, p1 = this.at(i, a, g), p2 = this.at(i, a - .044, g);
+        if (p1.z > 0 !== front) continue;
+        x.globalAlpha = (1 - j / 26) ** 1.6 * (front ? .8 : .42) * (1 - k * .6); x.beginPath(); x.moveTo(p1.x, p1.y); x.lineTo(p2.x, p2.y); x.stroke();
+      }
+    });
+    orbits(false); this.ring(g, false, k); q.forEach((p, i) => p.z <= 0 && this.planet(p, i, g, k));
+    this.sun(g, k);
+    this.ring(g, true, k); orbits(true); q.forEach((p, i) => p.z > 0 && this.planet(p, i, g, k));
+    x.globalAlpha = 1;
+    this.pos = q.map((p) => ({ ...p, hidden: p.z <= 0 && Math.hypot(p.x - g.cx, p.y - g.cy) < g.sun }));
+    const t = this.hot >= 0 && k < .1 ? this.pos[this.hot] : null;
+    this.tag.classList.toggle('on', !!t && t.x > 0 && t.x < w);
+    if (t) { const tw = this.tag.offsetWidth, up = t.y > 56; this.tag.style.transform = `translate(${Math.round(Math.max(8, Math.min(w - tw - 8, t.x - tw / 2)))}px,${Math.round(up ? t.y - g.size - 28 : t.y + g.size + 4)}px)`; }
+  }
+}
+
+// ------------------------------------------------------------------ controls and loop
+const cards = Object.entries(PROPS).map(([id, p]) => new Card(id, p));
+const sel = document.querySelector('#sys');
+for (const gal of ['habilidades', 'proyectos', 'experiencia']) {
+  const og = document.createElement('optgroup'); og.label = gal;
+  for (const s of Object.values(SYS)) if (s.gal === gal) og.append(new Option(s.label.length > 34 ? `${s.label.slice(0, 32)}…` : s.label, s.label));
+  sel.append(og);
+}
+function choose(name) { current = name; sel.value = name; for (const c of cards) { c.show(name); c.draw(0); } wake(); }
+sel.addEventListener('change', () => choose(sel.value));
+const setRead = (v) => { reading = v; for (const c of cards) c.head.style.setProperty('--k', v.toFixed(3)); };
+document.querySelector('#read').addEventListener('click', (e) => {
+  readGoal = readGoal ? 0 : 1; e.currentTarget.setAttribute('aria-pressed', String(!!readGoal));
+  if (reduce) { setRead(readGoal); for (const c of cards) c.draw(0); }
+});
+let raf = 0, last = 0;
+function wake() { if (!raf && !reduce) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+function frame(now) {
+  raf = 0;
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (reading !== readGoal) { const v = reading + Math.sign(readGoal - reading) * dt / .5; setRead(readGoal ? Math.min(1, v) : Math.max(0, v)); }
+  let any = false;
+  for (const c of cards) if (c.seen) { c.draw(dt); any = true; }
+  if (any || reading !== readGoal) raf = requestAnimationFrame(frame);
+}
+const links = [...document.querySelectorAll('.tools nav a')];
+{ const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) for (const l of links) l.classList.toggle('on', l.hash === `#${e.target.id}`); }, { rootMargin: '-45% 0px -50%' }); for (const c of cards) io.observe(c.el); }
+choose(current);
+</script>
+</body>
+</html>

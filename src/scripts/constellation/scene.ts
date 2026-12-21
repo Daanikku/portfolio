@@ -20,6 +20,7 @@ import {
   GLYPHS,
   galaxyCenters,
   grouped,
+  initials,
   labelY,
   type Orbit,
   type OrbitKind,
@@ -37,6 +38,7 @@ import {
   type Porthole,
   type ReaderView,
   RIDE_DELAY,
+  sunAt,
 } from './reader';
 import { pageFor, parseHash, type Route, routeOfLink, sameRoute, toHash } from './route';
 import { planRun, type RunEvent, scheduleRun } from './run';
@@ -57,6 +59,8 @@ export type Config = {
   tools: Record<string, string>;
   /** A system's or planet's label → its logo's URL (tools, and orgs of the experience). */
   icons: Record<string, string>;
+  /** The initials of an org without a logo, by its role's label (others: `initials`). */
+  orgs: Record<string, string>;
   /** The labels in `icons` drawn as a silhouette in the accent (the skills); the rest
    * (the orgs) keep their own colours. */
   mono: string[];
@@ -152,14 +156,15 @@ const GALAXY_FS = `
     gl_FragColor = vec4(col, a);
   }`;
 
-/** Plain sprites: the background field, the binary ring, bullets, system stars and planets. */
+/** Plain sprites: the background field, the binary ring, bullets, a system's belt and planets.
+ * `uZoom`: how much the lens magnifies (a system's porthole narrows it), 1 at the usual one. */
 const SPRITE_VS = `
   attribute float aGlyph, aSize, aCode, aPhase, aCol;
-  uniform float uTime, uPx, uFar, uAlpha, uWarp;
+  uniform float uTime, uPx, uFar, uAlpha, uWarp, uZoom;
   varying float vA, vNear, vGlyph, vCol;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position, 1.);
-    float dist = max(-mv.z, .1);
+    float dist = max(-mv.z, .1) / uZoom;
     vNear = aCode;
     gl_PointSize = min(aSize * uPx * (300. / dist), 90. * uPx);
     vA = uAlpha * (.78 + .22 * sin(uTime * 1.1 + aPhase)) * clamp(1.5 - dist / uFar, .1, 1.) * (1. - uWarp * .6);
@@ -176,6 +181,42 @@ const SPRITE_FS = `
     vec3 col = vCol < .5 ? uCold : vCol < 1.5 ? uAcc : uSig;
     gl_FragColor = vec4(col, a);
   }`;
+
+/** A system's sun: glyphs on a ball that turns, lit from the upper left. `uUnit`: a world unit's
+ * size on screen (px) one unit away; `uCell`: a glyph's cell (world units). */
+const SUN_VS = `
+  attribute float aGlyph, aSeed;
+  uniform float uTime, uUnit, uCell;
+  varying float vA, vL, vGlyph;
+  void main(){
+    float t = uTime * .16, c = cos(t), s = sin(t);
+    vec3 p = vec3(position.x * c + position.z * s, position.y, position.z * c - position.x * s);
+    vec3 n = normalize(normalMatrix * p);
+    vec4 mv = modelViewMatrix * vec4(p, 1.);
+    float grain = sin(atan(position.z, position.x) * 3. + t * 2. + n.y * 5.) * sin(n.y * 7. + 1.3) * .2;
+    vL = clamp(dot(n, vec3(-.52, .5, .72)) * .86 + .1 + grain + (aSeed - .5) * .22, .1, 1.);
+    vA = min(1., vL * 1.1) * min(1., n.z * 3. + .25) * step(.04, n.z);
+    vGlyph = aGlyph;
+    gl_PointSize = uCell * length(modelMatrix[0].xyz) * uUnit / max(-mv.z, .1);
+    gl_Position = projectionMatrix * mv;
+  }`;
+const SUN_FS = `
+  ${FRAG_COMMON}
+  uniform vec3 uCold, uAcc, uSig;
+  varying float vA, vL, vGlyph;
+  void main(){
+    float a = glyphA(vGlyph, gl_PointCoord) * vA;
+    if (a < .01) discard;
+    gl_FragColor = vec4(vL > .9 ? uSig : vL > .28 ? uAcc : uCold * .6, a);
+  }`;
+
+/** The stretch of orbit a planet has just travelled, fading behind it. */
+const WAKE_VS = `
+  attribute float aK; varying float vK;
+  void main(){ vK = aK; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+const WAKE_FS = `
+  uniform float uAlpha; uniform vec3 uAcc; varying float vK;
+  void main(){ gl_FragColor = vec4(uAcc, pow(1. - vK, 1.6) * uAlpha); }`;
 
 /** Warp streaks: each tail is pushed down the view axis, so it projects as a ray. */
 const STREAK_VS = `
@@ -230,8 +271,19 @@ const lerp = THREE.MathUtils.lerp;
  * radius (px). The porthole's title moves right to make room (global.css, .rport). */
 const BADGE_X = 40;
 const BADGE_R = 18;
-/** A system's logo at its star (world units, before the system's own scale). */
-const LOGO_SIZE = 3.4;
+/** A system's badge has its logo inside, so its orbits reach wider. */
+const BADGE_SYS_R = 23;
+/** The sun's radius, and a planet's logo with the dark patch it clears (world units, before the
+ * system's own scale). */
+const SUN_R = 3.7;
+const LOGO_SIZE = 1.8;
+/** The usual lens (degrees), and the long one a system's porthole looks through: it flattens the
+ * perspective, so the near side of an orbit does not balloon. */
+const FOV = 50;
+const PORT_FOV = 20;
+/** How the porthole sees a system: the camera's polar angle, and the orbits' lean on screen. */
+const PORT_PH = 1.318;
+const LEAN = 0.2;
 /** The gravity well's length (s), galaxy to system. */
 const WELL = 1.9;
 
@@ -315,7 +367,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setClearColor(new THREE.Color(css('--bg') || '#07080b'), 1);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 3000);
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 3000);
   const atlas = glyphAtlas();
   const small = mobile();
 
@@ -324,6 +376,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     uPx: { value: renderer.getPixelRatio() },
     uAtlas: { value: atlas },
     uWarp: { value: 0 },
+    uZoom: { value: 1 },
+    uUnit: { value: 1 },
     uCold: { value: new THREE.Color('#d6dfeb') },
     uAcc: { value: new THREE.Color(css('--accent') || '#c8f051') },
     uSig: { value: new THREE.Color(css('--signal') || '#e6ff2e') },
@@ -624,58 +678,147 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     r: number;
     tilt: THREE.Euler;
     phase: number;
-    speed: number;
     pos: THREE.Vector3;
+    logo: THREE.Sprite;
+    loop: THREE.LineLoop;
+    /** The holder of its wake, turned to follow it. */
+    wake: THREE.Line;
   };
-  /** A logo drawn once into a square canvas (an SVG's own size can be tiny), as a sprite. */
-  const logoMats = new Map<string, THREE.SpriteMaterial>();
-  /** `mono`: a skill's logo as a silhouette in the accent, as in the hero's preview row. */
-  function logoSprite(src: string | undefined, mono = false): THREE.Sprite | null {
-    if (!src) return null;
-    let m = logoMats.get(src);
-    if (!m) {
-      const N = 256;
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = N;
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
-      logoMats.set(src, m);
+  /** A planet's logo, drawn once into a square canvas over a dark patch that keeps the orbits off
+   * it. Sized by area, so a wide logo is not a tiny one; without a logo, the label's initials. */
+  const logoMaps = new Map<string, THREE.CanvasTexture>();
+  function logoMap(label: string): THREE.CanvasTexture {
+    const src = config.icons[label];
+    const letters = config.orgs[label] ?? initials(label);
+    const key = src ?? `#${letters}`;
+    const known = logoMaps.get(key);
+    if (known) return known;
+    const N = 256;
+    const BOX = N * 0.72;
+    const square = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = N;
+      return c;
+    };
+    const canvas = square();
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    logoMaps.set(key, tex);
+    const paint = (mark: HTMLCanvasElement) => {
+      const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+      const bg = css('--bg') || '#07080b';
+      const patch = ctx.createRadialGradient(N / 2, N / 2, N * 0.34, N / 2, N / 2, N / 2);
+      patch.addColorStop(0, bg);
+      patch.addColorStop(1, `${bg}00`);
+      ctx.fillStyle = patch;
+      ctx.fillRect(0, 0, N, N);
+      ctx.drawImage(mark, 0, 0);
+      tex.needsUpdate = true;
+    };
+    const mark = square();
+    const ctx = mark.getContext('2d') as CanvasRenderingContext2D;
+    if (src) {
       const img = new Image();
       img.onload = () => {
-        const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
-        const k = (N * 0.84) / Math.max(img.naturalWidth || 1, img.naturalHeight || 1);
-        const w = (img.naturalWidth || 1) * k;
-        const h = (img.naturalHeight || 1) * k;
-        ctx.drawImage(img, (N - w) / 2, (N - h) / 2, w, h);
-        if (mono) {
+        const iw = img.naturalWidth || 1;
+        const ih = img.naturalHeight || 1;
+        const k = Math.min((BOX * 0.76) / Math.sqrt(iw * ih), BOX / Math.max(iw, ih));
+        ctx.drawImage(img, (N - iw * k) / 2, (N - ih * k) / 2, iw * k, ih * k);
+        if (mono.has(label)) {
           ctx.globalCompositeOperation = 'source-in';
           ctx.fillStyle = css('--accent') || '#c8f051';
           ctx.fillRect(0, 0, N, N);
         }
-        tex.needsUpdate = true;
+        paint(mark);
       };
       img.src = src;
+    } else {
+      const font = '600 104px "JetBrains Mono"';
+      const write = () => {
+        ctx.font = `${font}, monospace`;
+        ctx.fillStyle = css('--fg') || '#e9edf2';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(letters, N / 2, N / 2 + 6);
+        paint(mark);
+      };
+      void document.fonts.load(font).then(write, write);
     }
-    const sp = new THREE.Sprite(m);
-    sp.scale.setScalar(LOGO_SIZE);
-    sp.renderOrder = 10; // over the star's additive glow, so its colours stay its own
-    return sp;
+    return tex;
   }
+  const glow = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+    const g = ctx.createRadialGradient(64, 64, 22, 64, 64, 64);
+    g.addColorStop(0, '#fff');
+    g.addColorStop(1, '#fff0');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+
   let planets: Planet[] = [];
   let planetPts: THREE.Points | null = null;
-  let spokes: THREE.LineSegments | null = null;
-  function buildSystem(i: number, sys: GalaxySystem) {
-    for (const c of [...systemGroup.children]) {
-      systemGroup.remove(c);
-      if (
-        c instanceof THREE.Points ||
-        c instanceof THREE.LineSegments ||
-        c instanceof THREE.LineLoop
-      )
-        c.geometry.dispose();
+  /** The sun, its glow and its belt: what the closed porthole's badge has no room for. */
+  let sun = new THREE.Group();
+  let belt: THREE.Points | null = null;
+  /** The camera's azimuth the system was built to face; the porthole looks from there. */
+  let sysTh = 0;
+  /** The system's own clock: it holds still while a planet is pointed at. */
+  let sysTime = 0;
+  function clearSystem() {
+    systemGroup.traverse((o) => {
+      if (o instanceof THREE.Sprite) o.material.dispose();
+      else if (o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Mesh) {
+        o.geometry.dispose();
+        const m = o.material as THREE.Material;
+        m.dispose();
+        const at = materials.indexOf(m);
+        if (at >= 0) materials.splice(at, 1);
+      }
+    });
+    systemGroup.clear();
+  }
+  function buildSun(rnd: () => number) {
+    sun = new THREE.Group();
+    // an unlit ball under the glyphs hides what passes behind it
+    const ball = new THREE.Mesh(
+      new THREE.SphereGeometry(SUN_R * 0.97, 48, 32),
+      new THREE.MeshBasicMaterial({ color: '#090b0c' }),
+    );
+    const N = 760;
+    const pts: number[] = [];
+    for (let j = 0; j < N; j++) {
+      const y = 1 - (2 * (j + 0.5)) / N;
+      const q = Math.sqrt(1 - y * y) * SUN_R;
+      const a = j * Math.PI * (3 - Math.sqrt(5));
+      pts.push(Math.cos(a) * q, y * SUN_R, Math.sin(a) * q);
     }
+    const skin = new THREE.Points(
+      geo({
+        position: [pts, 3],
+        aGlyph: [Array.from({ length: N }, () => Math.floor(rnd() * GLYPHS.length)), 1],
+        aSeed: [Array.from({ length: N }, () => rnd()), 1],
+      }),
+      mat(SUN_VS, SUN_FS, { uCell: { value: 0.8 } }),
+    );
+    const halo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glow,
+        color: shared.uAcc.value,
+        opacity: 0.16,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    halo.scale.setScalar(SUN_R * 4);
+    sun.add(ball, halo, skin);
+  }
+  function buildSystem(i: number, sys: GalaxySystem) {
+    clearSystem();
     const D = detail(i);
     const orbit = orbitFor(
       ids[i] as string,
@@ -685,86 +828,115 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       (t) => config.tools[t] ?? t,
     );
     const rnd = rng(sys.label.length * 31 + i);
-    const logo = logoSprite(config.icons[sys.label], mono.has(sys.label));
-    // a system with a logo shows it at its star over the glow: a skill as a lime silhouette, an
-    // org in its own colours
-    systemGroup.add(
-      logo
-        ? sprite([0, 0, 0], [0], [30], [0], [1])
-        : sprite([0, 0, 0, 0, 0, 0], [glyphOf('</>'), 0], [9, 30], [1, 0], [1, 1]),
+    // the orbits lean on screen as the porthole sees them: a turn about the line of sight
+    sysTh = rig.th;
+    systemGroup.quaternion.setFromAxisAngle(
+      new THREE.Vector3(Math.cos(sysTh), 0, Math.sin(sysTh)),
+      -LEAN,
     );
-    if (logo) systemGroup.add(logo);
-    const belt = { p: [] as number[], g: [] as number[], s: [] as number[], c: [] as number[] };
-    for (let j = 0; j < 160; j++) {
+    buildSun(rnd);
+    const b = { p: [] as number[], g: [] as number[], s: [] as number[], c: [] as number[] };
+    for (let j = 0; j < 170; j++) {
       const t = rnd() * TAU;
-      const r = 2.6 + rnd() * 2;
-      belt.p.push(Math.cos(t) * r, (rnd() - 0.5) * 0.36, Math.sin(t) * r);
-      belt.g.push(Math.floor(rnd() * GLYPHS.length));
-      belt.s.push(rnd() < 0.55 ? 1.6 + rnd() * 0.8 : 0.5 + rnd() * 0.7);
-      belt.c.push(rnd() < 0.3 ? 1 : 0);
+      const r = SUN_R * (1.26 + rnd() * 0.26);
+      b.p.push(Math.cos(t) * r, (rnd() - 0.5) * 0.36, Math.sin(t) * r);
+      b.g.push(Math.floor(rnd() * GLYPHS.length));
+      b.s.push(rnd() < 0.55 ? 1.6 + rnd() * 0.8 : 0.5 + rnd() * 0.7);
+      b.c.push(rnd() < 0.3 ? 1 : 0);
     }
-    systemGroup.add(
-      sprite(
-        belt.p,
-        belt.g,
-        belt.s,
-        belt.g.map(() => 1),
-        belt.c,
-        { far: 400, alpha: 0.6 },
-      ),
+    belt = sprite(
+      b.p,
+      b.g,
+      b.s,
+      b.g.map(() => 1),
+      b.c,
+      { far: 400, alpha: 0.6 },
     );
+    systemGroup.add(sun, belt);
+    const phase = rnd() * TAU;
     planets = orbit.map((o, j) => {
-      const r = 6.5 + j * 3.3;
-      const tl = new THREE.Euler(rnd() - 0.5, rnd() * TAU, (rnd() - 0.5) * 0.7);
+      const r = 6.4 + j * 2.1;
+      const tilt = new THREE.Euler((rnd() - 0.5) * 0.09, 0, (rnd() - 0.5) * 0.09);
+      const holder = new THREE.Group();
+      holder.rotation.copy(tilt);
       const ring = new THREE.EllipseCurve(0, 0, r, r)
-        .getPoints(96)
-        .map((p) => new THREE.Vector3(p.x, 0, p.y).applyEuler(tl));
+        .getPoints(128)
+        .map((p) => new THREE.Vector3(p.x, 0, p.y));
       const loop = new THREE.LineLoop(
         new THREE.BufferGeometry().setFromPoints(ring),
-        lineMat(0.16),
+        lineMat(0.24),
       );
-      (uni(loop as unknown as THREE.LineSegments).uCol as THREE.IUniform).value = new THREE.Color(
-        '#9aa3b0',
+      const arc = Array.from({ length: 33 }, (_, n) => n / 32);
+      const wake = new THREE.Line(
+        geo({
+          position: [arc.flatMap((n) => [Math.cos(n * 1.1) * r, 0, -Math.sin(n * 1.1) * r]), 3],
+          aK: [arc, 1],
+        }),
+        mat(WAKE_VS, WAKE_FS, { uAlpha: { value: 0.8 } }),
       );
-      systemGroup.add(loop);
+      holder.add(loop, wake);
+      const logo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: logoMap(o.label),
+          transparent: true,
+          depthWrite: false,
+        }),
+      );
+      logo.renderOrder = 10; // over the orbits and the belt, so its patch keeps them off it
+      systemGroup.add(holder, logo);
       return {
         ...o,
         r,
-        tilt: tl,
-        phase: rnd() * TAU,
-        speed: 1.6 / (r / 7) ** 1.5,
+        tilt,
+        // one speed for all, evenly apart: no two logos ever end up on top of each other
+        phase: phase + (j * TAU) / orbit.length + (j % 2 ? 0.35 : 0),
         pos: new THREE.Vector3(),
+        logo,
+        loop,
+        wake,
       };
     });
     planetPts = sprite(
       planets.flatMap(() => [0, 0, 0]),
       planets.map(() => 0),
-      planets.map(() => 4.5),
+      planets.map(() => 10),
       planets.map(() => 0),
       planets.map(() => 0),
     );
     planetPts.frustumCulled = false;
-    spokes = new THREE.LineSegments(
-      geo({ position: [new Float32Array(planets.length * 6), 3] }),
-      lineMat(0.35),
-    );
-    spokes.frustumCulled = false;
-    systemGroup.add(planetPts, spokes);
+    systemGroup.add(planetPts);
     return orbit;
   }
-  function tickSystem(t: number) {
-    if (!planetPts || !spokes) return;
+  /** Moves the planets, and folds the system into the badge as the porthole closes (`k`): the
+   * sun gives way to the window's logo (or stays, small, without one) and the logos to dots. */
+  function tickSystem(k: number, hot: Planet | null) {
+    if (!planetPts || !belt) return;
     const a = planetPts.geometry.attributes.position as THREE.BufferAttribute;
-    const s = spokes.geometry.attributes.position as THREE.BufferAttribute;
+    const has = !!config.icons[state.sys?.label ?? ''];
+    sun.scale.setScalar(Math.max(0.001, has ? 1 - k : 1 + k * 0.7));
+    set(belt, 'uAlpha', 0.6 * (1 - k));
+    set(planetPts, 'uAlpha', k);
     planets.forEach((p, j) => {
-      const ang = p.phase + t * p.speed * 0.35;
+      const ang = p.phase + sysTime * 0.12;
       p.pos.set(Math.cos(ang) * p.r, 0, Math.sin(ang) * p.r).applyEuler(p.tilt);
       a.setXYZ(j, p.pos.x, p.pos.y, p.pos.z);
-      s.setXYZ(j * 2 + 1, p.pos.x, p.pos.y, p.pos.z);
+      p.wake.rotation.y = -ang;
+      p.logo.position.copy(p.pos);
+      p.pos.applyQuaternion(systemGroup.quaternion);
+      const on = p === hot;
+      // 0 on the far side of its orbit, 1 on the near one
+      const near = (p.pos.x * Math.cos(rig.th) + p.pos.z * Math.sin(rig.th)) / p.r / 2 + 0.5;
+      p.logo.scale.setScalar(Math.max(0.001, LOGO_SIZE * (on ? 1.18 : 1) * (1 - k)));
+      p.logo.material.opacity = on ? 1 : lerp(0.55, 1, near);
+      // pointed at by its link, it shows even behind the sun
+      p.logo.material.depthTest = !on;
+      const line = uni(p.loop as unknown as THREE.LineSegments);
+      (line.uAlpha as THREE.IUniform).value = on ? 0.75 : lerp(0.24, 0.6, k);
+      (line.uCol as THREE.IUniform).value = on ? shared.uAcc.value : ORBIT_COL;
     });
     a.needsUpdate = true;
-    s.needsUpdate = true;
   }
+  const ORBIT_COL = new THREE.Color('#9aa3b0');
 
   // ---------------------------------------------------------------- camera rig
   let W = 0;
@@ -779,7 +951,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     ox: 0,
     oy: 0,
   };
-  const goal = { r: HOME_R, ox: 0, oy: 0 };
+  const goal = { r: HOME_R, ox: 0, oy: 0, fov: FOV };
   const home = { r: HOME_R };
   const galView = () => (mobile() ? 170 : 95);
   const sysView = () => (mobile() ? 60 : 36);
@@ -828,6 +1000,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     measureStage();
     aim();
   }
+  const lensTan = () => Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const TAN = lensTan();
   function placeCamera() {
     const t = rig.target;
     const s = Math.sin(rig.ph);
@@ -837,6 +1011,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       t.z + rig.r * s * Math.sin(rig.th),
     );
     camera.lookAt(t);
+    const tan = lensTan();
+    shared.uZoom.value = TAN / tan;
+    shared.uUnit.value = (H * shared.uPx.value) / (2 * tan);
     camera.setViewOffset(W, H, rig.ox, rig.oy, W, H);
   }
 
@@ -1218,10 +1395,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         const el = document.createElement('div');
         el.className = 'planet';
         el.textContent = p.label;
-        withIcon(el, p.label);
-        const k = document.createElement('small');
-        k.textContent = ` // ${config.copy.kinds[p.kind]}`;
-        el.append(k);
         layer.append(el);
         tags.push({ el, kind: 'planet', p });
       }
@@ -1275,15 +1448,38 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   }
   // ---------------------------------------------------------------- reader window
   const dialog = root.querySelector('[data-reader]') as HTMLDialogElement;
+  /** The planet pointed at: on the scene, in the porthole, or through its link in the window. */
+  let hotPlanet: Planet | null = null;
+  let linked = '';
+  const AWAY = { x: -1e4, y: -1e4 };
+  let portPointer = AWAY;
+  /** Where a link inside the window leads in the universe, if it does. */
+  function routeOf(url: URL): Route | null {
+    // a tool chip (`/projects/?tool=llms`) is that tool's system in the stack galaxy
+    const tool = config.tools[url.searchParams.get('tool') ?? ''];
+    return tool
+      ? { sec: 'stack', sys: tool }
+      : routeOfLink(url.pathname, url.hash, config.base, config.projects);
+  }
+  const orbitRoute = (sec: SectionId, o: Orbit): Route => ({
+    sec: o.kind === 'project' ? 'projects' : o.kind === 'tool' ? 'stack' : sec,
+    sys: o.label,
+  });
   /** The route the window shows (its hash is in the URL while it is open). */
   let reading: Route | null = null;
   const reader = createReader(dialog, {
+    onPoint(url) {
+      linked = (url && routeOf(url)?.sys) || '';
+    },
+    onAim(e) {
+      portPointer = e ? local(e) : AWAY;
+    },
+    onPick() {
+      if (!hotPlanet) return;
+      goTo(orbitRoute(ids[state.sec] as SectionId, hotPlanet));
+    },
     follow(url) {
-      // a tool chip (`/projects/?tool=llms`) is that tool's system in the stack galaxy
-      const tool = config.tools[url.searchParams.get('tool') ?? ''];
-      const r = tool
-        ? { sec: 'stack' as const, sys: tool }
-        : routeOfLink(url.pathname, url.hash, config.base, config.projects);
+      const r = routeOf(url);
       if (!r) return false;
       goTo(r);
       return true;
@@ -1332,7 +1528,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     // every window opens its head onto its system or its galaxy (the frame loop keeps it in view)
     // a galaxy's disc is too faint for a badge: its bullet stands in once the porthole closes
     const port = r.sys
-      ? { kicker: `${name} · ${config.copy.kinds[kind]}` }
+      ? {
+          kicker: `${name} · ${config.copy.kinds[kind]}`,
+          system: true,
+          logo: config.icons[r.sys] ? iconEl(config.icons[r.sys] as string, mono.has(r.sys)) : null,
+        }
       : { kicker: galaxyKicker(detail(i).systems.length, config.copy), mark: config.marks[i] };
     const view = { crumb, title, up: !!r.sys, href, port };
     if (r.sec === 'about') {
@@ -1388,16 +1588,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         const ul = document.createElement('ul');
         ul.className = 'rows';
         for (const o of orbit) {
-          const to: Route =
-            o.kind === 'project'
-              ? { sec: 'projects', sys: o.label }
-              : o.kind === 'tool'
-                ? { sec: 'stack', sys: o.label }
-                : { sec: r.sec, sys: o.label };
           const li = document.createElement('li');
           const a = el('a', o.label);
           withIcon(a, o.label);
-          a.href = toHash(to);
+          a.href = toHash(orbitRoute(r.sec, o));
           li.append(a, el('span', config.copy.kinds[o.kind]));
           ul.append(li);
         }
@@ -1862,34 +2056,62 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   resize();
   rig.oy = goal.oy;
 
-  /** Frames the system in the reader's porthole: centred in it and sized to it while it is
-   * open, a badge at its left end once reading has closed it. */
-  const TAN = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  /** Frames what the reader's porthole looks onto: a galaxy centred in it and sized to it, a
+   * system close up at its right end (`sunAt`). Reading closes either into a badge at its left. */
   function framePort({ rect, k, ride }: Porthole) {
     const h = hero.getBoundingClientRect();
-    // the porthole's rect rides up with the window as it opens, so the system follows it
-    const x = lerp(rect.left + rect.width / 2, rect.left + BADGE_X, k) - h.left;
-    const y = rect.top + rect.height * lerp(PORT_Y, 0.5, k) - h.top;
-    // the outer orbit's radius on screen: from its size where it landed to the porthole's
-    // a galaxy is framed by its disc, seen tilted (about half as tall as it is wide); a system
-    // by its outer orbit
     const gal = state.lv === 1;
-    const R = gal ? DET_R : (planets.at(-1)?.r ?? 8);
+    const at = gal ? { x: 0.5, y: PORT_Y, r: 0 } : sunAt(rect.width, rect.height);
+    // the porthole's rect rides up with the window as it opens, so the system follows it; what
+    // landed on the screen's centre drifts sideways to its place on the way
+    const go = centred ? ride : 1;
+    const open = lerp(innerWidth / 2, rect.left + rect.width * at.x, go);
+    const x = lerp(open, rect.left + BADGE_X, k) - h.left;
+    const y = rect.top + rect.height * lerp(at.y, 0.5, k) - h.top;
+    // R: what the size is measured by (world units). A galaxy is framed by its disc, seen tilted
+    // (about half as tall as it is wide); a system by its sun, so its orbits run off the frame.
+    const R = gal ? DET_R : SUN_R;
+    const badge = gal ? BADGE_R : (BADGE_SYS_R * SUN_R) / (planets.at(-1)?.r ?? 8);
     const landed = (R * H) / (2 * (gal ? galView() : sysView()) * TAN);
-    const open = gal
-      ? Math.min(rect.width * 0.38, rect.height * 0.7)
-      : Math.min(rect.height * 0.68, rect.width * 0.34);
-    const fit = lerp(open, BADGE_R, k);
-    const px = centred ? lerp(landed, fit, ride) : fit;
-    goal.r = (R * H) / (2 * px * TAN);
+    const size = gal ? Math.min(rect.width * 0.38, rect.height * 0.7) : at.r;
+    const px = lerp(lerp(landed, size, go), badge, k);
+    // a system is seen through a long lens, from its own side
+    if (!gal) goal.fov = lerp(FOV, PORT_FOV, go * (1 - k));
+    const riding = centred && ride < 1;
+    if (riding) camera.fov = goal.fov;
+    goal.r = (R * H) / (2 * px * Math.tan(THREE.MathUtils.degToRad(goal.fov / 2)));
     goal.ox = W / 2 - x;
     goal.oy = H / 2 - y;
     // the ride is one move with the window's: the camera keeps to it, not after it
-    if (centred && ride < 1) {
+    if (riding) {
       rig.r = goal.r;
       rig.ox = goal.ox;
       rig.oy = goal.oy;
     }
+  }
+  /** The planet pointed at: by its link in the window, else the nearest one to the pointer. */
+  function pointed(port: Porthole | null): Planet | null {
+    if (state.lv !== 2 || anim || (port && port.k > 0.1)) return null;
+    const named = port && linked && planets.find((p) => p.label === linked);
+    if (named) return named;
+    const at = port ? portPointer : dragging ? AWAY : pointer;
+    const c = project(systemGroup.position);
+    const e = project(tmp.copy(systemGroup.position).addScaledVector(right, SUN_R));
+    const depth = camera.position.distanceTo(systemGroup.position);
+    let near: Planet | null = null;
+    let nd = 32;
+    for (const p of planets) {
+      tmp.copy(p.pos).add(systemGroup.position);
+      const s = project(tmp);
+      const d = Math.hypot(s.x - at.x, s.y - at.y);
+      const behind =
+        camera.position.distanceTo(tmp) > depth && Math.hypot(s.x - c.x, s.y - c.y) < e.x - c.x;
+      if (d < nd && !behind) {
+        nd = d;
+        near = p;
+      }
+    }
+    return near;
   }
 
   function frame(now: number) {
@@ -1902,7 +2124,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     // the jumps play clean: the name and the overlay text step aside until the camera lands
     hero.classList.toggle('is-moving', anim !== null);
     const port = state.lv >= 1 && !anim ? reader.port : null;
+    goal.fov = FOV;
     if (port) framePort(port);
+    const sysPort = !!port && state.lv === 2;
 
     if (anim) {
       anim.t = Math.min(1, anim.t + Math.min(0.25, raw) / anim.dur);
@@ -1920,7 +2144,12 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         rig.ph = THREE.MathUtils.clamp(rig.ph + rig.vp, 0.35, 2.75);
         rig.vt *= 0.94;
         rig.vp *= 0.94;
-        if (!reduce && Math.abs(rig.vt) < 0.0004)
+        if (sysPort) {
+          // back to the side the porthole sees the system from
+          const e = reduce ? 1 : 1 - 0.01 ** dt;
+          rig.th += Math.atan2(Math.sin(sysTh - rig.th), Math.cos(sysTh - rig.th)) * e;
+          rig.ph += (PORT_PH - rig.ph) * e;
+        } else if (!reduce && Math.abs(rig.vt) < 0.0004)
           rig.th += dt * (state.lv === 0 ? 0.03 : state.lv === 1 ? 0.012 : 0.03);
       }
       // the porthole follows the reader's scroll, so the camera follows it closely
@@ -1929,6 +2158,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       if (state.lv === 1 && !reduce) galTime += dt;
     }
     const k = reduce ? 1 : 1 - (port ? 0.0004 : 0.03) ** dt;
+    camera.fov += (goal.fov - camera.fov) * k;
     rig.ox += (goal.ox - rig.ox) * k;
     rig.oy += (goal.oy - rig.oy) * k;
     placeCamera();
@@ -2108,14 +2338,16 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       }
     }
     if (systemGroup.visible) {
-      tickSystem(time);
+      if (!reduce && !hotPlanet) sysTime += dt;
+      hotPlanet = pointed(port);
+      tickSystem(sysPort ? (port?.k ?? 0) : 0, hotPlanet);
+      dialog.classList.toggle('aimed', !!hotPlanet);
       const s = systemGroup.scale.x;
       for (const t of tags) {
         if (t.kind !== 'planet' || !t.p) continue;
         tmp.copy(t.p.pos).multiplyScalar(s).add(systemGroup.position);
-        put(t.el, tmp, 'translate(10px, -50%)');
-        // a closed porthole is a badge: no names
-        t.el.style.opacity = (sm(0.6, 1, s) * (port ? 1 - sm(0.1, 0.5, port.k) : 1)).toFixed(3);
+        put(t.el, tmp, 'translate(-50%, calc(-100% - 26px))');
+        t.el.classList.toggle('on', t.p === hotPlanet);
       }
     }
     canvas.style.cursor = dragging
@@ -2163,10 +2395,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       sizeRo.disconnect();
       cancelAnimationFrame(raf);
       for (const m of materials) m.dispose();
-      for (const m of logoMats.values()) {
-        m.map?.dispose();
-        m.dispose();
-      }
+      for (const t of logoMaps.values()) t.dispose();
+      glow.dispose();
       renderer.dispose();
       atlas.dispose();
     },

@@ -143,6 +143,15 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   const port = reader.locator('[data-reader-port]');
   await expect(port).toBeVisible();
   await expect(port.locator('[data-port-title]')).toHaveText('llms');
+  // the logo is a small mark by the kicker, and a planet's name shows while its row is pointed at
+  await expect(port.locator('[data-port-logo] .ic')).toBeVisible();
+  const planet = page.locator('.layer .planet', { hasText: 'mcp' });
+  await expect(planet).toHaveCSS('opacity', '0');
+  await reader.locator('.rows a', { hasText: 'mcp' }).hover();
+  await expect(planet).toHaveClass(/\bon\b/);
+  await expect(planet).toHaveCSS('opacity', '1');
+  await page.mouse.move(2, 2);
+  await expect(planet).not.toHaveClass(/\bon\b/);
   // it opened from the screen's centre, where the system landed, and rode up to its place
   const ride = await reader.evaluate((d) => Number.parseFloat(d.style.getPropertyValue('--d')));
   expect(ride).toBeGreaterThan(0);
