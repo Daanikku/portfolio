@@ -23,8 +23,9 @@ export type ReaderView = {
   /** The fallback page behind "open as a page"; none for contact, which has no page. */
   href?: string;
   /** Its head is a porthole onto the system or galaxy, under this kicker; `mark`: a galaxy's
-   * bullet, its badge once reading has closed the porthole. */
-  port?: { kicker: string; mark?: string };
+   * bullet, its badge once reading has closed the porthole. A `system` is seen close up, and
+   * its `logo` is a small mark by the kicker that becomes the badge. */
+  port?: { kicker: string; mark?: string; system?: boolean; logo?: HTMLElement | null };
 };
 
 /** The porthole while a system's window is open: where it is, how far reading has closed it
@@ -32,8 +33,13 @@ export type ReaderView = {
  * opened (0 to 1, eased; 1 once open). The scene frames the system in it. */
 export type Porthole = { rect: DOMRect; k: number; ride: number };
 
-/** How far down the porthole the system sits (its centre, as a share of the porthole). */
+/** How far down the porthole a galaxy sits (its centre, as a share of the porthole). */
 export const PORT_Y = 0.42;
+/** Where a system's sun sits in its porthole (shares of it) and its radius (px): close up at the
+ * right end, higher on a phone, where the title is under it (docs/mockups/r-system-head.html, B). */
+export function sunAt(w: number, h: number) {
+  return { x: 0.72, y: w < 640 ? 0.42 : 0.54, r: Math.min(h * 0.373, w * 0.16) };
+}
 /** A system's window opens in one move (global.css, .reader.port): its line is drawn through
  * the system for RIDE_DELAY ms, then parts over RIDE ms while the porthole rides up from the
  * line to its place, on the travel curve. */
@@ -79,6 +85,11 @@ export function createReader(
     follow(url: URL): boolean;
     onClose(quiet: boolean): void;
     onUp(): void;
+    /** A link inside the window is pointed at or focused (null: no longer). */
+    onPoint(url: URL | null): void;
+    /** The pointer moves over the porthole (null: it left), and picks what it is on. */
+    onAim(e: PointerEvent | null): void;
+    onPick(): void;
   },
 ): Reader {
   const copy = JSON.parse(dialog.dataset.copy ?? '{}') as ReaderCopy;
@@ -191,7 +202,19 @@ export function createReader(
     dialog.style.setProperty('--k', v.toFixed(3));
     cut();
   }
-  new ResizeObserver(cut).observe(dialog);
+  /** A long name steps down in size until it leaves its system's sun clear. */
+  function fitTitle() {
+    dialog.style.removeProperty('--ts');
+    if (!dialog.classList.contains('sys') || k > 0) return;
+    const title = portEl.querySelector('[data-port-title]') as HTMLElement;
+    const size = Number.parseFloat(getComputedStyle(title).fontSize);
+    const fit = title.clientWidth / title.scrollWidth;
+    if (fit < 1) dialog.style.setProperty('--ts', `${Math.max(26, Math.floor(size * fit))}px`);
+  }
+  new ResizeObserver(() => {
+    cut();
+    fitTitle();
+  }).observe(dialog);
   body.addEventListener(
     'scroll',
     () => {
@@ -234,11 +257,17 @@ export function createReader(
     crumb.style.setProperty('--n', String(crumb.textContent?.length ?? 0));
     up.hidden = !view.up;
     dialog.classList.toggle('port', !!view.port);
+    dialog.classList.toggle('sys', !!view.port?.system);
     portEl.hidden = !view.port;
     if (view.port) {
       (portEl.querySelector('[data-port-kicker]') as HTMLElement).textContent = view.port.kicker;
       (portEl.querySelector('[data-port-title]') as HTMLElement).textContent = view.title;
       (portEl.querySelector('[data-port-mark]') as HTMLElement).textContent = view.port.mark ?? '';
+      const logo = portEl.querySelector('[data-port-logo]') as HTMLElement;
+      logo.replaceChildren(...(view.port.logo ? [view.port.logo] : []));
+      dialog.classList.toggle('has-logo', !!view.port.logo);
+      o.onPoint(null);
+      o.onAim(null);
     }
     pageLink.hidden = !view.href;
     pageLink.href = view.href ?? '/';
@@ -257,12 +286,14 @@ export function createReader(
       if (view.port) {
         // the porthole starts its ride on the window's line, at its middle
         const w = rwin.getBoundingClientRect();
-        const rest = w.top + portEl.offsetTop + portEl.offsetHeight * PORT_Y;
+        const at = view.port.system ? sunAt(portEl.offsetWidth, portEl.offsetHeight).y : PORT_Y;
+        const rest = w.top + portEl.offsetTop + portEl.offsetHeight * at;
         dialog.style.setProperty('--d', `${Math.round(w.top + w.height / 2 - rest)}px`);
         requestAnimationFrame(track);
       }
     }
     setK(0);
+    fitTitle();
     body.focus({ preventScroll: true });
     void fill(view, n);
   }
@@ -312,6 +343,17 @@ export function createReader(
   });
   dialog.querySelector('[data-reader-close]')?.addEventListener('click', () => close());
   up.addEventListener('click', () => o.onUp());
+  const point = (e: Event) => {
+    const a = (e.target as Element).closest?.('a[href]') as HTMLAnchorElement | null;
+    const url = a && new URL(a.href, location.href);
+    o.onPoint(url && url.origin === location.origin ? url : null);
+  };
+  for (const type of ['pointerover', 'focusin']) body.addEventListener(type, point);
+  for (const type of ['pointerleave', 'focusout'])
+    body.addEventListener(type, () => o.onPoint(null));
+  portEl.addEventListener('pointermove', (e) => o.onAim(e));
+  portEl.addEventListener('pointerleave', () => o.onAim(null));
+  portEl.addEventListener('click', () => o.onPick());
   body.addEventListener('click', (e) => {
     const a = (e.target as Element).closest?.('a[href]') as HTMLAnchorElement | null;
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.hasAttribute('download')) return;

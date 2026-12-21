@@ -11,6 +11,7 @@ import {
   GLYPHS,
   galaxyCenters,
   grouped,
+  initials,
   labelY,
   orbitFor,
   SHELL_R,
@@ -127,6 +128,13 @@ describe('systems', () => {
     expect(f).toHaveLength(13);
     expect(f[0]).toEqual([0, 0, 0]);
     expect(f[12]?.map((v) => Math.round(v))).toEqual([60, 10, -20]);
+  });
+});
+
+describe('initials', () => {
+  it('stands two letters in for a missing logo', () => {
+    expect(initials('crispness-model')).toBe('CM');
+    expect(initials('heim')).toBe('HE');
   });
 });
 
