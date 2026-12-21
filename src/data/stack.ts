@@ -2,9 +2,11 @@
 // meta line and the project filter (`/projects?tool=<id>`) all read it, so a tool has one id.
 
 export type Area = 'ai' | 'ml' | 'backend' | 'code' | 'tools';
-/** `icon`: the file in public/icons (without `.svg`). A brand's real logo in its own colours;
- * a concept with no logo (llms, agents, rag) or a tool with none in a licensed set (pygame)
- * takes a Lucide glyph. Fetched with the taste-skill icons.mjs; sources in icons-credits.json. */
+/** `icon`: the file in public/icons (without `.svg`). A brand's real logo, or a concept with no
+ * logo (llms, agents, rag) or a tool with none in a licensed set (pygame) a Lucide glyph. The
+ * site draws it as a one-colour silhouette (a CSS mask), so a logo whose details are drawn in
+ * white on a filled shape uses its `-mono` file, where those details are holes. Fetched with the
+ * taste-skill icons.mjs; sources in icons-credits.json. */
 export type Tool = { id: string; label: string; area: Area; icon: string };
 
 export const AREAS: Area[] = ['ai', 'ml', 'backend', 'code', 'tools'];
@@ -17,18 +19,18 @@ export const TOOLS: Tool[] = [
   { id: 'scikit-learn', label: 'scikit-learn', area: 'ml', icon: 'scikitlearn' },
   { id: 'pandas', label: 'pandas', area: 'ml', icon: 'pandas-icon' },
   { id: 'numpy', label: 'numpy', area: 'ml', icon: 'numpy' },
-  { id: 'matplotlib', label: 'matplotlib', area: 'ml', icon: 'matplotlib-icon' },
+  { id: 'matplotlib', label: 'matplotlib', area: 'ml', icon: 'matplotlib-mono' },
   { id: 'nestjs', label: 'nestjs', area: 'backend', icon: 'nestjs' },
   { id: 'odoo', label: 'odoo', area: 'backend', icon: 'odoo' },
   { id: 'python', label: 'python', area: 'code', icon: 'python' },
-  { id: 'typescript', label: 'typescript', area: 'code', icon: 'typescript' },
-  { id: 'csharp', label: 'c#', area: 'code', icon: 'c-sharp' },
+  { id: 'typescript', label: 'typescript', area: 'code', icon: 'typescript-mono' },
+  { id: 'csharp', label: 'c#', area: 'code', icon: 'c-sharp-mono' },
   { id: 'git', label: 'git', area: 'tools', icon: 'git' },
   { id: 'aws', label: 'aws', area: 'tools', icon: 'aws' },
   { id: 'linux', label: 'linux', area: 'tools', icon: 'linux-tux' },
   { id: 'unity', label: 'unity', area: 'tools', icon: 'unity' },
   { id: 'pygame', label: 'pygame', area: 'tools', icon: 'gamepad-2' },
-  { id: 'shell', label: 'shell', area: 'tools', icon: 'bash' },
+  { id: 'shell', label: 'shell', area: 'tools', icon: 'bash-mono' },
 ];
 
 /** Values a project's `stack` may use that name a listed tool another way. */

@@ -23,7 +23,7 @@ const href = (id: string) => `${localizePath('/projects', locale)}?tool=${encode
       return (
         <li>
           <a class="chip" href={href(t.id)} data-tool={t.id}>
-            {src && <Logo src={src} size={tiles ? 'lg' : 'sm'} />}
+            {src && <Logo src={src} mono size={tiles ? 'lg' : 'sm'} />}
             <span>{t.label}</span>
           </a>
         </li>

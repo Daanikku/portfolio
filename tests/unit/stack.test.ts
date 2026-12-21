@@ -45,7 +45,7 @@ describe('stack', () => {
   it('gives every tool a logo file in public/icons', () => {
     for (const t of TOOLS) expect(existsSync(`public/icons/${t.icon}.svg`), t.id).toBe(true);
     expect(toolIcon('Python')).toBe('/icons/python.svg');
-    expect(toolIcon('C#')).toBe('/icons/c-sharp.svg');
+    expect(toolIcon('C#')).toBe('/icons/c-sharp-mono.svg');
     expect(toolIcon('cobol')).toBeUndefined();
   });
 

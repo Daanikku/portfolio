@@ -626,6 +626,12 @@ body.home {
   object-fit: contain;
   flex: none;
 }
+/* a skill's logo: a lime silhouette, like the preview row (.lbl-x) */
+.ic-mono {
+  display: inline-block;
+  background: var(--accent);
+  mask: var(--i) center / contain no-repeat;
+}
 .layer .planet .ic {
   width: 14px;
   height: 14px;
@@ -1788,6 +1794,19 @@ main > .page-top {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+/* a skill's logo as a lime silhouette, like the hero's preview row (.lbl-x): it stands out from
+   its grey name, which joins it when the chip lights */
+.logo-mono {
+  display: inline-grid;
+  place-items: center;
+}
+.logo-mono::before {
+  content: "";
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  mask: var(--i) center / contain no-repeat;
 }
 .logo-sm {
   --s: 18px;
