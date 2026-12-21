@@ -592,13 +592,13 @@ test.describe('reader window', () => {
     await pickGalaxy(page, 'about');
     const go = page.locator('#p-about a.go');
     await expect(go).toBeVisible();
-    // the galaxy already rests on the screen's centre, so its window lifts it straight up
+    // the galaxy rests on the centre of the sky its panel leaves free
     const nameX = async () => {
       const b = await page.locator('.layer .gcore').boundingBox();
       return b ? b.x + b.width / 2 : 0;
     };
     await expect
-      .poll(async () => Math.abs((await nameX()) - (page.viewportSize()?.width ?? 0) / 2))
+      .poll(async () => Math.abs((await nameX()) - ((page.viewportSize()?.width ?? 0) - 440) / 2))
       .toBeLessThan(3);
     await go.click();
     const reader = page.locator('dialog[data-reader]');
@@ -915,14 +915,15 @@ test.describe('resilience', () => {
     await page.goto('/en/');
     await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
     await pickGalaxy(page, 'stack');
-    // the camera eases in, so allow one unit either side (software GL is slow under load)
+    // the camera eases in, so allow one unit either side (software GL is slow under load);
+    // it stands back from 95 and 190 because it looks through a longer lens (GAL_LENS, 1.74)
     const r = () => page.locator('[data-constellation]').evaluate((el) => Number(el.dataset.r));
     await expect
-      .poll(async () => Math.abs((await r()) - 95), { timeout: 10_000 })
+      .poll(async () => Math.abs((await r()) - 165), { timeout: 10_000 })
       .toBeLessThanOrEqual(1);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect
-      .poll(async () => Math.abs((await r()) - 170), { timeout: 10_000 })
+      .poll(async () => Math.abs((await r()) - 331), { timeout: 10_000 })
       .toBeLessThanOrEqual(1);
   });
 

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T · Galaxias dentro de las secciones</title>
+<!-- Throwaway sketch: four looks for a section's galaxy, plus today's. Not production code.
+     State lives in the hash: #B-stack-espectro (variant, section, palette). -->
+<style>
+@font-face{font-family:"JetBrains Mono";src:url("../../public/fonts/jetbrains-mono-latin.woff2") format("woff2");font-weight:100 800}
+@font-face{font-family:"Instrument Sans";src:url("../../public/fonts/instrument-sans-latin.woff2") format("woff2");font-weight:400 700;font-stretch:75% 100%}
+@font-face{font-family:"Inter";src:url("../../public/fonts/inter-latin.woff2") format("woff2");font-weight:100 900}
+:root{--bg:#07080b;--surface:#0c0e12;--surface-2:#12151b;--fg:#e9edf2;--muted:#9aa3b0;--dim:#7a8392;--border:#1b1f27;--accent:#c8f051;--mono:"JetBrains Mono",monospace;--display:"Instrument Sans",sans-serif;--bar:64px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);overflow:hidden;font:14px/1.5 var(--mono)}
+button{font:inherit;color:inherit;cursor:pointer}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab}
+header{position:fixed;top:0;left:0;right:0;z-index:12;display:flex;justify-content:space-between;padding:18px 32px;pointer-events:none}
+header nav{display:flex;gap:26px}
+header b{font-weight:600}
+.layer{position:fixed;inset:0;z-index:3;pointer-events:none}
+.layer>*{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform}
+.sys{display:inline-flex;align-items:center;gap:8px;padding:9px 14px 9px 10px;font:13px/1 var(--mono);color:var(--fg);background:var(--surface-2);border:1px solid color-mix(in srgb,var(--fg) 14%,transparent);border-radius:999px;pointer-events:auto;transition:color .2s,border-color .2s,box-shadow .2s}
+.guard .sys{border-color:color-mix(in srgb,var(--fg) 34%,transparent);box-shadow:0 0 0 5px color-mix(in srgb,var(--bg) 72%,transparent)}
+.sys::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.sys.cat::before{width:7px;height:7px;border-radius:1px;background:none;border:1.5px solid var(--accent)}
+.sys small{font-size:11px;color:var(--dim)}
+.sys:is(:hover,:focus-visible){color:var(--accent);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 0 6px color-mix(in srgb,var(--bg) 72%,transparent);outline:none}
+.gcore{font:600 clamp(28px,2.6vw,40px)/.9 var(--display);font-stretch:78%;letter-spacing:.03em;text-transform:uppercase;text-shadow:0 0 18px var(--bg),0 0 6px var(--bg)}
+.gcore small{display:block;margin-top:10px;font:12px/1 var(--mono);letter-spacing:0;text-transform:none;text-align:center;color:var(--accent)}
+.panel{position:fixed;top:0;right:0;bottom:var(--bar);z-index:9;width:min(440px,100vw);padding:140px 36px 36px;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(14px);border-left:1px solid var(--border)}
+.panel .back{position:absolute;top:84px;left:36px;font-size:12px;color:var(--muted);background:none;border:1px solid var(--border);padding:10px 12px}
+.panel h2{margin:0 0 18px;font:600 40px/1 var(--display);font-stretch:78%;text-transform:uppercase}
+.panel p{margin:0 0 18px;color:var(--muted);font-family:Inter,sans-serif}
+.panel ul{list-style:none;margin:0;padding:0;font-size:13px}
+.panel li{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)}
+.panel li span:last-child{color:var(--muted)}
+.tools{position:fixed;left:0;right:0;bottom:0;z-index:20;height:var(--bar);display:flex;align-items:center;gap:12px;padding:0 14px;background:var(--surface);border-top:1px solid var(--border);font-size:11.5px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.tools div{display:flex}
+.tools button{background:none;border:1px solid var(--border);margin-left:-1px;padding:9px 8px;color:var(--muted);transition:color .15s}
+.tools button:hover{color:var(--fg)}
+.tools button[aria-pressed=true]{color:#0a0b0e;background:var(--accent);border-color:var(--accent)}
+.tools button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+#fps{margin-left:auto;color:var(--dim)}
+@media(max-width:767px){header nav{display:none}.panel{top:auto;height:34vh;padding:20px;width:100%;border-left:0;border-top:1px solid var(--border);overflow:hidden}.panel .back{display:none}.panel h2{font-size:26px;margin-bottom:8px}}
+</style>
+</head>
+<body class="guard">
+<canvas id="gl" aria-hidden="true"></canvas>
+<header><b>daniel cardona</b><nav><span>/proyectos</span><span>/experiencia</span><span>/sobre mí</span><span>/contacto</span></nav><span>en / <b>es</b></span></header>
+<div class="layer" id="layer"></div>
+<section class="panel" id="panel"></section>
+<div class="tools" id="tools"><div data-k="v"></div><div data-k="s"></div><div data-k="p"></div><div data-k="f"></div><div data-k="g"></div><span id="fps"></span></div>
+
+<!-- built from t-assets/galaxies.src.js (three.js inside), so it opens without a server or network -->
+<script src="t-assets/galaxies.js"></script>
+</body>
+</html>

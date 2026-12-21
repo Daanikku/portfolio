@@ -48,8 +48,10 @@ export const GLYPHS: readonly string[] = [
 
 export type Vec = [number, number, number];
 
-/** How far each arm winds from the core to its tip, in radians. */
-export const ARM_WIND = 2.9;
+/** How far each arm winds from the core to its tip, in radians: half a turn. */
+export const ARM_WIND = Math.PI;
+/** How fast a galaxy turns (radians a second). */
+export const ARM_SPIN = 0.035;
 /** Radius of the shell the galaxies sit on, around the name at the origin. */
 export const SHELL_R = 68;
 
@@ -63,10 +65,11 @@ export function rng(seed: number): () => number {
 
 /**
  * A point on arm `arm` of `arms`, `u` from the core (0) to the tip (1), on a disc of radius `R`
- * in the xz plane. Inner stars turn faster (`t` is seconds), a poetic differential rotation.
+ * in the xz plane. It turns as one piece (`t` is seconds): were the inner stars faster, the arms
+ * would straighten and then wind backwards, and an arm is a category, so it has to keep its shape.
  */
 export function spiral(arm: number, arms: number, u: number, R: number, t: number): Vec {
-  const th = (arm * Math.PI * 2) / arms + u * ARM_WIND + t * 0.06 * (1.5 - u);
+  const th = (arm * Math.PI * 2) / arms + u * ARM_WIND + t * ARM_SPIN;
   const r = R * (0.05 + 0.95 * u);
   return [Math.cos(th) * r, 0, Math.sin(th) * r];
 }

@@ -54,13 +54,17 @@ describe('spiral', () => {
     expect(Math.abs(Math.cos(turn))).toBeLessThan(1e-9);
   });
 
-  it('turns the inner stars faster than the outer ones', () => {
+  it('turns as one piece, so the arms keep their shape however long it turns', () => {
     const angle = (u: number, t: number) => {
       const [x, , z] = spiral(0, 2, u, 10, t);
       return Math.atan2(z, x);
     };
-    const d = (u: number) => Math.abs(angle(u, 1) - angle(u, 0));
-    expect(d(0.1)).toBeGreaterThan(d(0.9));
+    const turned = (u: number, t: number) => {
+      const d = angle(u, t) - angle(u, 0);
+      return Math.atan2(Math.sin(d), Math.cos(d));
+    };
+    expect(turned(0.1, 1)).toBeGreaterThan(0);
+    for (const t of [1, 48, 600]) expect(turned(0.1, t)).toBeCloseTo(turned(0.9, t), 6);
   });
 });
 

@@ -1,3 +1,17 @@
+# La galaxia de una sección, con los brazos como categorías — decisión (2026-12-21)
+
+**Elegido:** versión 1, "Fiel" (`u-galaxy-arms.html`), centrada en el área libre. Es la galaxia de siempre, algo más grande y estable.
+
+- Los brazos son categorías, así que conservan su forma: la galaxia gira como una sola pieza. Antes las estrellas de dentro iban más rápido y a los 48 s los brazos quedaban rectos.
+- Radio 45 (antes 40), símbolos un 50 % mayores y 850 por brazo, para que una galaxia de cinco brazos sea tan densa como una de dos.
+- Se mira con una lente más larga (30°), para que el brazo de delante no se salga de la pantalla.
+- Descansa en el centro del cielo que deja libre el panel, en todos los tamaños. Al abrir su ventana se desliza al centro de la pantalla.
+- Las estrellas se atenúan junto a los botones, el nombre de la sección y los de los brazos.
+- Las galaxias pequeñas del inicio no cambian.
+- Descartadas: 2 (nombres grandes al final del brazo) y 3 (un símbolo por brazo). También las cuatro de `t-galaxies.html` (espiral densa, agujero negro, código legible y una forma por sección): demasiado cargadas.
+
+---
+
 # Inicio sin tarjeta — decisión (2026-12-21)
 
 **Elegido:** variante A, "Firma" (`s-home-name-role.html`), con el rol en una sola línea.
