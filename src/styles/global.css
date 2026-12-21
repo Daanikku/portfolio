@@ -334,6 +334,9 @@ body.home {
     0 0 14px var(--bg),
     0 0 6px var(--bg);
   pointer-events: auto;
+  /* a drag that starts on a name turns the universe (scene.ts) */
+  touch-action: pan-y;
+  user-select: none;
   transform: translate(-50%, -50%) scale(var(--s, 1));
   opacity: var(--o, 1);
 }
@@ -375,47 +378,77 @@ body.home {
 .lbl[data-done] .mk {
   border-color: var(--accent);
 }
-/* hover card: up to three symbols (or names) of the section in a row, under its galaxy */
+/* what a galaxy holds, round it while it is pointed at: each element a symbol and its name, put in
+   its place from the label's own centre (preview.ts) */
 .lbl-x {
   display: none;
 }
 .hero[data-ready] .lbl-x {
   position: absolute;
   left: 0;
-  /* --dy is how far under the label its galaxy ends; --dx keeps a wide row on screen (scene.ts) */
-  top: var(--dy, 20px);
-  z-index: 3;
-  display: flex;
-  gap: 6px;
-  transform: translate(calc(-50% + var(--dx, 0px)), -4px);
-  opacity: 0;
+  top: 0;
+  display: block;
   pointer-events: none;
-  transition:
-    opacity 0.2s,
-    transform 0.2s;
 }
-.lbl-x i {
+.sat {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+.sat i {
+  position: absolute;
+  left: -17px;
+  top: -17px;
   display: grid;
   place-items: center;
+  min-width: 34px;
   height: 34px;
   font: normal 11px / 1 var(--font-mono);
-  white-space: nowrap;
   color: var(--accent);
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-  padding: 0 7px;
 }
 /* the file is only a shape: the colour is the accent */
-.lbl-x .ic::before {
+.sat .ic::before {
   content: "";
   width: 18px;
   height: 18px;
   background: var(--accent);
   mask: var(--i) center / contain no-repeat;
 }
-.hero[data-ready]:not(.is-open) .lbl.hot + .lbl-x {
-  opacity: 1;
-  transform: translate(calc(-50% + var(--dx, 0px)), 0);
+/* set like an arm's name (.layer .arm) */
+.sat b {
+  position: absolute;
+  left: 0;
+  top: 20px;
+  width: max-content;
+  max-width: 132px;
+  padding: 2px 5px;
+  font: 600 11px / 1.2 var(--display);
+  font-stretch: 82%;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--fg);
+  text-shadow:
+    0 0 14px var(--bg),
+    0 0 6px var(--bg),
+    0 0 3px var(--bg);
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--bg) 88%, transparent) 60%,
+    transparent
+  );
+  transform: translateX(-50%);
+}
+/* a phone, upright or on its side, has room for the symbols alone */
+@media (max-width: 767px), (max-height: 479px) {
+  .sat b {
+    display: none;
+  }
 }
 /* the centre: the name is the largest type in the hero (labels are 15px), with the role under it */
 .core {
@@ -480,6 +513,31 @@ body.home {
 }
 .hero[data-touched] .hint {
   opacity: 0;
+}
+/* back to the opening view: it takes the hint's place while the view is another */
+.hero .hint.home-view {
+  opacity: 1;
+  padding: 8px 0;
+  font-family: inherit;
+  color: var(--fg);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.hero .hint.home-view:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+/* where the dock is a full-width bar, in the free strip over its field: a galaxy's name can pass
+   anywhere above it */
+@media (max-width: 1319px), (max-height: 639px) {
+  .hero .hint.home-view {
+    position: fixed;
+    bottom: calc(var(--dock-h, 0px) - 22px);
+    z-index: 10;
+    max-width: none;
+    padding: 12px 0 2px;
+  }
 }
 .hero.is-open :is(.core, .core-name, .hint) {
   opacity: 0 !important;
@@ -1531,7 +1589,7 @@ body.home {
   }
 }
 @media (max-width: 1023px) {
-  .js .hint {
+  .js .hint:not(.home-view) {
     display: none;
   }
 }

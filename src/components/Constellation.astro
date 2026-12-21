@@ -6,14 +6,17 @@
 import { about, KINDS, orgIcon, type RoleKind, rolesByKind } from '../data/about';
 import {
   ABOUT_TOPICS,
+  AREA_ICONS,
   ARMS,
+  AROUND_MAX,
   type Arm,
+  type Around,
   CATEGORISED,
+  PROJECT_ICONS,
   RESULTS,
   SECTIONS,
-  TOKENS,
 } from '../data/constellation';
-import { AREAS, iconSrc, TOOLS, toolId, toolsIn } from '../data/stack';
+import { AREAS, iconSrc, TOOLS, toolIcon, toolId, toolsIn } from '../data/stack';
 import { type Locale, localizePath, t, tn } from '../i18n';
 import { getProjects } from '../lib/content';
 import { toHash } from '../scripts/constellation/route';
@@ -68,6 +71,36 @@ const galaxies: Record<SectionId, Arm[]> = {
     ...arm,
     name: t(locale, i === 0 ? 'hero.arm.direct' : 'hero.arm.profiles'),
   })),
+};
+/** What stands round each galaxy on the home while it is pointed at. */
+const projectIcon = (key: string, stack: string[] = []) =>
+  PROJECT_ICONS[key] ? iconSrc(PROJECT_ICONS[key]) : stack.map(toolIcon).find(Boolean);
+const around: Record<SectionId, Around[]> = {
+  about: topics.map(({ label, icon }) => ({ label, icon: iconSrc(icon) })),
+  // each kind by its latest: who it was with
+  experience: kinds.flatMap(({ name, roles: [latest] }) =>
+    latest ? [{ label: name, icon: orgIcon(latest[3]), mark: latest[3].mark }] : [],
+  ),
+  projects: all.length
+    ? all.map(({ key, entry }) => ({
+        label: key,
+        icon: projectIcon(key, entry.data.stack),
+        mark: key.slice(0, 2),
+      }))
+    : ARMS.projects.flatMap((arm) =>
+        arm.items.map(({ label }) => ({
+          label,
+          icon: projectIcon(label),
+          mark: label.slice(0, 2),
+        })),
+      ),
+  stack: AREAS.map((a) => ({ label: t(locale, `area.${a}`), icon: iconSrc(AREA_ICONS[a]) })),
+  contact: [
+    { label: t(locale, 'cta.email'), icon: iconSrc('mail') },
+    { label: 'cv', mark: 'PDF' },
+    { label: 'github', icon: iconSrc('github') },
+    { label: 'linkedin', icon: iconSrc('linkedin') },
+  ],
 };
 /** What a section's window says it holds, over its name. */
 const kindCount = (kind: RoleKind) => copy.experience.filter((r) => r[4] === kind).length;
@@ -140,6 +173,9 @@ const config = {
     <p class="core-role">{t(locale, 'hero.role')}</p>
   </div>
   <p class="hint js-only" aria-hidden="true">{t(locale, 'hero.hint')}</p>
+  <button class="hint home-view js-only" type="button" data-home-view hidden>
+    {t(locale, 'hero.view')}
+  </button>
 
   <nav id="systems" aria-label={t(locale, 'hero.sections')}>
     <ol>
@@ -150,9 +186,12 @@ const config = {
               <i class="mk" aria-hidden="true">{s.mark}</i>{t(locale, `hero.sec.${s.id}`)}<span class="sl" aria-hidden="true">/</span>
             </a>
             <span class="lbl-x js-only" aria-hidden="true">
-              {TOKENS[s.id].map(({ label, icon }) =>
-                icon ? <i class="ic" style={`--i: url(${iconSrc(icon)})`} /> : <i>{label}</i>,
-              )}
+              {around[s.id].slice(0, AROUND_MAX).map(({ label, icon, mark }) => (
+                <span class="sat">
+                  {icon ? <i class="ic" style={`--i: url(${icon})`} /> : <i>{mark}</i>}
+                  <b>{label}</b>
+                </span>
+              ))}
             </span>
           </li>
         ))

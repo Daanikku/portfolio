@@ -1,3 +1,18 @@
+# La portada que se puede girar — decisión (2026-12-21)
+
+**Elegido:** propuesta 1, "Diorama" (`y-home-space.html`), con órbita libre, vista previa solo al señalar y el salto de siempre (`z-home-diorama.html`). El diseño completo está en `docs/superpowers/specs/2026-12-21-home-orbit-design.md`.
+
+- Las cinco galaxias están en un mismo plano, fijas en el espacio, y la cámara gira alrededor del nombre. En reposo se ven donde estaban. Ya no se vuelven hacia la cámara, que era lo que se veía mal al orbitar.
+- Se arrastra en cualquier dirección, con inercia, y se acerca o aleja con la rueda o con dos dedos. Sola da una vuelta cada seis minutos, hacia donde fue el último impulso, y se detiene al señalar una galaxia. Esto reemplaza el vaivén de 0.09 rad.
+- Ningún nombre tapa a otro ni al de Daniel desde ningún ángulo: la cámara se aleja lo justo y, en pantallas verticales o bajas, las galaxias recorren un óvalo. Un teléfono en horizontal no tiene sitio para una vuelta: gira 0.16 rad a cada lado.
+- Alrededor hay polvo en el plano, símbolos por encima y por debajo y galaxias lejanas en todas direcciones, para que el giro se note.
+- Al señalar una galaxia, de 3 a 5 elementos (símbolo y nombre) salen del nombre hasta el final de sus brazos. Reemplazan la fila de símbolos bajo el disco. En un teléfono solo van los símbolos, y con el dedo no salen: un toque abre la galaxia.
+- "Volver a la vista inicial" ocupa el sitio de la pista mientras la vista es otra. También con Esc o doble clic en el cielo.
+- El salto es el mismo; solo abre la lente al entrar, porque la portada usa ahora la larga (30°).
+- Descartadas: las otras tres propuestas de `y-home-space.html`, el giro con topes y las transiciones nuevas.
+
+---
+
 # Las galaxias del inicio — decisión (2026-12-21)
 
 **Elegido:** propuesta 4, "El nombre en el núcleo" (`x-home-galaxies.html`).
@@ -5,8 +20,8 @@
 - Cada galaxia pequeña es la misma que se abre: sus brazos (sus categorías), su espiral, su giro y sus pulsos. Antes tenían 90 símbolos y siempre dos brazos.
 - El nombre de la sección ocupa el núcleo, con su viñeta encima, compuesto como el de la galaxia abierta. Las estrellas y las líneas se atenúan detrás. Ya no hay nombres grises: los lejanos son más pequeños, no más tenues.
 - Todas se ven desde la altura de la galaxia abierta, así que ninguna queda de canto.
-- Cada una tiene su sitio alrededor del nombre (`PLACES`): uno para pantallas anchas, otro para verticales y otro para un teléfono en horizontal. El universo ya no da vueltas completas: se mece 0.09 rad a cada lado. Se sigue girando al arrastrar.
-- Al señalar una, se enciende en lima, las demás bajan y su fila de símbolos sale bajo el disco.
+- Cada una tiene su sitio alrededor del nombre (`PLACES`): uno para pantallas anchas, otro para verticales y otro para un teléfono en horizontal. El universo ya no da vueltas completas: se mece 0.09 rad a cada lado. Se sigue girando al arrastrar. (Cambió después: ver arriba.)
+- Al señalar una, se enciende en lima, las demás bajan y su fila de símbolos sale bajo el disco. (La fila también cambió.)
 - Descartadas: 1 (miniatura fiel, con el nombre fuera), 2 (núcleo encendido en lima) y 3 (mapa de brazos).
 
 ---

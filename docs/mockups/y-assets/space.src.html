@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es" class="js" data-v="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Y · El espacio de la portada</title>
+<!-- Throwaway sketch: four 3D settings for the home, next to today's. Live three.js, not production code. -->
+<style>
+@font-face{font-family:"JetBrains Mono";src:font(jetbrains-mono-latin.woff2) format("woff2");font-weight:100 800}
+@font-face{font-family:"Instrument Sans";src:font(instrument-sans-latin.woff2) format("woff2");font-weight:400 700;font-stretch:75% 100%}
+*{box-sizing:border-box}
+:root{--font-mono:"JetBrains Mono",ui-monospace,monospace}
+/* site */
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--fg);font:14px/1.6 var(--font-mono);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+i{font-style:normal}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* solo del boceto: la barra gris de arriba */
+.strip{position:fixed;inset:0 0 auto;height:68px;z-index:30;padding:6px 12px;background:#15181f;color:#9aa3b0;font-size:12px}
+.strip div{display:flex;gap:4px;align-items:center;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.strip button{padding:0 11px;height:28px;flex:none}
+.strip button:hover{color:var(--fg)}
+.strip button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.strip .spin{margin-left:auto;border:1px solid #3a4150}
+.strip p{margin:4px 11px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stage{position:fixed;inset:68px 0 0;overflow:hidden;transform:translate(0)}
+
+.stage .hero{height:100%;min-height:0;border:0}
+.stage header.bar{position:absolute}
+.dockx{position:absolute;left:50%;bottom:24px;z-index:9;width:min(720px,100% - 2*var(--pad));display:flex;gap:12px;align-items:center;padding:8px 14px;border:1px solid var(--border);background:var(--surface);transform:translateX(-50%);color:var(--dim);white-space:nowrap;overflow:hidden}
+.dockx b{color:var(--accent)}
+.hint{--hero-bottom:84px}
+.hero[data-ready] .lbl{transition:color .2s}
+/* lo que cuenta cada sección: el texto que ya encabeza su ventana, con el estilo del rol */
+.brief{position:absolute;left:0;top:calc(var(--dy,20px) + 42px);z-index:3;font-size:var(--fs-xs);line-height:1.5;color:var(--muted);white-space:nowrap;text-shadow:0 0 14px var(--bg),0 0 6px var(--bg);transform:translate(calc(-50% + var(--dx,0px)),-4px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+:is([data-v="2"],[data-v="3"],[data-v="4"]) .lbl.hot ~ .brief,[data-v="2"] li.front .brief{opacity:1;transform:translate(calc(-50% + var(--dx,0px)),0)}
+[data-v="2"] .hero[data-ready] li.front .lbl-x{opacity:1;transform:translate(calc(-50% + var(--dx,0px)),0)}
+.layer .arm{opacity:0;color:var(--muted);text-shadow:0 0 14px var(--bg),0 0 6px var(--bg);transition:opacity .25s}
+.layer .arm.on{opacity:1}
+.gname{position:absolute;left:0;top:0;z-index:4;margin:0;padding:18px 28px;font:600 clamp(28px,2.6vw,40px)/.9 var(--display);font-stretch:78%;letter-spacing:.03em;text-transform:uppercase;background:radial-gradient(closest-side,var(--bg) 55%,transparent);text-shadow:0 0 24px var(--bg);opacity:0;pointer-events:none;white-space:nowrap}
+.back{position:absolute;left:var(--pad);top:74px;z-index:11;padding:9px 12px;font-size:12px;border:1px solid var(--border);background:var(--surface);visibility:hidden}
+.back:hover{border-color:var(--accent);color:var(--accent)}
+.open .back{visibility:visible}
+.open :is(.core,#systems,.hint){opacity:0!important;visibility:hidden}
+.err{position:absolute;inset:0;display:grid;place-items:center}
+@media (max-width:767px){:root{--pad:16px}header.bar nav,.hint{display:none}header.bar{grid-template-columns:1fr auto!important}.hero[data-ready] .lbl{font-size:15px;padding:12px 8px}}
+</style>
+</head>
+<body>
+<div class="strip">
+  <div role="group" aria-label="Versiones">
+    <button data-pick="0">Actual</button>
+    <button data-pick="1">1 · Diorama</button>
+    <button data-pick="2">2 · Planetario</button>
+    <button data-pick="3">3 · Tejido</button>
+    <button data-pick="4">4 · Galaxia madre</button>
+    <button class="spin" data-spin aria-pressed="false">Girar solo (G)</button>
+  </div>
+  <p data-note></p>
+</div>
+<div class="stage">
+<div class="hero" data-ready>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <header class="bar"><b>daniel cardona</b><nav><a href="#projects">/proyectos</a><a href="#experience">/experiencia</a><a href="#about">/sobre mí</a><a href="#contact">/contacto</a></nav><span class="right"><span class="live"><i></i>disponible</span><span>en / <b>es</b></span></span></header>
+  <div class="core"><button class="core-name"><span>Daniel</span><span>Cardona</span></button><p class="core-role">ingeniero de sistemas</p></div>
+  <p class="hint">arrastra para girar · selecciona una sección</p>
+  <nav id="systems" aria-label="Secciones"><ol>
+    <li><a class="lbl" href="#about"><i class="mk">@</i>Sobre mí</a><span class="lbl-x"><i class="ic" style="--i:icon(profile)"></i><i class="ic" style="--i:icon(network)"></i><i class="ic" style="--i:icon(compass)"></i></span><span class="brief">3 temas</span></li>
+    <li><a class="lbl" href="#experience"><i class="mk">Δ</i>Experiencia</a><span class="lbl-x"><i>home power</i><i class="ic" style="--i:icon(google-icon)"></i><i class="ic" style="--i:icon(aws)"></i></span><span class="brief">1 empleo, 1 carrera, 3 certificados</span></li>
+    <li><a class="lbl" href="#projects"><i class="mk">&lt;/&gt;</i>Proyectos</a><span class="lbl-x"><i>crispness-model</i><i>agent-harness</i><i>snake-pixelart</i></span><span class="brief">5 proyectos</span></li>
+    <li><a class="lbl" href="#stack"><i class="mk">{}</i>Habilidades</a><span class="lbl-x"><i class="ic" style="--i:icon(python)"></i><i class="ic" style="--i:icon(typescript-mono)"></i><i class="ic" style="--i:icon(nestjs)"></i></span><span class="brief">19 herramientas en 5 áreas</span></li>
+    <li><a class="lbl" href="#contact"><i class="mk">→</i>Contacto</a><span class="lbl-x"><i class="ic" style="--i:icon(mail)"></i><i class="ic" style="--i:icon(github)"></i><i class="ic" style="--i:icon(linkedin)"></i></span><span class="brief">4 formas de contactarme</span></li>
+  </ol></nav>
+  <div class="layer" aria-hidden="true"></div>
+  <button class="back">← volver al inicio</button>
+  <p class="gname"></p>
+  <div class="dockx"><b>&gt;</b>pregunta por mi trabajo… (prueba /help)</div>
+</div>
+</div>
+<!-- build -->
+</body>
+</html>

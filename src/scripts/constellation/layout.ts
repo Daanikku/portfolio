@@ -76,7 +76,7 @@ export function spiral(arm: number, arms: number, u: number, R: number, t: numbe
 /** Where each galaxy rests in the sky the header and the dock leave free (a share of its width and
  * height), around the name and never behind it, and how far it is from the camera. */
 export type Place = { x: number; y: number; far: number };
-export const PLACES: Record<'wide' | 'tall' | 'low', Record<SectionId, Place>> = {
+export const PLACES: Record<'wide' | 'tall' | 'slim' | 'low', Record<SectionId, Place>> = {
   wide: {
     about: { x: 0.565, y: 0.19, far: 172 },
     experience: { x: 0.235, y: 0.3, far: 186 },
@@ -87,6 +87,14 @@ export const PLACES: Record<'wide' | 'tall' | 'low', Record<SectionId, Place>> =
   tall: {
     about: { x: 0.73, y: 0.15, far: 172 },
     experience: { x: 0.26, y: 0.23, far: 180 },
+    projects: { x: 0.73, y: 0.71, far: 156 },
+    stack: { x: 0.27, y: 0.74, far: 156 },
+    contact: { x: 0.56, y: 0.92, far: 172 },
+  },
+  // the narrowest phones: the name reaches under experience, so it rests higher
+  slim: {
+    about: { x: 0.73, y: 0.15, far: 172 },
+    experience: { x: 0.26, y: 0.18, far: 180 },
     projects: { x: 0.73, y: 0.71, far: 156 },
     stack: { x: 0.27, y: 0.74, far: 156 },
     contact: { x: 0.56, y: 0.92, far: 172 },
@@ -519,34 +527,4 @@ export function column(boxes: Box[], area: Box, keep?: Box, gap = 6): { x: numbe
     }
   }
   return at(best);
-}
-
-/** Nearest free label centre along the vertical through a projected galaxy. */
-export function labelY(
-  x: number,
-  preferred: number,
-  w: number,
-  h: number,
-  sky: { top: number; bottom: number },
-  occupied: Box[],
-): number {
-  const gap = 6;
-  const top = sky.top + h / 2;
-  const bottom = sky.bottom - h / 2;
-  const rows = occupied.filter((b) => x + w / 2 + gap > b.x && x - w / 2 - gap < b.x + b.w);
-  const target = Math.max(top, Math.min(bottom, preferred));
-  let up = target;
-  let down = target;
-  for (const b of rows.sort((a, b) => a.y - b.y)) {
-    if (down + h / 2 + gap > b.y && down - h / 2 - gap < b.y + b.h) {
-      down = b.y + b.h + gap + h / 2;
-    }
-  }
-  for (const b of rows.reverse()) {
-    if (up + h / 2 + gap > b.y && up - h / 2 - gap < b.y + b.h) {
-      up = b.y - gap - h / 2;
-    }
-  }
-  if (up >= top && (down > bottom || target - up < down - target)) return up;
-  return down <= bottom ? down : target;
 }

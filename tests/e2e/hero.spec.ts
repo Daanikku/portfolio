@@ -13,8 +13,9 @@ const HREFS = {
 /**
  * Clicks a galaxy's label once it rests. During the opening zoom the labels slide clear of the
  * name, so on a slow machine one can leave the spot between Playwright's measuring it and its
- * click. The idle drift never stops (hence `force`), but it is under 6px over ten frames, while
- * the slide moves a label (40px tall) up to 34px in one.
+ * click. The slow turn never stops (hence `force`), but it moves a label under 30px a second,
+ * while the opening moves it hundreds. Measured in time, not in frames: a machine without a GPU
+ * draws few of them.
  */
 async function pickGalaxy(page: Page, id: string) {
   const label = page.locator(`a.lbl[data-c="${id}"]`);
@@ -23,13 +24,14 @@ async function pickGalaxy(page: Page, id: string) {
       () =>
         label.evaluate(async (el) => {
           const at = () => ({
-            r: el.closest<HTMLElement>('[data-constellation]')?.dataset.r,
+            t: performance.now(),
             y: el.getBoundingClientRect().y,
           });
           const before = at();
           for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame);
           const after = at();
-          return before.r === after.r && Math.abs(after.y - before.y) <= 6;
+          const speed = Math.abs(after.y - before.y) / ((after.t - before.t) / 1000);
+          return Number(getComputedStyle(el).opacity) > 0.99 && speed < 30;
         }),
       { timeout: 15_000 },
     )
@@ -69,7 +71,49 @@ test('a label warps into its galaxy and opens its panel; Esc returns focus to th
   );
 });
 
-test('agents finish without floating text; a label opens its row of symbols on hover', async ({
+const ready = (page: Page) =>
+  expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+
+/** Where the galaxies' names are, by section. */
+const namesAt = (page: Page) =>
+  page.locator('a.lbl').evaluateAll((els) =>
+    els.map((el) => {
+      const b = el.getBoundingClientRect();
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    }),
+  );
+/** How far the name that moved the most is from where it was. */
+const moved = (a: { x: number; y: number }[], b: { x: number; y: number }[]) =>
+  Math.max(...a.map((p, i) => Math.hypot(p.x - (b[i]?.x ?? 0), p.y - (b[i]?.y ?? 0))));
+/** Waits for the opening to bring the universe near. */
+async function landed(page: Page) {
+  await ready(page);
+  await expect
+    .poll(
+      () =>
+        page
+          .locator('a.lbl')
+          .first()
+          .evaluate((el) => getComputedStyle(el).opacity),
+      {
+        timeout: 15_000,
+      },
+    )
+    .toBe('1');
+  await page.waitForTimeout(1500);
+}
+/** Drags on an empty part of the sky, under the name. */
+async function drag(page: Page, dx: number, dy: number) {
+  const { width, height } = page.viewportSize() as { width: number; height: number };
+  const [x, y] = [width / 2, height * 0.68];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 8 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+}
+
+test('agents finish without floating text; a galaxy pointed at shows what it holds round it', async ({
   page,
 }) => {
   await page.goto('/en/');
@@ -78,37 +122,162 @@ test('agents finish without floating text; a label opens its row of symbols on h
   });
   await expect(page.locator('.res, .tok, [data-readout]')).toHaveCount(0);
   await expect(page.locator('a.lbl[data-done]')).toHaveCount(5);
-  const card = page.locator('a.lbl[data-c="stack"] + .lbl-x');
-  await expect(card).toHaveCSS('opacity', '0');
+  await landed(page);
+  for (const id of Object.keys(HREFS)) {
+    const n = await page.locator(`a.lbl[data-c="${id}"] + .lbl-x .sat`).count();
+    expect(n, id).toBeGreaterThanOrEqual(3);
+    expect(n, id).toBeLessThanOrEqual(5);
+  }
+  const sats = page.locator('a.lbl[data-c="stack"] + .lbl-x .sat');
+  await expect(sats.first()).toHaveCSS('opacity', '0');
   await page.locator('a.lbl[data-c="stack"]').hover({ force: true });
-  await expect(card).toHaveCSS('opacity', '1');
-  // three symbols side by side
-  const boxes = await card
-    .locator('i.ic')
-    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
-  expect(boxes).toHaveLength(3);
-  expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(1);
-  expect(boxes[1].x).toBeGreaterThan(boxes[0].x);
-  expect(boxes[2].x).toBeGreaterThan(boxes[1].x);
+  for (const sat of await sats.all()) await expect(sat).toHaveCSS('opacity', '1');
+  await expect(sats.filter({ hasText: 'languages' }).locator('i')).toHaveAttribute(
+    'style',
+    /python/,
+  );
+  // round the galaxy, not in a row: some over its name and some under it
+  const name = await page.locator('a.lbl[data-c="stack"]').boundingBox();
+  const ys = await sats
+    .locator('i')
+    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().y));
+  expect(Math.min(...ys)).toBeLessThan(name?.y ?? 0);
+  expect(Math.max(...ys)).toBeGreaterThan((name?.y ?? 0) + (name?.height ?? 0) / 2);
+  // and they go once the pointer leaves
+  await page.mouse.move(2, 2);
+  await expect(sats.first()).toHaveCSS('opacity', '0');
 });
 
-test('the preview rows stay inside a phone screen', async ({ page }) => {
+test('what surrounds a galaxy stays inside a phone screen', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await page.goto('/en/');
-  await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
+  await landed(page);
   for (const id of Object.keys(HREFS)) {
-    await page.locator(`a.lbl[data-c="${id}"]`).focus();
-    const card = page.locator(`a.lbl[data-c="${id}"] + .lbl-x`);
-    await expect(card).toHaveCSS('opacity', '1');
-    const r = await card.evaluate((el) => el.getBoundingClientRect().toJSON());
-    expect(r.left, id).toBeGreaterThanOrEqual(0);
-    expect(r.right, id).toBeLessThanOrEqual(375);
+    await page.locator(`a.lbl[data-c="${id}"]`).hover({ force: true });
+    const sats = page.locator(`a.lbl[data-c="${id}"] + .lbl-x .sat`);
+    await expect(sats.last()).toHaveCSS('opacity', '1');
+    for (const box of await sats
+      .locator('i')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()))) {
+      expect(box.left, id).toBeGreaterThanOrEqual(0);
+      expect(box.right, id).toBeLessThanOrEqual(375);
+    }
   }
+});
+
+test('the home turns on its own, holds still while a galaxy is pointed at, and turns with a drag', async ({
+  page,
+}) => {
+  await page.goto('/en/');
+  await landed(page);
+  const start = await namesAt(page);
+  await page.waitForTimeout(1500);
+  expect(moved(start, await namesAt(page))).toBeGreaterThan(3);
+  await page.locator('a.lbl[data-c="projects"]').hover({ force: true });
+  await page.waitForTimeout(2000);
+  const held = await namesAt(page);
+  await page.waitForTimeout(1000);
+  expect(moved(held, await namesAt(page))).toBeLessThan(3);
+  await drag(page, 260, 0);
+  expect(moved(held, await namesAt(page))).toBeGreaterThan(80);
+  await expect(page.locator('.hero')).toHaveAttribute('data-lv', '0');
+});
+
+test('a drag that starts on a name turns the home instead of opening its section', async ({
+  page,
+}) => {
+  await page.goto('/en/');
+  await landed(page);
+  const box = await page.locator('a.lbl[data-c="projects"]').boundingBox();
+  const [x, y] = [(box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2];
+  const before = await namesAt(page);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 160, y, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(800);
+  expect(moved(before, await namesAt(page))).toBeGreaterThan(60);
+  await expect(page.locator('.hero')).toHaveAttribute('data-lv', '0');
+  await expect(page).toHaveURL(/\/en\/$/);
+});
+
+test('a button and Esc bring the opening view back', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/en/');
+  await landed(page);
+  const start = await namesAt(page);
+  // reduced motion: it does not turn on its own
+  await page.waitForTimeout(800);
+  expect(moved(start, await namesAt(page))).toBeLessThan(1);
+  const back = page.locator('[data-home-view]');
+  await expect(back).toBeHidden();
+  await drag(page, 200, 60);
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(back).toBeHidden();
+  await expect.poll(async () => moved(start, await namesAt(page))).toBeLessThan(2);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(back).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(back).toBeHidden();
+  await expect.poll(async () => moved(start, await namesAt(page))).toBeLessThan(2);
+});
+
+test('the arrows typed in the dock do not turn the home', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/en/');
+  await landed(page);
+  const start = await namesAt(page);
+  await page.locator('.dock input').focus();
+  await page.keyboard.type('ab');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(400);
+  expect(moved(start, await namesAt(page))).toBeLessThan(1);
+});
+
+test('a galaxy closed after a turn returns to the view it was opened from, with nothing round it', async ({
+  page,
+}) => {
+  await page.goto('/en/');
+  await landed(page);
+  await drag(page, 300, 0);
+  await page.waitForTimeout(800);
+  const from = await namesAt(page);
+  await page.locator('a.lbl[data-c="stack"]').click({ force: true });
+  await expect(page.locator('#p-stack')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.hero')).toHaveAttribute('data-lv', '0');
+  await page.mouse.move(2, 2);
+  await expect(page.locator('a.lbl').first()).toHaveCSS('opacity', '1');
+  // the camera settles for a moment after the jump
+  await expect.poll(async () => moved(from, await namesAt(page))).toBeLessThan(40);
+  await expect(page.locator('a.lbl[data-c="about"] + .lbl-x .sat').first()).toHaveCSS(
+    'opacity',
+    '0',
+  );
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test('a tap opens the galaxy', async ({ page }) => {
+    await page.goto('/en/');
+    await landed(page);
+    const box = await page.locator('a.lbl[data-c="contact"]').boundingBox();
+    await page.touchscreen.tap(
+      (box?.x ?? 0) + (box?.width ?? 0) / 2,
+      (box?.y ?? 0) + (box?.height ?? 0) / 2,
+    );
+    await expect(page.locator('#p-contact')).toBeVisible();
+  });
 });
 
 test('a system inside a galaxy opens what orbits it; Esc climbs back level by level', async ({
   page,
 }) => {
+  // the longest trip, four jumps and back: without a GPU it takes most of the usual 30 s
+  test.setTimeout(60_000);
   await page.goto('/en/');
   await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
   await pickGalaxy(page, 'stack');

@@ -1,7 +1,15 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { about } from '../../src/data/about';
-import { ARMS, RESULTS, SECTIONS, TOKENS } from '../../src/data/constellation';
+import {
+  ABOUT_TOPICS,
+  AREA_ICONS,
+  ARMS,
+  PROJECT_ICONS,
+  RESULTS,
+  SECTIONS,
+} from '../../src/data/constellation';
+import { AREAS } from '../../src/data/stack';
 import { GLYPHS } from '../../src/scripts/constellation/layout';
 
 const ids = ['about', 'experience', 'projects', 'stack', 'contact'] as const;
@@ -40,15 +48,15 @@ describe('constellation data', () => {
     expect(href('contact')).toBe('mailto:cardonamu.daniel@proton.me');
   });
 
-  it('previews each section with one to three tokens, every icon a file in public/icons', () => {
-    for (const id of ids) {
-      expect(TOKENS[id].length).toBeGreaterThanOrEqual(1);
-      expect(TOKENS[id].length).toBeLessThanOrEqual(3);
-      for (const { label, icon } of TOKENS[id]) {
-        expect(label.length).toBeGreaterThan(0);
-        if (icon) expect(existsSync(`public/icons/${icon}.svg`), icon).toBe(true);
-      }
-    }
+  it('has a symbol in public/icons for every topic, area and project', () => {
+    const icons = [
+      ...ABOUT_TOPICS.map((t) => t.icon),
+      ...AREAS.map((a) => AREA_ICONS[a]),
+      ...Object.values(PROJECT_ICONS),
+    ];
+    for (const icon of icons) expect(existsSync(`public/icons/${icon}.svg`), icon).toBe(true);
+    const projects = readdirSync('src/content/projects/en').map((f) => f.replace(/\.mdx$/, ''));
+    for (const key of Object.keys(PROJECT_ICONS)) expect(projects).toContain(key);
   });
 
   it('shares the about copy across locales', () => {
