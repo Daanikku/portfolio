@@ -1,12 +1,9 @@
 ---
-// MDX `h2` override for case studies: every section opens with a prompt.
+// MDX `h2` override for case studies: a banner that prints as its section scrolls into view.
 import AsciiTitle from './AsciiTitle.astro';
-import SessionStep from './SessionStep.astro';
 
 type Props = { id?: string };
 const { id = '' } = Astro.props;
-
-const prompt = `cat case.mdx#${id}`;
 
 const entities: Record<string, string> = { amp: '&', '#39': "'", quot: '"', lt: '<', gt: '>' };
 const html = await Astro.slots.render('default');
@@ -17,6 +14,5 @@ const text = html
 ---
 
 <div class="case-sec" data-session>
-  <SessionStep prompt={prompt} node="projects" />
   <AsciiTitle id={id} text={text} size="case" />
 </div>

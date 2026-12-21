@@ -55,7 +55,7 @@ const projects = await getProjects(locale);
             {
               AREAS.map((a) => (
                 <div>
-                  <dt>{a}</dt>
+                  <dt>{t(locale, `area.${a}`)}</dt>
                   <dd>
                     <ToolChips locale={locale} tools={toolsIn(a)} tiles />
                   </dd>

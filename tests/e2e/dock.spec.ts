@@ -68,13 +68,13 @@ test('/lang switches to the same page in the other locale', async ({ page }) => 
   await expect(page).toHaveURL(/\/es\/about\/$/);
 });
 
-test('free text gets the phase-2 reply in the polite live region', async ({ page }) => {
+test('free text gets the no-answers-yet reply in the polite live region', async ({ page }) => {
   await page.goto('/en/');
   const box = input(page);
   await box.fill('what is your favourite vector db?');
   await box.press('Enter');
   const live = page.locator('[aria-live="polite"][data-dock-reply]');
-  await expect(live).toContainText(/phase 2/i);
+  await expect(live).toContainText(/can't answer questions yet/i);
   await expect(page).toHaveURL(/\/en\/$/);
 });
 
@@ -83,7 +83,7 @@ test('free text on /es/ gets the Spanish reply', async ({ page }) => {
   const box = input(page);
   await box.fill('hola');
   await box.press('Enter');
-  await expect(page.locator('[data-dock-reply]')).toContainText(/fase 2/i);
+  await expect(page.locator('[data-dock-reply]')).toContainText(/no puedo responder preguntas/i);
 });
 
 test('Escape closes the listbox, then blurs the input', async ({ page }) => {
