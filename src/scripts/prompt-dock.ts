@@ -124,7 +124,7 @@ function init(dock: HTMLElement) {
           return;
         }
         window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
-        document.dispatchEvent(new CustomEvent('orchestrator:run', { detail: 'intro' }));
+        document.dispatchEvent(new CustomEvent('orchestrator:run'));
         say(`→ ${c.desc}`);
         break;
     }

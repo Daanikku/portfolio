@@ -1,8 +1,8 @@
 // The orchestrator's run as a pure timeline (ms from the start), ported from the mockup:
 // plan at 380, dispatch with a 260 ms stagger from 700, each agent returns after its latency,
 // done 900 ms after the last return.
-import type { SectionId, TaskKey } from '../../components/types';
-import { RESULTS, TASKS } from '../../data/constellation';
+import type { SectionId } from '../../components/types';
+import { RESULTS } from '../../data/constellation';
 
 export type RunEvent =
   | { at: number; kind: 'plan'; route: SectionId[] }
@@ -10,8 +10,7 @@ export type RunEvent =
   | { at: number; kind: 'return'; id: SectionId; tok: number; ms: number }
   | { at: number; kind: 'done'; agents: number; tok: number; ms: number };
 
-export function planRun(task: TaskKey): RunEvent[] {
-  const route = TASKS[task];
+export function planRun(route: readonly SectionId[]): RunEvent[] {
   const events: RunEvent[] = [{ at: 380, kind: 'plan', route: [...route] }];
   route.forEach((id, k) => {
     const at = 700 + k * 260;

@@ -48,7 +48,9 @@ test('five galaxy labels link to their real pages', async ({ page }) => {
 
 test('the orchestrator run completes on load', async ({ page }) => {
   await page.goto('/en/');
-  await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
+  await expect(page.locator('[data-constellation]')).toHaveAttribute('data-state', 'done', {
+    timeout: 8000,
+  });
   await expect(page.locator('a.lbl[data-done]')).toHaveCount(5);
 });
 
@@ -71,7 +73,9 @@ test('agents finish without floating text; a label opens its row of symbols on h
   page,
 }) => {
   await page.goto('/en/');
-  await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
+  await expect(page.locator('[data-constellation]')).toHaveAttribute('data-state', 'done', {
+    timeout: 8000,
+  });
   await expect(page.locator('.res, .tok, [data-readout]')).toHaveCount(0);
   await expect(page.locator('a.lbl[data-done]')).toHaveCount(5);
   const card = page.locator('a.lbl[data-c="stack"] + .lbl-x');
@@ -100,18 +104,6 @@ test('the preview rows stay inside a phone screen', async ({ page }) => {
     expect(r.left, id).toBeGreaterThanOrEqual(0);
     expect(r.right, id).toBeLessThanOrEqual(375);
   }
-});
-
-test('a task chip routes the run to its agents', async ({ page }) => {
-  await page.goto('/en/');
-  await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
-  const chip = page.locator('button[data-task="work"]');
-  await chip.click();
-  await expect(chip).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
-  await expect(page.locator('a.lbl[data-done]')).toHaveCount(2);
-  for (const id of ['projects', 'stack'])
-    await expect(page.locator(`a.lbl[data-c="${id}"]`)).toHaveAttribute('data-done', '');
 });
 
 test('a system inside a galaxy opens what orbits it; Esc climbs back level by level', async ({
@@ -891,7 +883,7 @@ test.describe('resilience', () => {
       ).toBe('static');
     }
     expect(errors).toEqual([]);
-    await expect(page.locator('.tasks')).toBeHidden();
+    await expect(page.locator('.core')).toBeHidden();
   });
 
   for (const [width, height] of [
@@ -934,18 +926,6 @@ test.describe('resilience', () => {
       .toBeLessThanOrEqual(1);
   });
 
-  test('rapid task chips leave only the last run lit', async ({ page }) => {
-    await page.goto('/en/');
-    await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
-    for (const task of ['work', 'me', 'knowledge'])
-      await page.locator(`[data-task="${task}"]`).click();
-    await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
-    await expect(page.locator('a.lbl[data-done]')).toHaveCount(3);
-    await expect(page.locator('a.lbl.off')).toHaveCount(2);
-    await expect(page.locator('[data-task="knowledge"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-task][aria-pressed="true"]')).toHaveCount(1);
-  });
-
   test('an open panel survives a resize', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/en/');
@@ -976,7 +956,7 @@ test.describe('resilience', () => {
       await expect
         .poll(() =>
           labels.evaluateAll((links) => {
-            const controls = document.querySelectorAll('.core, #orch, header.bar, .dock');
+            const controls = document.querySelectorAll('.core, header.bar, .dock');
             const boxes = [...links, ...controls].map((el) => el.getBoundingClientRect());
             return (
               boxes
@@ -1022,7 +1002,9 @@ test('the name is the centre: the largest type in the hero, and it reruns the in
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/en/');
-  await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
+  await expect(page.locator('[data-constellation]')).toHaveAttribute('data-state', 'done', {
+    timeout: 8000,
+  });
   const core = page.locator('[data-core]');
   await expect(core).toHaveText(/Daniel\s*Cardona/i);
   await expect(page.locator('.hero')).not.toContainText(/orchestrator/i);
@@ -1032,9 +1014,7 @@ test('the name is the centre: the largest type in the hero, and it reruns the in
       .first()
       .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
   expect(await size('[data-core]')).toBeGreaterThan(2 * (await size('a.lbl')) - 4);
-  await page.locator('button[data-task="work"]').click();
-  await expect(page.locator('#orch')).toHaveAttribute('data-state', 'done', { timeout: 8000 });
-  await expect(page.locator('a.lbl[data-done]')).toHaveCount(2);
   await core.click();
+  await expect(page.locator('[data-constellation]')).toHaveAttribute('data-state', 'running');
   await expect(page.locator('a.lbl[data-done]')).toHaveCount(5, { timeout: 8000 });
 });

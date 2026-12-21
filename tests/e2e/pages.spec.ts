@@ -274,40 +274,39 @@ test('the block characters come from the self-hosted JetBrains Mono', async ({ p
   expect(faces.some((r) => /U\+2580-259F/i.test(r))).toBe(true);
 });
 
-// From 1320px wide the card sits in the corner and the dock beside it on the same floor;
-// narrower, the dock spans the bottom and the card stacks above it.
-for (const [width, height, beside] of [
-  [1440, 900, true],
-  [1440, 760, true],
-  [1366, 768, true],
-  [1280, 720, false],
+// The home has no card: the role sits under the name and the dock is centred below them. From
+// 1320px wide the dock floats, and steps left to clear the 440px panel of an open section.
+for (const [width, height] of [
+  [1440, 900],
+  [1320, 760],
+  [1024, 768],
+  [390, 844],
 ] as const) {
-  test(`the task chips sit bottom left, ${beside ? 'beside' : 'above'} the dock, at ${width}×${height}`, async ({
+  test(`the role is under the name and the dock centred at ${width}×${height}`, async ({
     page,
   }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height });
     await page.goto('/es/');
     await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 8000 });
-    const { tasks, dock, pad } = await page.evaluate(() => {
-      const el = document.querySelector('.tasks') as HTMLElement;
-      const form = document.querySelector('[data-dock] form') as HTMLElement;
-      return {
-        tasks: el.getBoundingClientRect().toJSON(),
-        dock: form.getBoundingClientRect().toJSON(),
-        pad: Number.parseFloat(getComputedStyle(el).left),
-      };
-    });
-    expect(Math.abs(tasks.left - pad)).toBeLessThanOrEqual(1);
-    if (beside) {
-      expect(tasks.right).toBeLessThanOrEqual(dock.left - 8);
-      expect(Math.abs(tasks.bottom - dock.bottom)).toBeLessThanOrEqual(1);
-      // the corner card rests near the floor, no longer lifted over a dock band
-      expect(height - tasks.bottom).toBeLessThanOrEqual(32);
-      // the dock ends 16px short of the 440px section panel, the same length as in a galaxy
-      expect(Math.abs(width - dock.right - 456)).toBeLessThanOrEqual(1);
-    } else {
-      expect(tasks.bottom).toBeLessThanOrEqual(dock.top - 8);
-    }
+    await expect(page.locator('.tasks')).toHaveCount(0);
+    const role = page.locator('.core-role');
+    await expect(role).toHaveText('ingeniero de sistemas');
+    const box = (sel: string) =>
+      page.locator(sel).evaluate((el) => el.getBoundingClientRect().toJSON());
+    const [name, under, dock] = await Promise.all(
+      ['.core-name', '.core-role', '[data-dock] form'].map(box),
+    );
+    expect(under.top).toBeGreaterThanOrEqual(name.bottom);
+    expect(Math.abs(dock.left + dock.width / 2 - width / 2)).toBeLessThanOrEqual(1);
+    expect(dock.width).toBeLessThanOrEqual(720);
+    if (width < 1320) return;
+    await page.locator('a.lbl[data-c="projects"]').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#p-projects')).toBeVisible();
+    await expect
+      .poll(async () => (await box('#p-projects')).left - (await box('[data-dock] form')).right)
+      .toBeGreaterThanOrEqual(16);
   });
 }
 

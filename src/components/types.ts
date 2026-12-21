@@ -16,5 +16,3 @@ export type ConfigDiffProps = { file: string; lines: { op: ' ' | '-' | '+'; text
 
 /** A section of the site; each is a galaxy (an agent) in the home hero's universe. */
 export type SectionId = 'about' | 'experience' | 'projects' | 'stack' | 'contact';
-/** A route the hero's orchestrator can run: what the visitor came for. */
-export type TaskKey = 'intro' | 'me' | 'knowledge' | 'work';

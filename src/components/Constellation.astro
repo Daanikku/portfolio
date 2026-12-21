@@ -11,7 +11,6 @@ import {
   CATEGORISED,
   RESULTS,
   SECTIONS,
-  TASKS,
   TOKENS,
 } from '../data/constellation';
 import { AREAS, iconSrc, TOOLS, toolId, toolsIn } from '../data/stack';
@@ -25,7 +24,7 @@ import AboutOrbit from './about/AboutOrbit.astro';
 import Logo from './Logo.astro';
 import ReaderWindow from './ReaderWindow.astro';
 import ToolChips from './ToolChips.astro';
-import type { SectionId, TaskKey } from './types';
+import type { SectionId } from './types';
 
 type Props = { locale: Locale };
 const { locale } = Astro.props;
@@ -38,7 +37,6 @@ const kinds = rolesByKind(copy.experience).map(({ kind, roles }) => ({
   name: t(locale, `experience.${kind}`),
   roles,
 }));
-const tasks = Object.keys(TASKS) as TaskKey[];
 const toolsOf = (stack: string[]) => stack.map(toolId);
 
 // the galaxies' arms: the site's own data where it has it, the sample arms otherwise
@@ -112,30 +110,19 @@ const config = {
 };
 ---
 
-<div class="cn" data-constellation data-config={JSON.stringify(config)}>
+{/* data-state (idle | running | done) is the opening run's hook */}
+<div class="cn" data-constellation data-state="idle" data-config={JSON.stringify(config)}>
   <canvas id="gl" class="js-only" aria-hidden="true"></canvas>
   <div class="flash js-only" data-flash aria-hidden="true"></div>
 
-  {/* bottom left: who, then the routes; data-state (idle | running | done) is the run's hook */}
-  <div class="tasks js-only" id="orch" data-state="idle" role="group" aria-labelledby="route-h">
-    <div class="id">
-      <b>{site.name}</b>
-      <small>{t(locale, 'hero.role')}</small>
-    </div>
-    <p id="route-h">{t(locale, 'hero.route')}</p>
-    {
-      tasks.map((k) => (
-        <button type="button" data-task={k} aria-pressed={k === 'intro' ? 'true' : 'false'}>
-          {t(locale, `hero.task.${k}`)}
-        </button>
-      ))
-    }
+  {/* the centre of the map: the name is the biggest type in the hero (a click reruns the intro),
+      with the role under it */}
+  <div class="core js-only" data-core-box>
+    <button class="core-name" type="button" data-core aria-label={t(locale, 'hero.core.run')}>
+      {site.name.split(' ').map((w) => <span>{w}</span>)}
+    </button>
+    <p class="core-role">{t(locale, 'hero.role')}</p>
   </div>
-
-  {/* the centre of the map: the name is the biggest type in the hero; a click reruns the intro */}
-  <button class="core js-only" type="button" data-core aria-label={t(locale, 'hero.core.run')}>
-    {site.name.split(' ').map((w) => <span>{w}</span>)}
-  </button>
   <p class="hint js-only" aria-hidden="true">{t(locale, 'hero.hint')}</p>
 
   <nav id="systems" aria-label={t(locale, 'hero.sections')}>
