@@ -626,10 +626,10 @@ body.home {
   object-fit: contain;
   flex: none;
 }
-/* a skill's logo: a silhouette in the label's colour, like the preview row (.lbl-x) */
+/* a skill's logo: a lime silhouette, like the preview row (.lbl-x) */
 .ic-mono {
   display: inline-block;
-  background: currentColor;
+  background: var(--accent);
   mask: var(--i) center / contain no-repeat;
 }
 .layer .planet .ic {
@@ -1795,8 +1795,8 @@ main > .page-top {
   height: 100%;
   object-fit: contain;
 }
-/* a skill's logo as a silhouette in the text's colour, like the hero's preview row (.lbl-x):
-   grey with its chip's name, lime when the chip lights */
+/* a skill's logo as a lime silhouette, like the hero's preview row (.lbl-x): it stands out from
+   its grey name, which joins it when the chip lights */
 .logo-mono {
   display: inline-grid;
   place-items: center;
@@ -1805,7 +1805,7 @@ main > .page-top {
   content: "";
   width: 100%;
   height: 100%;
-  background: currentColor;
+  background: var(--accent);
   mask: var(--i) center / contain no-repeat;
 }
 .logo-sm {

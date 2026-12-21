@@ -57,7 +57,7 @@ export type Config = {
   tools: Record<string, string>;
   /** A system's or planet's label → its logo's URL (tools, and orgs of the experience). */
   icons: Record<string, string>;
-  /** The labels in `icons` drawn as a silhouette in the text's colour (the skills); the rest
+  /** The labels in `icons` drawn as a silhouette in the accent (the skills); the rest
    * (the orgs) keep their own colours. */
   mono: string[];
   hrefs: Record<SectionId, string>;
@@ -257,7 +257,7 @@ function glyphAtlas(): THREE.CanvasTexture {
 }
 
 /** Puts a label's logo (config.icons) before its text, decorative: the text names it. A `mono`
- * one is a silhouette in the text's colour (a CSS mask), like the hero's preview row. */
+ * one is a silhouette in the accent (a CSS mask), like the hero's preview row. */
 function iconEl(src: string, mono: boolean): HTMLElement {
   if (mono) {
     const mark = document.createElement('span');
