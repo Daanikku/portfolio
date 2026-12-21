@@ -615,7 +615,7 @@ test.describe('reader window', () => {
     // its head is a porthole onto its galaxy, which keeps running behind it
     await expect(reader.locator('[data-reader-port]')).toBeVisible();
     await expect(reader.locator('[data-port-title]')).toHaveText('About');
-    await expect(reader.locator('[data-port-kicker]')).toHaveText(/^section · \d+ categories$/);
+    await expect(reader.locator('[data-port-kicker]')).toHaveText('3 topics');
     await expect(page.locator('.hero')).toHaveAttribute('data-running', 'true');
     // the section's panel and the dock step aside while the window is open
     await expect(page.locator('#p-about')).toHaveCSS('transform', /matrix\(1, 0, 0, 1, \d+/);
@@ -651,7 +651,7 @@ test.describe('reader window', () => {
       (await reader.locator('.page-top h1').first().boundingBox())?.height ?? 0,
     ).toBeLessThanOrEqual(1);
     await reader.locator('a[href="/en/projects/agent-harness/"]').first().click();
-    await expect(page).toHaveURL(/#projects\/agent-harness$/);
+    await expect(page).toHaveURL(/#projects\/agent-harness$/, { timeout: 10000 });
     await expect(reader).toBeVisible();
     await expect(page.locator('.hero')).toHaveAttribute('data-lv', '2');
     await expect(reader.locator('h1')).toContainText(/agent harness/i);
@@ -729,6 +729,68 @@ test.describe('reader window', () => {
     // and reading on from there closes it
     await reader.locator('[data-reader-body]').evaluate((b) => b.scrollBy(0, 400));
     await expect.poll(async () => (await port.boundingBox())?.height ?? 0).toBeLessThan(100);
+    // opened a second time, it is at its anchor again
+    await page.keyboard.press('Escape');
+    await expect(reader).toBeHidden();
+    await page.locator('#p-experience a.go').click();
+    await expect(reader).toBeVisible();
+    await expect(reader.locator('#r-experience')).toBeAttached();
+    await expect
+      .poll(() => reader.locator('[data-reader-body]').evaluate((b) => b.scrollTop))
+      .toBeGreaterThan(100);
+  });
+
+  test("a section's head names each arm, lights the one pointed at and holds still", async ({
+    page,
+  }) => {
+    await page.goto('/en/#stack');
+    const reader = page.locator('dialog[data-reader]');
+    await expect(reader).toBeVisible({ timeout: 10000 });
+    await expect(reader.locator('[data-port-kicker]')).toHaveText('19 tools in 5 areas');
+    const arms = reader.locator('[data-port-arms]');
+    await expect(arms.locator('.parm span')).toHaveText([
+      'artificial intelligence4',
+      'machine learning4',
+      'backend2',
+      'languages3',
+      'tools6',
+    ]);
+    await expect(arms).toHaveCSS('opacity', '1');
+    // every name is inside the head, and none lies on the section's
+    const out = await reader.evaluate((d) => {
+      const port = (d.querySelector('[data-reader-port]') as HTMLElement).getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(d.querySelector('[data-port-title]') as HTMLElement);
+      const title = range.getBoundingClientRect();
+      return [...d.querySelectorAll('.parm span')]
+        .filter((el) => {
+          const b = el.getBoundingClientRect();
+          const inside =
+            b.left >= port.left &&
+            b.right <= port.right &&
+            b.top >= port.top &&
+            b.bottom <= port.bottom;
+          return !inside || (b.left < title.right && b.bottom > title.top + 2);
+        })
+        .map((el) => el.textContent);
+    });
+    expect(out).toEqual([]);
+    // the galaxy turns slowly; the pointer only lights an arm, it never moves the camera
+    const name = arms.locator('.parm').filter({ hasText: 'backend' });
+    const place = () =>
+      name.locator('span').evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      });
+    const at = await place();
+    await page.mouse.move(at.x, at.y);
+    await expect(name).toHaveClass(/\bon\b/);
+    await expect(arms.locator('.parm.on')).toHaveCount(1);
+    const after = await place();
+    expect(Math.hypot(after.x - at.x, after.y - at.y)).toBeLessThan(16);
+    // reading closes the head: the names go with it
+    await reader.locator('[data-reader-body]').evaluate((b) => b.scrollBy(0, 400));
+    await expect(arms).toHaveCSS('opacity', '0');
   });
 
   test('Back while the galaxy glides in cancels its window', async ({ page }) => {

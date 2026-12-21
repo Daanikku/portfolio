@@ -3,7 +3,7 @@
 // name, each galaxy's arms and star systems, and what orbits each system.
 // Works without JS: the nav is a list of links to the real pages. The script turns it into a
 // three.js scene (src/scripts/constellation), loaded after first paint.
-import { about, orgIcon, rolesByKind } from '../data/about';
+import { about, KINDS, orgIcon, type RoleKind, rolesByKind } from '../data/about';
 import {
   ABOUT_TOPICS,
   ARMS,
@@ -14,7 +14,7 @@ import {
   TOKENS,
 } from '../data/constellation';
 import { AREAS, iconSrc, TOOLS, toolId, toolsIn } from '../data/stack';
-import { type Locale, localizePath, t } from '../i18n';
+import { type Locale, localizePath, t, tn } from '../i18n';
 import { getProjects } from '../lib/content';
 import { toHash } from '../scripts/constellation/route';
 import { cvPath, site } from '../site';
@@ -69,10 +69,26 @@ const galaxies: Record<SectionId, Arm[]> = {
     name: t(locale, i === 0 ? 'hero.arm.direct' : 'hero.arm.profiles'),
   })),
 };
+/** What a section's window says it holds, over its name. */
+const kindCount = (kind: RoleKind) => copy.experience.filter((r) => r[4] === kind).length;
+const heads: Record<SectionId, string> = {
+  about: tn(locale, 'head.topics', topics.length),
+  experience: KINDS.filter((k) => kindCount(k) > 0)
+    .map((k) => tn(locale, `head.${k}`, kindCount(k)))
+    .join(', '),
+  projects: tn(locale, 'head.projects', galaxies.projects.length),
+  stack: `${tn(locale, 'head.tools', TOOLS.length)} ${tn(locale, 'head.areas', AREAS.length)}`,
+  contact: tn(
+    locale,
+    'head.contact',
+    galaxies.contact.reduce((n, arm) => n + arm.items.length, 0),
+  ),
+};
 const config = {
   sections: SECTIONS.map((s) => s.id),
   marks: SECTIONS.map((s) => s.mark),
   names: SECTIONS.map((s) => t(locale, `hero.sec.${s.id}`)),
+  heads,
   results: RESULTS,
   galaxies,
   categorised: CATEGORISED,
@@ -101,9 +117,6 @@ const config = {
       contact: t(locale, 'hero.see.contact'),
     },
     cats: t(locale, 'hero.back.cats'),
-    galaxy: t(locale, 'hero.galaxy'),
-    system: t(locale, 'hero.system'),
-    systems: t(locale, 'hero.systems'),
     kinds: {
       project: t(locale, 'hero.kind.project'),
       tool: t(locale, 'hero.kind.tool'),

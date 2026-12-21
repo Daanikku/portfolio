@@ -1122,7 +1122,7 @@ body.home {
   display: none;
 }
 .reader.port {
-  --port-h: clamp(150px, 25svh, 260px);
+  --port-h: clamp(210px, 32svh, 300px);
   height: min(86svh, 980px);
 }
 /* closing the porthole hands its height to the text; the text gives it back as room below, so
@@ -1158,8 +1158,65 @@ body.home {
   padding: 0 var(--pad) calc(20px - var(--k, 0) * 6px) calc(var(--pad) + var(--k, 0) * 52px);
   overflow: hidden;
   border-bottom: 1px solid var(--border);
-  /* a faint floor under the title, so it reads over the system */
-  background: linear-gradient(to top, rgb(12 14 18 / 0.88), rgb(12 14 18 / 0) 60%);
+}
+/* a section's head: its galaxy fills it, darker under the name so it reads; a star and a name on
+   each arm (docs/mockups/w-galaxy-heads.html, 5; placed by scene.ts, tickHead) */
+.reader .rport::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 54% 84% at 6% 100%, rgb(7 8 11 / 0.94) 35%, rgb(7 8 11 / 0));
+  opacity: calc(1 - var(--k, 0));
+}
+.reader .rport > :is(.pk, .pt) {
+  position: relative;
+}
+.reader:not(.sys) .rport .pk {
+  color: var(--muted);
+}
+.reader .rport .parms {
+  position: absolute;
+  inset: 0;
+}
+.reader .parm {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.reader .parm i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border-radius: 50%;
+  background: var(--signal);
+}
+.reader .parm span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  font: 600 15px / 1 var(--display);
+  font-stretch: 82%;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--fg);
+  text-shadow:
+    0 0 12px var(--bg),
+    0 0 8px var(--bg),
+    0 0 3px var(--bg);
+  transition: color 0.2s;
+}
+.reader .parm small {
+  margin-left: 7px;
+  font: 400 12px / 1 var(--font-mono);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.reader .parm.on span {
+  color: var(--accent);
 }
 /* a galaxy's badge: its bullet, where a system's badge sits (scene.ts, BADGE_X) */
 .reader .rport .pm {
@@ -1187,7 +1244,7 @@ body.home {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font: 600 calc(clamp(36px, 6vw, 60px) * (1 - var(--k, 0) * 0.6)) / 0.95 var(--display);
+  font: 600 calc(clamp(40px, 6.4vw, 72px) * (1 - var(--k, 0) * 0.6)) / 0.95 var(--display);
   font-stretch: 78%;
   text-transform: uppercase;
 }
@@ -1195,11 +1252,10 @@ body.home {
    (docs/mockups/r-system-head.html, B). Its logo is a small mark on the kicker's line; closing the
    porthole takes it to the badge, inside its orbits (scene.ts, BADGE_X). */
 .reader.port.sys {
-  --port-h: clamp(210px, 32svh, 300px);
   --ls: 20px;
 }
-.reader.sys .rport {
-  background: none;
+.reader.sys .rport::before {
+  content: none;
 }
 .reader.sys.aimed .rport {
   cursor: pointer;
@@ -1347,11 +1403,22 @@ body.home {
 }
 @media (max-width: 767px) {
   .reader.port {
-    --port-h: clamp(132px, 22svh, 220px);
+    --port-h: clamp(200px, 32svh, 280px);
     height: 100svh;
   }
-  .reader.port.sys {
-    --port-h: clamp(200px, 32svh, 280px);
+  .reader .rport::before {
+    background: linear-gradient(
+      to top,
+      rgb(7 8 11 / 0.96) 26%,
+      rgb(7 8 11 / 0.7) 44%,
+      rgb(7 8 11 / 0) 66%
+    );
+  }
+  .reader .parm span {
+    font-size: 12px;
+  }
+  .reader .parm small {
+    display: none;
   }
   /* the window fills the screen here, so the porthole would show the site's header through it */
   .reading header.bar {
@@ -2681,8 +2748,9 @@ body:not(.home) .dock {
   }
 }
 
-/* The home reader groups all three topics. The standalone page carries the full CV. */
-.reader.port:has(.about-summary) {
+/* The home reader groups all three topics. The standalone page carries the full CV. A topic's own
+   window gives its text more room; the section's keeps the head every section has. */
+.reader.port.sys:has(.about-summary) {
   --port-h: clamp(132px, 16svh, 168px);
 }
 .about-summary {

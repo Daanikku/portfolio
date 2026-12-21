@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLocale, localizePath, switchLocalePath, t, type UIKey } from '../../src/i18n';
+import { isLocale, localizePath, switchLocalePath, t, tn, type UIKey } from '../../src/i18n';
 import { ui } from '../../src/i18n/ui';
 
 describe('t', () => {
@@ -21,6 +21,14 @@ describe('t', () => {
     } finally {
       es[key] = saved;
     }
+  });
+});
+
+describe('tn', () => {
+  it('counts one in the singular and the rest in the plural', () => {
+    expect(tn('en', 'head.projects', 1)).toBe('1 project');
+    expect(tn('en', 'head.projects', 0)).toBe('0 projects');
+    expect(tn('es', 'head.tools', 19)).toBe('19 herramientas');
   });
 });
 

@@ -131,6 +131,112 @@ export function buildGalaxy(opts: {
   return f;
 }
 
+/** How far out on its arm a category's star sits in a section window's head, and how much of the
+ * arm (a share of it, each way) it keeps clear. */
+export const HEAD_U = 0.5;
+const HEAD_GAP = 0.03;
+
+export type HeadField = {
+  position: number[];
+  glyph: number[];
+  seed: number[];
+  u: number[];
+  /** The arm a star is on, -1 for the core. */
+  arm: number[];
+  /** How far a star is from the middle of its arm (or the core's), 0 to 1. */
+  off: number[];
+  /** Its glyph's cell (world units). */
+  cell: number[];
+};
+
+/**
+ * The stars of the galaxy in a section window's head: glyphs kept apart from each other, so each
+ * one reads. The core is a sunflower (one glyph per golden angle); the arms follow `spiral` at
+ * rest, so this galaxy lies over the one of `buildGalaxy`.
+ */
+export function headStars(o: { arms: number; n: number; R: number; seed: number }): HeadField {
+  const rnd = rng(o.seed);
+  const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+  const CELL = 1.6;
+  const CORE = 7.5;
+  // fewer arms are wider, so a galaxy of two is no thinner than one of five
+  const width = Math.min(0.7, Math.max(0.36, 2.1 / o.arms));
+  const f: HeadField = { position: [], glyph: [], seed: [], u: [], arm: [], off: [], cell: [] };
+  const add = (p: Vec, u: number, arm: number, off: number, cell: number) => {
+    f.position.push(...p);
+    f.glyph.push(Math.floor(rnd() * GLYPHS.length));
+    f.seed.push(rnd());
+    f.u.push(u);
+    f.arm.push(arm);
+    f.off.push(off);
+    f.cell.push(cell);
+  };
+  const Q = 2;
+  const grid = new Map<string, [number, number][]>();
+  /** Takes the place at (x, z) if no star is within `gap` of it. */
+  const take = (x: number, z: number, gap: number) => {
+    const gx = Math.floor(x / Q);
+    const gz = Math.floor(z / Q);
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++)
+        for (const [a, b] of grid.get(`${gx + i},${gz + j}`) ?? [])
+          if (Math.hypot(a - x, b - z) < gap) return false;
+    const key = `${gx},${gz}`;
+    grid.set(key, [...(grid.get(key) ?? []), [x, z]]);
+    return true;
+  };
+  const step = CELL * 0.265;
+  for (let i = 0; i < (CORE / step) ** 2; i++) {
+    const r = step * Math.sqrt(i + 0.4);
+    const x = Math.cos(i * 2.39996) * r;
+    const z = Math.sin(i * 2.39996) * r;
+    take(x, z, 0);
+    add([x, 2.6 * Math.exp(-((r / (CORE * 0.62)) ** 2)), z], 0, -1, (r / CORE) * 0.7, CELL);
+  }
+  for (let i = 0, made = 0; i < o.n * 8 && made < o.n; i++) {
+    const arm = i % o.arms;
+    const u = 0.08 + 0.95 * rnd() ** 0.72;
+    if (Math.abs(u - HEAD_U) < HEAD_GAP) continue;
+    const [sx, , sz] = spiral(arm, o.arms, u, o.R, 0);
+    const d = gauss();
+    const r = Math.hypot(sx, sz);
+    const out = 1 + (d * (1.6 + 5.4 * u) * width * 1.5) / r;
+    const loose = rnd() < 0.045 ? 7 : 0;
+    const x = sx * out + gauss() * loose;
+    const z = sz * out + gauss() * loose;
+    const off = Math.min(1, Math.abs(d) * 1.35);
+    if (Math.hypot(x, z) < CORE * 0.96) continue;
+    if (!take(x, z, CELL * (0.3 + 0.12 * Math.min(1, Math.abs(d))))) continue;
+    add([x, gauss() * 0.4 * (0.4 + u), z], u, arm, off, CELL * (0.72 + rnd() * 0.5));
+    made++;
+  }
+  return f;
+}
+
+/** The middle of each arm, as line segments: their ends, how far out they are and their arm. */
+export function headSpines(arms: number, R: number, segs = 160) {
+  const position: number[] = [];
+  const u: number[] = [];
+  const arm: number[] = [];
+  for (let a = 0; a < arms; a++)
+    for (let j = 0; j < segs; j++)
+      for (const q of [j / segs, (j + 1) / segs]) {
+        const v = 0.12 + q * 0.95;
+        position.push(...spiral(a, arms, v, R, 0));
+        u.push(v);
+        arm.push(a);
+      }
+  return { position, u, arm };
+}
+
+/** The arm nearest to a point of the disc (its own axes, as `spiral` at rest), -1 for none. */
+export function armAt(x: number, z: number, arms: number, R: number): number {
+  const u = (Math.hypot(x, z) / R - 0.05) / 0.95;
+  if (u < 0.12 || u > 1.05) return -1;
+  const turn = (Math.atan2(z, x) - u * ARM_WIND) / (Math.PI * 2);
+  return ((Math.round(turn * arms) % arms) + arms) % arms;
+}
+
 export type GalaxySystem = { label: string; id?: string; arm: string; a: number; u: number };
 
 /** The star systems of a galaxy: each arm's items spread from near the core to near the tip. */

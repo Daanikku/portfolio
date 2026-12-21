@@ -6,9 +6,11 @@
 import * as THREE from 'three';
 import type { SectionId } from '../../components/types';
 import type { Arm } from '../../data/constellation';
+import { createGalaxyHead, type GalaxyHead } from './galaxy-head';
 import {
   ARM_SPIN,
   ARM_WIND,
+  armAt,
   type Box,
   buildGalaxy,
   categoriesOf,
@@ -21,6 +23,7 @@ import {
   GLYPHS,
   galaxyCenters,
   grouped,
+  HEAD_U,
   initials,
   labelY,
   type Orbit,
@@ -34,9 +37,9 @@ import {
 } from './layout';
 import {
   createReader,
-  galaxyKicker,
-  PORT_Y,
+  discAt,
   type Porthole,
+  portHeight,
   type ReaderView,
   RIDE_DELAY,
   sunAt,
@@ -50,6 +53,8 @@ export type Config = {
   marks: string[];
   /** Each section's name, in `sections` order: the word at its galaxy's centre. */
   names: string[];
+  /** What each section holds (`19 tools in 5 areas`): the kicker of its window's head. */
+  heads: Record<SectionId, string>;
   results: Record<SectionId, { tok: number; ms: number }>;
   galaxies: Record<SectionId, Arm[]>;
   /** The galaxies that always show their arms as categories, however few systems they hold. */
@@ -69,15 +74,11 @@ export type Config = {
   /** The locale's root (`/en/`) and the projects with a case study: the reader window's pages. */
   base: string;
   projects: string[];
-  /** `cats`: the panel's back button while a category of a crowded galaxy is open; `galaxy`,
-   * `system` and `systems`: a section window's porthole kicker (`galaxy · 6 systems`). */
+  /** `cats`: the panel's back button while a category of a crowded galaxy is open. */
   copy: {
     /** The label of the link from a system's window to its section's. */
     go: Record<SectionId, string>;
     cats: string;
-    galaxy: string;
-    system: string;
-    systems: string;
     kinds: Record<OrbitKind, string>;
   };
 };
@@ -114,7 +115,7 @@ const GALAXY_VS = `
   attribute float aArm, aU, aGlyph, aPhase, aSize, aCode;
   attribute vec3 aJit;
   uniform float uTime, uR, uArms, uThick, uReveal, uSwirl, uLit, uHi, uPx, uPulse, uNear, uFar, uGlyph;
-  uniform float uArmSel, uArmDim, uWind, uSpin, uShear, uZoom;
+  uniform float uArmSel, uArmDim, uWind, uSpin, uShear, uZoom, uShow;
   uniform vec2 uRes;
   uniform vec4 uQuiet[${QUIET_N}];
   uniform vec3 uFocus;
@@ -145,7 +146,7 @@ const GALAXY_VS = `
     float pulse = uPulse * mix(1., on, uArmDim) * smoothstep(.035, 0., abs(fract(uTime * .2 + aArm * .37) - u));
     vNear = aCode * max(uGlyph, smoothstep(uNear * 2., uNear, dist));
     gl_PointSize = min(aSize * uPx * (300. / dist) * (1. + vNear * 2.4) * (1. + pulse * .8), 72. * uPx);
-    vA = rev * tw * mix(.4, 1., uLit) * (1. - uSwirl * .55) * (1. + uHi * .5) * clamp(1.5 - dist / uFar, .08, 1.);
+    vA = uShow * rev * tw * mix(.4, 1., uLit) * (1. - uSwirl * .55) * (1. + uHi * .5) * clamp(1.5 - dist / uFar, .08, 1.);
     vA *= mix(1., mix(.25, 1.5, on), uArmDim);
     vHot = pulse; vGlyph = aGlyph;
     gl_Position = projectionMatrix * mv;
@@ -303,6 +304,10 @@ const PORT_FOV = 20;
 /** How the porthole sees a system: the camera's polar angle, and the orbits' lean on screen. */
 const PORT_PH = 1.318;
 const LEAN = 0.2;
+/** How it sees a galaxy: the camera's polar angle, and the lens (degrees) over the porthole's own
+ * height, wide enough for the near arm to come forward. It leans like a system does. */
+const HEAD_PH = 1.24;
+const HEAD_FOV = 30;
 /** The gravity well's length (s), galaxy to system. */
 const WELL = 1.9;
 
@@ -364,6 +369,8 @@ type Detail = {
   /** It always does (`categorised` in the config): its chips are also laid out by `columnOf`. */
   always: boolean;
   cats: (GalaxyCategory & { pos: THREE.Vector3 })[];
+  /** The galaxy of its window's head, once it has opened. */
+  head?: GalaxyHead;
 };
 
 export function startConstellation(root: HTMLElement, config: Config): Constellation {
@@ -487,6 +494,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         uReveal: { value: 1 },
         uSwirl: { value: 0 },
         uFocus: { value: new THREE.Vector3() },
+        uShow: { value: 1 },
         uLit: { value: 1 },
         uHi: { value: 0 },
         uPulse: { value: o.pulse ? 1 : 0 },
@@ -701,6 +709,20 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   /** The only system of arm `a`'s category: there is nothing to unfold, so it opens directly. */
   const onlyOf = (D: Detail, a: number) =>
     catFor(D, { a })?.count === 1 ? D.systems.find((s) => s.a === a) : undefined;
+  function headOf(i: number): GalaxyHead {
+    const D = detail(i);
+    D.head ??= createGalaxyHead({
+      arms: Math.max(1, D.arms.length),
+      R: DET_R,
+      seed: 90 + i,
+      small,
+      glyph: FRAG_COMMON,
+      quiet: QUIET_N,
+      colors: { accent: css('--accent') || '#c8f051', signal: css('--signal') || '#e6ff2e' },
+      mat,
+    });
+    return D.head;
+  }
   const place3 = (s: { a: number; u: number }, out: THREE.Vector3, D: Detail) =>
     out.set(...spiral(s.a, Math.max(1, D.arms.length), s.u, DET_R, galTime));
 
@@ -1197,6 +1219,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     touched();
     stash = { th: rig.th, ph: rig.ph, r: rig.r };
     const D = detail(i);
+    clearHead();
     galaxyGroup.clear();
     galaxyGroup.add(D.pts);
     D.pts.visible = true;
@@ -1229,6 +1252,13 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     const orbit = buildSystem(i, sys);
     fillSystemPanel(i, sys, orbit);
     closePanel(panels[i] as HTMLElement);
+    // from its window's head: back to the galaxy's own lens, and as far away as keeps its size
+    if (camera.fov !== GAL_FOV) {
+      rig.r *= lensTan() / Math.tan((GAL_FOV * Math.PI) / 360);
+      camera.fov = GAL_FOV;
+      // the well turns the level's own galaxy: two at once would halve the frames of the dive
+      head.mix = 0;
+    }
     r0 = rig.r;
     state = { lv: 2, sec: i, sys, arm: state.arm };
     centred = true;
@@ -1575,7 +1605,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           system: true,
           logo: config.icons[r.sys] ? iconEl(config.icons[r.sys] as string, mono.has(r.sys)) : null,
         }
-      : { kicker: galaxyKicker(detail(i).systems.length, config.copy), mark: config.marks[i] };
+      : { kicker: config.heads[r.sec], mark: config.marks[i] };
     const view = { crumb, title, up: !!r.sys, href, port };
     if (r.sec === 'about') {
       const template = root.querySelector<HTMLTemplateElement>('[data-about-reader]');
@@ -1661,6 +1691,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       if (mode === 'push') history.pushState(null, '', toHash(r));
       else history.replaceState(null, '', toHash(r));
     }
+    // built before the glide, so it costs no frame of it
+    if (glide) buildHead(state.sec);
     const open = () => {
       reading = r;
       reader.open(viewFor(r));
@@ -1679,6 +1711,56 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         aim();
       }
     });
+  }
+
+  // the head of a section's window: its galaxy, with a star and a name on each arm
+  const portArms = dialog.querySelector('[data-port-arms]') as HTMLElement;
+  const portTitle = dialog.querySelector('[data-port-title]') as HTMLElement;
+  type HeadArm = { a: number; el: HTMLElement; name: HTMLElement; w: number; h: number; box?: Box };
+  /** `mix`: 0 the level's own galaxy, 1 the head's. `hot`: how lit the arm pointed at is. */
+  const head = {
+    sec: -1,
+    mix: 0,
+    arms: [] as HeadArm[],
+    arm: -1,
+    hot: 0,
+    /** the section's name: its right edge and its top, in the porthole */
+    title: { w: 0, right: 0, top: 0 },
+  };
+  function clearHead() {
+    if (head.sec > -1) {
+      const D = detail(head.sec);
+      set(D.pts, 'uShow', 1);
+      D.head?.group.removeFromParent();
+    }
+    Object.assign(head, { sec: -1, mix: 0, arms: [], arm: -1, hot: 0 });
+    galaxyGroup.quaternion.identity();
+    portArms.replaceChildren();
+  }
+  function buildHead(i: number) {
+    if (head.sec === i) return;
+    clearHead();
+    const D = detail(i);
+    const { group } = headOf(i);
+    group.visible = false;
+    galaxyGroup.add(group);
+    head.sec = i;
+    head.title.w = 0;
+    head.arms = D.arms.map((arm, a) => {
+      const el = document.createElement('div');
+      el.className = 'parm';
+      const name = document.createElement('span');
+      name.textContent = arm.name;
+      // an arm of the projects is one project: there is nothing to count
+      if (arm.items.length > 1 && ids[i] !== 'projects') {
+        const n = document.createElement('small');
+        n.textContent = String(arm.items.length);
+        name.append(n);
+      }
+      el.append(document.createElement('i'), name);
+      return { a, el, name, w: 0, h: 0 };
+    });
+    portArms.replaceChildren(...head.arms.map((x) => x.el));
   }
 
   /** A section's window opens in one move, like a system's: its galaxy glides from beside its
@@ -2059,10 +2141,13 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   }
   /** Tells the galaxy which labels show and where, so the stars next to them dim. */
   function hush() {
-    const boxes = tags.flatMap((t) => {
-      const box = t.lit && (t.kind === 'gcore' ? nameBox() : t.box);
-      return box ? [box] : [];
-    });
+    const own = head.mix > 0.5 && reader.port ? head.arms.flatMap((x) => x.box ?? []) : null;
+    const boxes =
+      own ??
+      tags.flatMap((t) => {
+        const box = t.lit && (t.kind === 'gcore' ? nameBox() : t.box);
+        return box ? [box] : [];
+      });
     const px = shared.uPx.value;
     shared.uQuiet.value.forEach((q, i) => {
       const b = boxes[i];
@@ -2109,23 +2194,26 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   function framePort({ rect, k, ride }: Porthole) {
     const h = hero.getBoundingClientRect();
     const gal = state.lv === 1;
-    const at = gal ? { x: 0.5, y: PORT_Y, r: 0 } : sunAt(rect.width, rect.height);
+    const tall = portHeight(rect.height, k);
+    const at = gal ? discAt(rect.width, rect.height) : sunAt(rect.width, rect.height);
     // the porthole's rect rides up with the window as it opens, so the system follows it; what
     // landed on the screen's centre drifts sideways to its place on the way
     const go = centred ? ride : 1;
     const open = lerp(innerWidth / 2, rect.left + rect.width * at.x, go);
     const x = lerp(open, rect.left + BADGE_X, k) - h.left;
     const y = rect.top + rect.height * lerp(at.y, 0.5, k) - h.top;
-    // R: what the size is measured by (world units). A galaxy is framed by its disc, seen tilted
-    // (about half as tall as it is wide); a system by its sun, so its orbits run off the frame.
+    // R: what the size is measured by (world units): a galaxy's disc, whose near arm runs off the
+    // frame, or a system's sun, whose orbits do.
     const R = gal ? DET_R : SUN_R;
     const badge = gal ? BADGE_R : (BADGE_SYS_R * SUN_R) / (planets.at(-1)?.r ?? 8);
     const lens = gal ? GAL_LENS : 1;
     const landed = (R * H * lens) / (2 * (gal ? galView() : sysView()) * TAN);
-    const size = gal ? Math.min(rect.width * 0.38, rect.height * 0.7) : at.r;
-    const px = lerp(lerp(landed, size, go), badge, k);
+    const px = lerp(lerp(landed, at.r, go), badge, k);
     // a system is seen through a long lens, from its own side
-    if (!gal) goal.fov = lerp(FOV, PORT_FOV, go * (1 - k));
+    // (a galaxy through one that is HEAD_FOV over the porthole, so its near arm comes forward)
+    const wide = (Math.tan((HEAD_FOV * Math.PI) / 360) * H) / tall;
+    const fov = gal ? Math.min(100, (Math.atan(wide) * 360) / Math.PI) : PORT_FOV;
+    goal.fov = lerp(gal ? GAL_FOV : FOV, fov, go * (1 - k));
     const riding = centred && ride < 1;
     if (riding) camera.fov = goal.fov;
     goal.r = (R * H) / (2 * px * Math.tan(THREE.MathUtils.degToRad(goal.fov / 2)));
@@ -2136,6 +2224,78 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       rig.r = goal.r;
       rig.ox = goal.ox;
       rig.oy = goal.oy;
+    }
+  }
+  const ray = new THREE.Raycaster();
+  const discUp = new THREE.Plane();
+  /** The arm of the head's galaxy under the pointer, or whose name is; -1 for none. */
+  function pointedArm(port: Porthole): number {
+    const { x, y } = portPointer;
+    if (x < -1e3 || port.k > 0.1 || port.ride < 1) return -1;
+    const near = head.arms.find(({ box: b }) => {
+      return b && x > b.x - 8 && x < b.x + b.w + 8 && y > b.y - 8 && y < b.y + b.h + 8;
+    });
+    if (near) return near.a;
+    ray.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, 1 - (y / H) * 2), camera);
+    discUp.normal.set(0, 1, 0).applyQuaternion(galaxyGroup.quaternion);
+    if (!ray.ray.intersectPlane(discUp, tmp)) return -1;
+    tmp.applyQuaternion(galaxyGroup.quaternion.clone().invert());
+    const turn = galTime * ARM_SPIN;
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    return armAt(tmp.x * c + tmp.z * s, tmp.z * c - tmp.x * s, head.arms.length, DET_R);
+  }
+  /** Fades the level's galaxy into the head's while a section's window is open, and back; puts
+   * a star and its name on each arm. `port`: the porthole, if it is a section's. */
+  function tickHead(port: Porthole | null, dt: number, raw: number) {
+    if (head.sec < 0) return;
+    const D = detail(head.sec);
+    // on real time (`raw`), not on the capped `dt`: on a slow machine two galaxies cost the most
+    if (port && centred) head.mix = port.ride;
+    else head.mix += ((port ? 1 : 0) - head.mix) * (reduce ? 1 : 1 - 0.004 ** raw);
+    if (Math.abs((port ? 1 : 0) - head.mix) < 0.004) head.mix = port ? 1 : 0;
+    set(D.pts, 'uShow', 1 - head.mix);
+    // covered, it is not drawn (in a system's window, the well has put it away itself)
+    if (head.mix > 0 || (state.lv === 1 && !anim)) D.pts.visible = head.mix < 1;
+    galaxyGroup.quaternion.setFromAxisAngle(
+      tmp.set(Math.cos(rig.th), 0, Math.sin(rig.th)),
+      -LEAN * head.mix,
+    );
+    galaxyGroup.updateMatrixWorld();
+    const arm = port ? pointedArm(port) : -1;
+    if (arm > -1) head.arm = arm;
+    head.hot += ((arm > -1 ? 1 : 0) - head.hot) * settle(dt);
+    D.head?.tick(head.mix, port?.k ?? 0, galTime, head.arm, head.hot);
+    if (!port) return;
+    const { rect, k } = port;
+    const h = hero.getBoundingClientRect();
+    const [ox, oy] = [rect.left - h.left, rect.top - h.top];
+    const dpr = shared.uPx.value;
+    D.head?.frame(ox * dpr, (H - oy - rect.height) * dpr, (ox + rect.width) * dpr, (H - oy) * dpr);
+    if (k === 0 && head.title.w !== rect.width) {
+      const range = document.createRange();
+      range.selectNodeContents(portTitle);
+      const right = range.getBoundingClientRect().right - rect.left;
+      head.title = { w: rect.width, right, top: portTitle.offsetTop - 34 };
+      for (const x of head.arms) [x.w, x.h] = [x.name.offsetWidth, x.name.offsetHeight];
+    }
+    const seen = THREE.MathUtils.clamp((head.mix - 0.55) * 3, 0, 1) * Math.max(0, 1 - k * 2.5);
+    portArms.style.opacity = seen.toFixed(3);
+    for (const x of head.arms) {
+      tmp.set(...spiral(x.a, head.arms.length, HEAD_U, DET_R, galTime));
+      // -1 on the far side of the core, 1 on the near one
+      const near = (tmp.x * Math.cos(rig.th) + tmp.z * Math.sin(rig.th)) / tmp.length();
+      const p = project(tmp.applyQuaternion(galaxyGroup.quaternion));
+      const [px, py] = [p.x - ox, p.y - oy];
+      const top = THREE.MathUtils.clamp(py - 15 - x.h, 8, Math.max(8, rect.height - x.h - 8));
+      let left = THREE.MathUtils.clamp(px - x.w / 2, 10, Math.max(10, rect.width - x.w - 12));
+      // never on the section's name: beside it
+      const low = THREE.MathUtils.clamp((top + x.h - head.title.top) / 16, 0, 1);
+      left = lerp(left, Math.max(left, head.title.right + 14), low);
+      x.box = { x: left + ox, y: top + oy, w: x.w, h: x.h };
+      x.el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+      x.name.style.transform = `translate(${(left - px).toFixed(1)}px, ${(top - py).toFixed(1)}px)`;
+      x.el.style.opacity = lerp(0.62, 1, near * 0.5 + 0.5).toFixed(3);
+      x.el.classList.toggle('on', x.a === arm);
     }
   }
   /** The planet pointed at: by its link in the window, else the nearest one to the pointer. */
@@ -2176,6 +2336,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     goal.fov = state.lv === 1 ? GAL_FOV : FOV;
     if (port) framePort(port);
     const sysPort = !!port && state.lv === 2;
+    const galPort = port && state.lv === 1 ? port : null;
 
     if (anim) {
       anim.t = Math.min(1, anim.t + Math.min(0.25, raw) / anim.dur);
@@ -2198,6 +2359,12 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           const e = reduce ? 1 : 1 - 0.01 ** dt;
           rig.th += Math.atan2(Math.sin(sysTh - rig.th), Math.cos(sysTh - rig.th)) * e;
           rig.ph += (PORT_PH - rig.ph) * e;
+        } else if (galPort) {
+          // the head's camera holds still: only the galaxy turns
+          rig.vt = rig.vp = 0;
+          rig.ph += (HEAD_PH - rig.ph) * (reduce ? 1 : 1 - 0.002 ** dt);
+        } else if (head.mix > 0 && state.lv === 1) {
+          rig.ph += (GAL_PH - rig.ph) * (reduce ? 1 : 1 - 0.01 ** dt);
         } else if (!reduce && Math.abs(rig.vt) < 0.0004)
           rig.th += dt * (state.lv === 0 ? 0.03 : state.lv === 1 ? 0.012 : 0.03);
       }
@@ -2212,6 +2379,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     rig.ox += (goal.ox - rig.ox) * k;
     rig.oy += (goal.oy - rig.oy) * k;
     placeCamera();
+    tickHead(galPort, dt, raw);
     ring.rotation.y = time * 0.35;
     for (const g of galaxies) set(g.pts, 'uTime', time + g.i * 37);
     tickRun(dt);
@@ -2301,8 +2469,14 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       const shut = state.lv === 1 && reader.isOpen;
       for (const t of tags) {
         if (t.kind === 'planet') continue;
+        // behind its window's head there is nothing to lay out
+        if (shut && head.mix === 1) {
+          t.el.style.visibility = 'hidden';
+          t.lit = false;
+          continue;
+        }
         // a galaxy in its window's porthole shows no names: nothing behind the window is a link
-        let o = shut ? 0 : fade;
+        let o = shut ? 0 : fade * (1 - head.mix);
         if (t.kind === 'gcore') {
           put(t.el, ORIGIN, 'translate(-50%, -50%)');
           o *= sm(0.3, 0.8, reveal);
@@ -2450,6 +2624,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       sizeRo.disconnect();
       cancelAnimationFrame(raf);
       for (const m of materials) m.dispose();
+      for (const D of details.values()) D.head?.dispose();
       for (const t of logoMaps.values()) t.dispose();
       glow.dispose();
       renderer.dispose();

@@ -33,8 +33,19 @@ export type ReaderView = {
  * opened (0 to 1, eased; 1 once open). The scene frames the system in it. */
 export type Porthole = { rect: DOMRect; k: number; ride: number };
 
-/** How far down the porthole a galaxy sits (its centre, as a share of the porthole). */
-export const PORT_Y = 0.42;
+/** Where a galaxy's core sits in its porthole (shares of it) and the disc's radius (px): whole and
+ * from side to side, higher on a phone, where the title is under it
+ * (docs/mockups/w-galaxy-heads.html, 5). */
+export function discAt(w: number, h: number) {
+  const phone = w < 640;
+  return {
+    x: phone ? 0.54 : 0.57,
+    y: phone ? 0.36 : 0.46,
+    r: Math.min(w * (phone ? 0.58 : 0.48), h * 1.55),
+  };
+}
+/** The porthole's height before reading began to close it, from its height at `k` (64px at 1). */
+export const portHeight = (height: number, k: number) => (height - 64 * k) / Math.max(0.1, 1 - k);
 /** Where a system's sun sits in its porthole (shares of it) and its radius (px): close up at the
  * right end, higher on a phone, where the title is under it (docs/mockups/r-system-head.html, B). */
 export function sunAt(w: number, h: number) {
@@ -61,11 +72,6 @@ function travel(x: number) {
  * anchor, far down), 1 after `closeAt` px of reading on from there. */
 export function portK(scrollTop: number, start: number, closeAt = 200) {
   return Math.min(1, Math.max(0, (scrollTop - start) / closeAt));
-}
-
-/** A galaxy's porthole kicker: `galaxy · 6 systems`, `galaxy · 1 system`. */
-export function galaxyKicker(n: number, w: { galaxy: string; system: string; systems: string }) {
-  return `${w.galaxy} · ${n} ${n === 1 ? w.system : w.systems}`;
 }
 
 export type Reader = {
@@ -155,7 +161,8 @@ export function createReader(
     const main = doc.querySelector('main') ?? doc.body;
     for (const el of main.querySelectorAll('.user, .tool, script')) el.remove();
     for (const el of main.querySelectorAll('[data-session]')) el.removeAttribute('data-session');
-    for (const el of main.querySelectorAll('[id]')) el.id = `r-${el.id}`;
+    // the document is cached: a page opened again has its ids prefixed already
+    for (const el of main.querySelectorAll('[id]:not([id^="r-"])')) el.id = `r-${el.id}`;
     return [...main.childNodes].map((n) => document.importNode(n, true));
   }
 
@@ -286,7 +293,8 @@ export function createReader(
       if (view.port) {
         // the porthole starts its ride on the window's line, at its middle
         const w = rwin.getBoundingClientRect();
-        const at = view.port.system ? sunAt(portEl.offsetWidth, portEl.offsetHeight).y : PORT_Y;
+        const frame = view.port.system ? sunAt : discAt;
+        const at = frame(portEl.offsetWidth, portEl.offsetHeight).y;
         const rest = w.top + portEl.offsetTop + portEl.offsetHeight * at;
         dialog.style.setProperty('--d', `${Math.round(w.top + w.height / 2 - rest)}px`);
         requestAnimationFrame(track);
