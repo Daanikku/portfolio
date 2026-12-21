@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Arm } from '../../src/data/constellation';
 import {
+  armAt,
   buildGalaxy,
   CAT_U,
   categoriesOf,
@@ -11,6 +12,9 @@ import {
   GLYPHS,
   galaxyCenters,
   grouped,
+  HEAD_U,
+  headSpines,
+  headStars,
   initials,
   labelY,
   orbitFor,
@@ -341,5 +345,47 @@ describe('labelY', () => {
     expect(labelY(260, 222, 100, 40, sky, [name])).toBe(174);
     expect(labelY(260, 222, 100, 40, sky, [name, link])).toBe(306);
     expect(labelY(100, 222, 100, 40, sky, [name, link])).toBe(222);
+  });
+});
+
+describe('the galaxy of a section head', () => {
+  const R = 45;
+  const f = headStars({ arms: 5, n: 1200, R, seed: 90 });
+  const xz = f.u.map((_, i) => [f.position[i * 3], f.position[i * 3 + 2]] as [number, number]);
+
+  it('is the same every time', () => {
+    expect(headStars({ arms: 5, n: 1200, R, seed: 90 })).toEqual(f);
+  });
+  it('gives every star all its attributes', () => {
+    for (const list of [f.glyph, f.seed, f.arm, f.off, f.cell])
+      expect(list).toHaveLength(f.u.length);
+    expect(f.position).toHaveLength(f.u.length * 3);
+  });
+  it('keeps the glyphs of the arms apart, so they read', () => {
+    const arms = xz.filter((_, i) => (f.arm[i] as number) >= 0);
+    let least = Number.POSITIVE_INFINITY;
+    arms.forEach(([x, z], i) => {
+      for (const [a, b] of arms.slice(i + 1)) least = Math.min(least, Math.hypot(a - x, b - z));
+    });
+    expect(least).toBeGreaterThanOrEqual(0.48);
+  });
+  it('leaves the place of each category star clear on its arm', () => {
+    const near = f.u.filter((u, i) => (f.arm[i] as number) >= 0 && Math.abs(u - HEAD_U) < 0.03);
+    expect(near).toHaveLength(0);
+  });
+  it('draws a line per arm, on the spiral', () => {
+    const s = headSpines(3, R, 10);
+    expect(s.u).toHaveLength(3 * 10 * 2);
+    expect(s.position.slice(0, 3)).toEqual(spiral(0, 3, s.u[0] as number, R, 0));
+  });
+  it('finds the arm a point is on', () => {
+    for (const arms of [2, 3, 5])
+      for (let a = 0; a < arms; a++)
+        for (const u of [0.2, 0.5, 0.9]) {
+          const [x, , z] = spiral(a, arms, u, R, 0);
+          expect(armAt(x, z, arms, R)).toBe(a);
+        }
+    expect(armAt(0.5, 0, 5, R)).toBe(-1);
+    expect(armAt(R * 2, 0, 5, R)).toBe(-1);
   });
 });

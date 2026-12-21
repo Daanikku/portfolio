@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { galaxyKicker, portK } from '../../src/scripts/constellation/reader';
+import { discAt, portHeight, portK } from '../../src/scripts/constellation/reader';
 
 describe('portK', () => {
   it('is 0 where the window opened, also at an anchor', () => {
@@ -16,13 +16,18 @@ describe('portK', () => {
   });
 });
 
-describe('galaxyKicker', () => {
-  const w = { galaxy: 'galaxia', system: 'sistema', systems: 'sistemas' };
-  it('counts one system in the singular', () => {
-    expect(galaxyKicker(1, w)).toBe('galaxia · 1 sistema');
+describe('discAt', () => {
+  it('fits the disc to the porthole, whichever side is short', () => {
+    expect(discAt(960, 300).r).toBeCloseTo(460.8);
+    expect(discAt(960, 210).r).toBeCloseTo(325.5);
   });
-  it('counts the rest in the plural', () => {
-    expect(galaxyKicker(0, w)).toBe('galaxia · 0 sistemas');
-    expect(galaxyKicker(6, w)).toBe('galaxia · 6 sistemas');
+  it('sits higher on a phone, over the name', () => {
+    expect(discAt(358, 250).y).toBeLessThan(discAt(960, 300).y);
+  });
+});
+
+describe('portHeight', () => {
+  it('is the open height however far reading has closed it', () => {
+    for (const k of [0, 0.3, 0.8]) expect(portHeight(300 - k * (300 - 64), k)).toBeCloseTo(300);
   });
 });

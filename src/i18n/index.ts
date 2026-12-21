@@ -15,6 +15,14 @@ export function t(locale: Locale, key: UIKey): string {
   return dict[key] ?? ui.en[key];
 }
 
+/** The keys that count something: each has a `.one` and an `.other` text, with `{n}` in it. */
+export type CountKey = UIKey extends infer K ? (K extends `${infer B}.one` ? B : never) : never;
+
+/** `t` for a number of things: `tn('en', 'head.projects', 5)` → `5 projects`. */
+export function tn(locale: Locale, key: CountKey, n: number): string {
+  return t(locale, `${key}.${n === 1 ? 'one' : 'other'}`).replace('{n}', String(n));
+}
+
 function segments(path: string): string[] {
   return path.split('/').filter(Boolean);
 }
