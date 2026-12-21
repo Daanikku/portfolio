@@ -1006,6 +1006,7 @@ test.describe('resilience', () => {
     [320, 568],
     [390, 844],
     [768, 1024],
+    [844, 390],
     [1366, 768],
   ]) {
     test(`Spanish home links fit without overlaps at ${width}×${height}`, async ({ page }) => {

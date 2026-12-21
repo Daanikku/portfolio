@@ -323,10 +323,25 @@ body.home {
 .hero[data-ready] #systems li:has(> .lbl.hot) {
   z-index: 6;
 }
+/* the name is its galaxy's core, set like the open galaxy's (.gcore): its bullet over it */
 .hero[data-ready] .lbl {
+  flex-direction: column;
+  gap: 7px;
+  font: 600 19px / 1 var(--display);
+  font-stretch: 78%;
+  letter-spacing: 0.04em;
+  text-shadow:
+    0 0 14px var(--bg),
+    0 0 6px var(--bg);
   pointer-events: auto;
   transform: translate(-50%, -50%) scale(var(--s, 1));
   opacity: var(--o, 1);
+}
+.hero[data-ready] .lbl .sl {
+  display: none;
+}
+.hero[data-ready] .lbl:not(:hover, .hot, :focus-visible) .mk {
+  background: var(--bg);
 }
 /* inside a galaxy or a system the universe's labels go */
 .hero:is([data-lv="1"], [data-lv="2"]) #systems {
@@ -360,18 +375,18 @@ body.home {
 .lbl[data-done] .mk {
   border-color: var(--accent);
 }
-/* hover card: up to three symbols (or names) of the section in a row, under its label */
+/* hover card: up to three symbols (or names) of the section in a row, under its galaxy */
 .lbl-x {
   display: none;
 }
 .hero[data-ready] .lbl-x {
   position: absolute;
   left: 0;
-  top: 20px;
+  /* --dy is how far under the label its galaxy ends; --dx keeps a wide row on screen (scene.ts) */
+  top: var(--dy, 20px);
   z-index: 3;
   display: flex;
   gap: 6px;
-  /* --dx keeps a wide row inside the screen (scene.ts) */
   transform: translate(calc(-50% + var(--dx, 0px)), -4px);
   opacity: 0;
   pointer-events: none;
@@ -1527,6 +1542,9 @@ body.home {
   .lbl {
     font-size: 13px;
     padding: 12px 8px;
+  }
+  .hero[data-ready] .lbl {
+    font-size: 15px;
   }
   /* on a phone the panel is a sheet at the bottom, so the galaxy stays in view above it */
   .cpanel {

@@ -1,3 +1,16 @@
+# Las galaxias del inicio — decisión (2026-12-21)
+
+**Elegido:** propuesta 4, "El nombre en el núcleo" (`x-home-galaxies.html`).
+
+- Cada galaxia pequeña es la misma que se abre: sus brazos (sus categorías), su espiral, su giro y sus pulsos. Antes tenían 90 símbolos y siempre dos brazos.
+- El nombre de la sección ocupa el núcleo, con su viñeta encima, compuesto como el de la galaxia abierta. Las estrellas y las líneas se atenúan detrás. Ya no hay nombres grises: los lejanos son más pequeños, no más tenues.
+- Todas se ven desde la altura de la galaxia abierta, así que ninguna queda de canto.
+- Cada una tiene su sitio alrededor del nombre (`PLACES`): uno para pantallas anchas, otro para verticales y otro para un teléfono en horizontal. El universo ya no da vueltas completas: se mece 0.09 rad a cada lado. Se sigue girando al arrastrar.
+- Al señalar una, se enciende en lima, las demás bajan y su fila de símbolos sale bajo el disco.
+- Descartadas: 1 (miniatura fiel, con el nombre fuera), 2 (núcleo encendido en lima) y 3 (mapa de brazos).
+
+---
+
 # La galaxia de una sección, con los brazos como categorías — decisión (2026-12-21)
 
 **Elegido:** versión 1, "Fiel" (`u-galaxy-arms.html`), centrada en el área libre. Es la galaxia de siempre, algo más grande y estable.
@@ -7,7 +20,7 @@
 - Se mira con una lente más larga (30°), para que el brazo de delante no se salga de la pantalla.
 - Descansa en el centro del cielo que deja libre el panel, en todos los tamaños. Al abrir su ventana se desliza al centro de la pantalla.
 - Las estrellas se atenúan junto a los botones, el nombre de la sección y los de los brazos.
-- Las galaxias pequeñas del inicio no cambian.
+- Las galaxias pequeñas del inicio no cambian. (Cambiaron después: ver arriba.)
 - Descartadas: 2 (nombres grandes al final del brazo) y 3 (un símbolo por brazo). También las cuatro de `t-galaxies.html` (espiral densa, agujero negro, código legible y una forma por sección): demasiado cargadas.
 
 ---
