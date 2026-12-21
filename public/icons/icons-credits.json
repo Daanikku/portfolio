@@ -303,5 +303,43 @@
     "licence": "ISC",
     "url": "https://github.com/lucide-icons/lucide",
     "trademark": false
+  },
+  {
+    "file": "c-sharp-mono.svg",
+    "icon": "logos:c-sharp",
+    "name": "C Sharp",
+    "kind": "mono",
+    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
+    "author": "Gil Barbara",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/gilbarbara/logos",
+    "trademark": true,
+    "markUrl": "https://csharp.net/",
+    "derived": "c-sharp.svg: one colour, its white details cut out as holes"
+  },
+  {
+    "file": "matplotlib-mono.svg",
+    "icon": "logos:matplotlib-icon",
+    "name": "Matplotlib",
+    "kind": "mono",
+    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
+    "author": "Gil Barbara",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/gilbarbara/logos",
+    "trademark": true,
+    "markUrl": "https://matplotlib.org/",
+    "derived": "matplotlib-icon.svg: one colour, its white details cut out as holes"
+  },
+  {
+    "file": "bash-mono.svg",
+    "icon": "si:gnubash",
+    "name": "GNU Bash",
+    "kind": "mono",
+    "source": "simple-icons@16.30.0",
+    "author": "Simple Icons Collaborators",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/simple-icons/simple-icons",
+    "trademark": true,
+    "markUrl": "https://www.gnu.org/software/bash/"
   }
 ]

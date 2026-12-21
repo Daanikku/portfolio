@@ -57,6 +57,9 @@ export type Config = {
   tools: Record<string, string>;
   /** A system's or planet's label → its logo's URL (tools, and orgs of the experience). */
   icons: Record<string, string>;
+  /** The labels in `icons` drawn as a silhouette in the text's colour (the skills); the rest
+   * (the orgs) keep their own colours. */
+  mono: string[];
   hrefs: Record<SectionId, string>;
   /** The locale's root (`/en/`) and the projects with a case study: the reader window's pages. */
   base: string;
@@ -253,8 +256,16 @@ function glyphAtlas(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Puts a label's logo (config.icons) before its text, decorative: the text names it. */
-function iconEl(src: string): HTMLImageElement {
+/** Puts a label's logo (config.icons) before its text, decorative: the text names it. A `mono`
+ * one is a silhouette in the text's colour (a CSS mask), like the hero's preview row. */
+function iconEl(src: string, mono: boolean): HTMLElement {
+  if (mono) {
+    const mark = document.createElement('span');
+    mark.className = 'ic ic-mono';
+    mark.style.setProperty('--i', `url(${src})`);
+    mark.setAttribute('aria-hidden', 'true');
+    return mark;
+  }
   const img = document.createElement('img');
   img.className = 'ic';
   img.src = src;
@@ -291,10 +302,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   const ids = config.sections;
   const $ = <T extends Element>(sel: string) => root.querySelector(sel) as T;
   const mobile = () => hero.clientWidth < 768;
+  const mono = new Set(config.mono);
   const withIcon = (node: HTMLElement, label: string, cls?: string) => {
     const src = config.icons[label];
     if (!src) return;
-    node.prepend(iconEl(src));
+    node.prepend(iconEl(src, mono.has(label)));
     if (cls) node.classList.add(cls);
   };
 
@@ -617,7 +629,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   };
   /** A logo drawn once into a square canvas (an SVG's own size can be tiny), as a sprite. */
   const logoMats = new Map<string, THREE.SpriteMaterial>();
-  function logoSprite(src: string | undefined): THREE.Sprite | null {
+  /** `mono`: a skill's logo as a silhouette in the accent, as in the hero's preview row. */
+  function logoSprite(src: string | undefined, mono = false): THREE.Sprite | null {
     if (!src) return null;
     let m = logoMats.get(src);
     if (!m) {
@@ -636,6 +649,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         const w = (img.naturalWidth || 1) * k;
         const h = (img.naturalHeight || 1) * k;
         ctx.drawImage(img, (N - w) / 2, (N - h) / 2, w, h);
+        if (mono) {
+          ctx.globalCompositeOperation = 'source-in';
+          ctx.fillStyle = css('--accent') || '#c8f051';
+          ctx.fillRect(0, 0, N, N);
+        }
         tex.needsUpdate = true;
       };
       img.src = src;
@@ -667,8 +685,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       (t) => config.tools[t] ?? t,
     );
     const rnd = rng(sys.label.length * 31 + i);
-    const logo = logoSprite(config.icons[sys.label]);
-    // a system with a logo shows it at its star, in its own colours, over the glow
+    const logo = logoSprite(config.icons[sys.label], mono.has(sys.label));
+    // a system with a logo shows it at its star over the glow: a skill as a lime silhouette, an
+    // org in its own colours
     systemGroup.add(
       logo
         ? sprite([0, 0, 0], [0], [30], [0], [1])

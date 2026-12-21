@@ -1,10 +1,22 @@
 ---
 // A small square tile holding a real logo (public/icons), or an org's initials until its logo
 // is in. Decorative: the name always sits next to it as text.
-type Props = { src?: string; mark?: string; size?: 'sm' | 'md' | 'lg'; class?: string };
-const { src, mark, size = 'md', class: cls } = Astro.props;
+// `mono`: the logo as a one-colour silhouette in the text's colour (a CSS mask), the way the
+// hero's preview row draws it. The skills use it; the orgs keep their own colours.
+type Props = {
+  src?: string;
+  mark?: string;
+  mono?: boolean;
+  size?: 'sm' | 'md' | 'lg';
+  class?: string;
+};
+const { src, mark, mono = false, size = 'md', class: cls } = Astro.props;
 ---
 
-<span class:list={['logo', `logo-${size}`, !src && 'logo-mark', cls]} aria-hidden="true">
-  {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : mark}
+<span
+  class:list={['logo', `logo-${size}`, !src && 'logo-mark', src && mono && 'logo-mono', cls]}
+  style={src && mono ? `--i: url(${src})` : undefined}
+  aria-hidden="true"
+>
+  {src && !mono ? <img src={src} alt="" loading="lazy" decoding="async" /> : !src && mark}
 </span>
