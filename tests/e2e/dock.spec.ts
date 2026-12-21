@@ -131,7 +131,7 @@ test.describe('mobile', () => {
 
 test('/graph reruns the orchestrator in the hero', async ({ page }) => {
   await page.goto('/en/');
-  const orch = page.locator('#orch');
+  const orch = page.locator('[data-constellation]');
   await expect(orch).toHaveAttribute('data-state', 'done', { timeout: 8000 });
   // the rerun happens in place: no navigation
   await page.evaluate(() => {
@@ -143,6 +143,5 @@ test('/graph reruns the orchestrator in the hero', async ({ page }) => {
   await expect(orch).toHaveAttribute('data-state', 'running');
   await expect(orch).toHaveAttribute('data-state', 'done', { timeout: 8000 });
   await expect(page.locator('a.lbl[data-done]')).toHaveCount(5);
-  await expect(page.locator('[data-task="intro"]')).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => (window as unknown as { stay?: number }).stay)).toBe(1);
 });

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { about } from '../../src/data/about';
-import { ARMS, RESULTS, SECTIONS, TASKS, TOKENS } from '../../src/data/constellation';
+import { ARMS, RESULTS, SECTIONS, TOKENS } from '../../src/data/constellation';
 import { GLYPHS } from '../../src/scripts/constellation/layout';
 
 const ids = ['about', 'experience', 'projects', 'stack', 'contact'] as const;
@@ -29,13 +29,6 @@ describe('constellation data', () => {
       stack: [264, 540],
       contact: [173, 350],
     });
-  });
-
-  it('routes each task to its agents', () => {
-    expect(TASKS.intro).toEqual([...ids]);
-    expect(TASKS.me).toEqual(['about', 'contact']);
-    expect(TASKS.knowledge).toEqual(['experience', 'about', 'stack']);
-    expect(TASKS.work).toEqual(['projects', 'stack']);
   });
 
   it('links each constellation to its real page', () => {

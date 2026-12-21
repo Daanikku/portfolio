@@ -1,10 +1,10 @@
 // The hero's universe (three.js), ported from docs/mockups/i-universe.html.
 // Three levels: the universe (one galaxy per section around the name), a galaxy (its arms and
 // star systems) and a star system (what orbits it). Universe → galaxy is a warp jump; galaxy →
-// system is a gravity well. The orchestrator's run sends light along the filaments to the
-// galaxies on the chosen route. The HTML labels are the navigation; the panels hold the content.
+// system is a gravity well. The orchestrator's run sends light along the filaments to
+// every galaxy. The HTML labels are the navigation; the panels hold the content.
 import * as THREE from 'three';
-import type { SectionId, TaskKey } from '../../components/types';
+import type { SectionId } from '../../components/types';
 import type { Arm } from '../../data/constellation';
 import {
   ARM_WIND,
@@ -82,7 +82,7 @@ export type Config = {
 };
 
 export type Constellation = {
-  run(task: TaskKey): void;
+  run(): void;
   fire(id: SectionId): void;
   destroy(): void;
 };
@@ -235,7 +235,7 @@ const STREAK_FS = `
 /** Filaments from the name to each galaxy (dashed, a packet of light per run) and chords. */
 const FIL_VS = `
   attribute float aT, aG;
-  uniform float uPk[6], uLit[6], uRoute[6], uCore;
+  uniform float uPk[6], uLit[6], uCore;
   varying float vA, vHot, vT, vDash;
   void main(){
     vT = aT;
@@ -244,7 +244,7 @@ const FIL_VS = `
       int g = int(aG + .5);
       float pk = uPk[g];
       float glow = pk < 0. ? 0. : smoothstep(.09, 0., abs(aT - pk)) * step(aT, pk + .01);
-      vA = (.1 + .2 * uLit[g] + .25 * uCore) * mix(.3, 1., uRoute[g]) + .9 * glow;
+      vA = (.1 + .2 * uLit[g] + .25 * uCore) + .9 * glow;
       vHot = glow; vDash = 40.;
     }
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
@@ -616,7 +616,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     mat(FIL_VS, FIL_FS, {
       uPk: { value: ids.map(() => -1) },
       uLit: { value: ids.map(() => (reduce ? 1 : 0.2)) },
-      uRoute: { value: ids.map(() => 1) },
       uCore: { value: 0 },
     }),
   );
@@ -1026,15 +1025,17 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   const panels = ids.map((id) => document.getElementById(`p-${id}`) as HTMLElement);
   const spanel = document.getElementById('p-system') as HTMLElement;
   const core = $<HTMLButtonElement>('[data-core]');
-  const orch = $<HTMLElement>('#orch');
+  const coreBox = $<HTMLElement>('[data-core-box]');
+  const dockEl = document.querySelector<HTMLElement>('.dock');
   const layer = $<HTMLElement>('[data-layer]');
   const flash = $<HTMLElement>('[data-flash]');
   const bar = document.querySelector<HTMLElement>('header.bar');
   const sizes = { core: [0, 0], labels: [] as number[][], cards: [] as number[] };
   const measure = () => {
     sky.top = (bar?.offsetHeight ?? 0) + 8;
-    sky.bottom = orch.offsetTop - 8;
-    sizes.core = [core.offsetWidth, core.offsetHeight];
+    // the dock is fixed over the hero; until its script shows it, the hero's own floor
+    sky.bottom = (dockEl?.offsetHeight ? dockEl.offsetTop : H) - 8;
+    sizes.core = [coreBox.offsetWidth, coreBox.offsetHeight];
     sizes.labels = labels.map((l) => [l.offsetWidth, l.offsetHeight]);
     sizes.cards = cards.map((c) => c?.offsetWidth ?? 0);
   };
@@ -1042,7 +1043,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     measure();
     if (state.lv === 0) [goal.ox, goal.oy] = homeOffset();
   });
-  for (const el of [core, orch, bar, ...labels, document.querySelector('.dock')]) {
+  for (const el of [coreBox, bar, ...labels, dockEl]) {
     if (el) sizeRo.observe(el);
   }
 
@@ -1847,8 +1848,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   // ---------------------------------------------------------------- the run
   const lit = ids.map((): number => (reduce ? 1 : 0.2));
   const litGoal = [...lit];
-  const route = ids.map((): number => 1);
-  const routeGoal = [...route];
   type Job = { i: number; start: number; dur: number; done: boolean };
   const jobs: Job[] = [];
   let clock = 0;
@@ -1864,24 +1863,15 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       const job = jobs.find((j) => j.i === i && !j.done);
       if (job) job.done = true;
       document.dispatchEvent(new CustomEvent('agent:tokens', { detail: e.tok }));
-    } else orch.dataset.state = 'done';
+    } else root.dataset.state = 'done';
   }
-  function run(task: TaskKey) {
+  function run() {
     cancel();
     jobs.length = 0;
-    for (const b of root.querySelectorAll<HTMLButtonElement>('[data-task]'))
-      b.setAttribute('aria-pressed', String(b.dataset.task === task));
-    orch.dataset.state = 'running';
+    root.dataset.state = 'running';
     for (const l of labels) l.removeAttribute('data-done');
-    const events = planRun(task);
-    const plan = events[0];
-    const onRoute = (id: SectionId) => plan?.kind === 'plan' && plan.route.includes(id);
-    ids.forEach((id, i) => {
-      litGoal[i] = onRoute(id) ? 0.3 : 0.1;
-      routeGoal[i] = onRoute(id) ? 1 : 0;
-      labels[i]?.classList.toggle('off', !onRoute(id));
-    });
-    cancel = scheduleRun(events, handle, { instant: reduce });
+    litGoal.fill(0.3);
+    cancel = scheduleRun(planRun(ids), handle, { instant: reduce });
   }
   let coreHot = 0;
   on(core, 'mouseenter', () => {
@@ -1891,12 +1881,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   on(core, 'mouseleave', () => (coreHot = 0));
   on(core, 'focus', () => (coreHot = 1));
   on(core, 'blur', () => (coreHot = 0));
-  on(core, 'click', () => run('intro'));
-  for (const b of root.querySelectorAll<HTMLButtonElement>('[data-task]'))
-    on(b, 'click', () => {
-      touched();
-      run(b.dataset.task as TaskKey);
-    });
+  on(core, 'click', () => run());
   /** One packet to a galaxy, lighting it (section steps elsewhere on the page). */
   function fire(id: SectionId) {
     const i = ids.indexOf(id);
@@ -1923,14 +1908,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       if (jobs[k]?.done && clock - (jobs[k] as Job).start > 3) jobs.splice(k, 1);
     const k = Math.min(1, dt * (reduce ? 99 : 3));
     const litU = get(filaments, 'uLit') as unknown as number[];
-    const routeU = get(filaments, 'uRoute') as unknown as number[];
     ids.forEach((_, i) => {
       // a lit galaxy settles back to a steady glow
       if ((litGoal[i] as number) >= 1 && (lit[i] as number) > 0.95) litGoal[i] = 0.65;
       lit[i] = (lit[i] as number) + ((litGoal[i] as number) - (lit[i] as number)) * k;
-      route[i] = (route[i] as number) + ((routeGoal[i] as number) - (route[i] as number)) * k;
       litU[i] = lit[i] as number;
-      routeU[i] = route[i] as number;
       const g = galaxies[i];
       if (g) {
         set(g.pts, 'uLit', lit[i]);
@@ -2233,7 +2215,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       label.style.setProperty('--o', Math.max(0, o).toFixed(3));
       label.classList.toggle('hot', hover === i);
     });
-    core.style.transform = `translate(${pc.x}px, ${pc.y}px) translate(-50%, -50%)`;
+    coreBox.style.transform = `translate(${pc.x}px, ${pc.y}px) translate(-50%, -50%)`;
 
     // ---- galaxy: systems follow their arms; tags
     if (state.sec > -1 && galaxyGroup.visible) {
@@ -2369,7 +2351,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
 
   show(0);
   setRunning();
-  run('intro');
+  run();
 
   // ---------------------------------------------------------------- routes (the URL hash)
   // `#about`, `#projects/agent-harness`: travel there as if by hand, then open the window. The

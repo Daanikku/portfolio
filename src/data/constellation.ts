@@ -1,7 +1,7 @@
 // Data for the hero's universe (docs/mockups/i-universe.html): one galaxy per
-// section with its bullet, what each agent costs, the routes the orchestrator can run and the
+// section with its bullet, what each agent costs and the
 // sample arms of the galaxies whose content does not come from the site's data yet.
-import type { SectionId, TaskKey } from '../components/types';
+import type { SectionId } from '../components/types';
 import { type Locale, localizePath } from '../i18n';
 import { site } from '../site';
 
@@ -57,14 +57,6 @@ export const RESULTS: Record<SectionId, AgentResult> = {
   projects: { tok: 488, ms: 930 },
   stack: { tok: 264, ms: 540 },
   contact: { tok: 173, ms: 350 },
-};
-
-/** The routes: everything, the person (about me), what he knows, and the work. */
-export const TASKS: Record<TaskKey, SectionId[]> = {
-  intro: ['about', 'experience', 'projects', 'stack', 'contact'],
-  me: ['about', 'contact'],
-  knowledge: ['experience', 'about', 'stack'],
-  work: ['projects', 'stack'],
 };
 
 /** An arm of a galaxy and its star systems. `id` links a system to the rest of the site. */

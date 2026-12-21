@@ -1,3 +1,14 @@
+# Inicio sin tarjeta — decisión (2026-12-21)
+
+**Elegido:** variante A, "Firma" (`s-home-name-role.html`), con el rol en una sola línea.
+
+- La tarjeta de abajo a la izquierda (nombre, rol y rutas) desaparece en todos los tamaños, y con ella las rutas que atenuaban galaxias. La animación de entrada recorre siempre las cinco secciones; se repite con un clic en el nombre o con `/graph`.
+- Bajo el nombre va el rol, "ingeniero de sistemas", en `--muted` a 12 px: acompaña, no destaca.
+- La barra se queda, centrada y de 720 px como máximo. Desde 1320 px flota sobre la escena y se corre a la izquierda cuando se abre el panel de una sección.
+- Descartadas: B (el rol cambia por la descripción de la sección señalada) y C (el rol con enlaces que encienden secciones).
+
+---
+
 # Aterrizar en un sistema — decisión (2026-12-14)
 
 **Elegido:** idea C, "Mirilla" (`k-system-landing.html`). La ventana de un sistema tiene por cabecera una mirilla transparente con el sistema vivo y su nombre encima. Al leer, la mirilla se cierra en una franja y el sistema queda como insignia. Las ventanas de sección no cambian.
@@ -13,8 +24,7 @@
 - Tres niveles: universo (una galaxia por sección alrededor del nombre), galaxia (brazos = grupos, sistemas = elementos, más el panel de la sección) y sistema (lo que orbita, en `#p-system`).
 - Universo → galaxia: salto warp (estelas, destello lima). Galaxia → sistema: pozo gravitacional (la galaxia cae en espiral). Esc sube un nivel.
 - Universo de código: casi todo son glifos, poco polvo. Anillo binario alrededor del nombre, filamentos punteados y cuerdas entre galaxias.
-- El nombre va en el centro en dos líneas, sin símbolo. Abajo a la izquierda, una tarjeta con nombre y rol sobre `$ route --to`.
-- Rutas: todo, sobre mí (about, contact), conocimiento (experience, about, stack), proyectos (projects, stack). Las galaxias fuera de la ruta se atenúan.
+- El nombre va en el centro en dos líneas, sin símbolo. (La tarjeta con nombre, rol y rutas se quitó el 2026-12-21.)
 - Cada sección tiene su viñeta: about `@`, experience `Δ`, projects `</>`, stack `{}`, writing `//`, contact `→`.
 - Las secciones no muestran tok/ms.
 - Prompt arriba a la izquierda: `daniel@universe:~/stack/pgvector $`.

@@ -248,7 +248,7 @@ body.home {
 .home .hero {
   border-bottom: 0;
 }
-/* below the hero's floor (a phone on its side) the page scrolls rather than cut the task chips */
+/* below the hero's floor (a phone on its side) the page scrolls rather than crowd the labels */
 @media (max-height: 639px) {
   body.home {
     height: auto;
@@ -328,14 +328,6 @@ body.home {
   transform: translate(-50%, -50%) scale(var(--s, 1));
   opacity: var(--o, 1);
 }
-/* a galaxy off the chosen route steps back */
-.hero[data-ready] .lbl.off {
-  opacity: 0.28;
-}
-.lbl.off .mk {
-  color: var(--dim);
-  border-color: var(--border);
-}
 /* inside a galaxy or a system the universe's labels go */
 .hero:is([data-lv="1"], [data-lv="2"]) #systems {
   visibility: hidden;
@@ -361,7 +353,7 @@ body.home {
   position: static;
   visibility: visible;
 }
-.no-gl .hero :is(#gl, .hint, .core, .cpanels, .tasks, .lbl-x, .layer, .flash) {
+.no-gl .hero :is(#gl, .hint, .core, .cpanels, .lbl-x, .layer, .flash) {
   display: none;
 }
 /* a finished agent: its bullet's frame lights, no extra text */
@@ -406,44 +398,55 @@ body.home {
   background: var(--accent);
   mask: var(--i) center / contain no-repeat;
 }
-.hero[data-ready]:not(.is-open) .lbl.hot:not(.off) + .lbl-x {
+.hero[data-ready]:not(.is-open) .lbl.hot + .lbl-x {
   opacity: 1;
   transform: translate(calc(-50% + var(--dx, 0px)), 0);
 }
-/* the centre: the name is the largest type in the hero (labels are 15px) */
+/* the centre: the name is the largest type in the hero (labels are 15px), with the role under it */
 .core {
   position: absolute;
   left: 0;
   top: 0;
   z-index: 3;
   padding: 18px 28px;
-  margin: 0;
+  text-align: center;
+  white-space: nowrap;
+  /* the spokes meet under the name; a soft dark halo keeps it readable */
+  background: radial-gradient(closest-side, var(--bg) 55%, transparent);
+  /* only the name takes the pointer: around it the scene still drags */
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+.core-name {
+  padding: 0;
   font: 600 clamp(32px, 3.3vw, 52px) / 0.9 var(--display);
   font-stretch: 78%;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  text-align: center;
-  white-space: nowrap;
   color: var(--fg);
-  /* the spokes meet under the name; a soft dark halo keeps it readable */
-  background: radial-gradient(closest-side, var(--bg) 55%, transparent);
+  background: none;
   border: 0;
   cursor: pointer;
+  pointer-events: auto;
   text-shadow: 0 0 24px var(--bg);
-  transition:
-    color 0.2s,
-    opacity 0.4s;
+  transition: color 0.2s;
 }
-.core:hover,
-.core:focus-visible {
+.core-name:hover,
+.core-name:focus-visible {
   color: var(--accent);
 }
-/* one word a line; spans, since `.js .js-only` resets the button's display */
-.core span {
+/* one word a line */
+.core-name span {
   display: block;
 }
-.core:active span {
+.core-name:active span {
   transform: translateY(1px);
+}
+.core-role {
+  margin: 10px 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--muted);
 }
 .hint {
   position: absolute;
@@ -463,83 +466,12 @@ body.home {
 .hero[data-touched] .hint {
   opacity: 0;
 }
-/* the run's tasks: bottom left, on the --pad edge, above the dock */
-.js .tasks {
-  position: absolute;
-  left: var(--pad);
-  bottom: var(--hero-bottom);
-  z-index: 4;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-width: min(420px, calc(100% - 2 * var(--pad)));
-  padding: 0 14px 14px;
-  font-size: var(--fs-xs);
-  line-height: 1.6;
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  border: 1px solid var(--border);
-  backdrop-filter: blur(10px);
-  transition: opacity 0.4s;
-}
-/* who: the name and role, above the routes */
-.tasks .id {
-  width: calc(100% + 28px);
-  margin: 0 -14px 4px;
-  padding: 14px 14px 12px;
-  border-bottom: 1px solid var(--border);
-}
-.tasks .id b {
-  display: block;
-  font: 600 15px / 1 var(--display);
-  font-stretch: 85%;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--fg);
-}
-.tasks .id small {
-  display: block;
-  margin-top: 7px;
-  font-size: 12px;
-  line-height: 1.3;
-  color: var(--muted);
-}
-.tasks p {
-  width: 100%;
-  margin: 6px 0 2px;
-  color: var(--dim);
-}
-.tasks button {
-  font: inherit;
-  color: var(--fg);
-  background: none;
-  border: 1px solid var(--border);
-  padding: 10px;
-  min-height: 40px;
-  cursor: pointer;
-  transition:
-    border-color 0.2s,
-    color 0.2s,
-    transform 0.15s;
-}
-.tasks button:hover {
-  border-color: var(--signal);
-  color: var(--signal);
-  transform: translateY(-1px);
-}
-.tasks button:active {
-  transform: translateY(1px);
-}
-.tasks button[aria-pressed="true"] {
-  border-color: var(--signal);
-  background: var(--signal);
-  color: var(--bg);
-}
-.hero.is-open :is(.tasks, .core, .hint) {
+.hero.is-open :is(.core, .core-name, .hint) {
   opacity: 0 !important;
   pointer-events: none !important;
 }
 /* during a warp or a gravity well nothing but the scene: the name leaves at once, back on landing */
-.hero.is-moving :is(.tasks, .core, .hint) {
+.hero.is-moving :is(.core, .core-name, .hint) {
   opacity: 0 !important;
   pointer-events: none !important;
   transition-duration: 0.12s;
@@ -1524,21 +1456,6 @@ body.home {
 @media (max-width: 767px) {
   .home .hero {
     min-height: 568px;
-  }
-  .js .tasks {
-    right: var(--pad);
-    max-width: none;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 10px;
-  }
-  .tasks button {
-    min-height: 44px;
-    padding-inline: 4px;
-  }
-  .tasks .id,
-  .tasks p {
-    display: none;
   }
   .lbl {
     font-size: 13px;
@@ -2720,41 +2637,34 @@ body:not(.home) .dock {
   font-size: var(--fs-sm);
   min-height: 1.2em;
 }
+/* On the home the dock is a shorter bar, centred under the name. */
+.home .dock :is(.input, .reply) {
+  max-width: 720px;
+}
 /* On a wide home with WebGL (the no-gl link list keeps the band) the dock leaves its band and
-   joins the bottom row: the who/routes card in the corner, the dock beside it on the same floor.
-   --dock-reserve: 0 tells prompt-dock.ts not to reserve a band (--dock-h), so the scene and the
-   panels use the full height. */
+   floats on the scene. --dock-reserve: 0 tells prompt-dock.ts not to reserve a band (--dock-h), so
+   the scene and the panels use the full height. */
 @media (min-width: 1320px) and (min-height: 640px) {
-  :root:not(.no-gl) .home {
-    --corner-w: 420px;
-    --corner-gap: 16px;
-    --corner-floor: 24px;
-  }
   :root:not(.no-gl) .home .hero {
-    --hero-bottom: var(--corner-floor);
+    --hero-bottom: 24px;
   }
-  .js:not(.no-gl) .home .tasks {
-    width: var(--corner-w);
-    max-width: none;
-  }
-  /* the bar runs from the card to just short of the 440px section panel, in every view, so its
-     length never changes when a galaxy opens; the hint keeps the floor's right corner */
   :root:not(.no-gl) .home .dock {
     --dock-reserve: 0;
-    left: calc(var(--pad) + var(--corner-w) + var(--corner-gap));
-    right: calc(440px + var(--corner-gap));
-    bottom: var(--corner-floor);
+    width: 720px;
+    margin-inline: auto;
+    bottom: 24px;
     padding: 0;
     background: none;
+    transition:
+      translate 0.45s cubic-bezier(0.2, 0.7, 0.1, 1),
+      transform 0.45s cubic-bezier(0.2, 0.7, 0.1, 1),
+      opacity 0.3s;
   }
-  :root:not(.no-gl) .home .dock .input {
-    max-width: none;
-    font-size: var(--fs-xs);
+  /* a section's 440px panel is open: the bar centres in the room left beside it */
+  :root:not(.no-gl) .home:has(.hero.is-open) .dock {
+    translate: -220px;
   }
-  :root:not(.no-gl) .home .dock .kbd {
-    font-size: 11px;
-  }
-  /* the reply floats just above the bar, so the bar's floor stays level with the card's */
+  /* the reply floats just above the bar, so the bar never moves */
   :root:not(.no-gl) .home .dock .reply {
     position: absolute;
     left: 0;
@@ -2763,6 +2673,11 @@ body:not(.home) .dock {
     margin: 0;
     padding-left: 14px;
     font-size: var(--fs-xs);
+  }
+}
+@media (min-width: 1320px) and (prefers-reduced-motion: reduce) {
+  :root:not(.no-gl) .home .dock {
+    transition: none;
   }
 }
 
