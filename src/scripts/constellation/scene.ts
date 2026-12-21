@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { SectionId } from '../../components/types';
 import type { Arm } from '../../data/constellation';
 import {
+  ARM_SPIN,
   ARM_WIND,
   type Box,
   buildGalaxy,
@@ -91,7 +92,7 @@ const ATLAS_N = 8;
 const ATLAS_CELL = 128;
 const HOME_R = 165;
 const GAL_R = 13;
-const DET_R = 40;
+const DET_R = 45;
 const SEG = 48;
 const TAU = Math.PI * 2;
 
@@ -104,17 +105,23 @@ const FRAG_COMMON = `
   }
   float dotA(vec2 pc){ float d = smoothstep(.5, 0., length(pc - .5)); return d * d; }`;
 
-/** A spiral galaxy; `uGlyph` 1 draws code stars as glyphs from any distance. */
+/** How many labels a galaxy keeps clear at once: its name, its chips and its arms' names. */
+const QUIET_N = 24;
+/** A spiral galaxy; `uGlyph` 1 draws code stars as glyphs from any distance. `uSpin` turns it as
+ * one piece; `uShear` turns the inner stars faster (the small galaxies of the universe). Next to
+ * a label (`uQuiet`: centre and half size, in px) its stars dim, so none competes with it. */
 const GALAXY_VS = `
   attribute float aArm, aU, aGlyph, aPhase, aSize, aCode;
   attribute vec3 aJit;
   uniform float uTime, uR, uArms, uThick, uReveal, uSwirl, uLit, uHi, uPx, uPulse, uNear, uFar, uGlyph;
-  uniform float uArmSel, uArmDim;
+  uniform float uArmSel, uArmDim, uWind, uSpin, uShear, uZoom;
+  uniform vec2 uRes;
+  uniform vec4 uQuiet[${QUIET_N}];
   uniform vec3 uFocus;
   varying float vA, vNear, vHot, vRed, vGlyph;
   void main(){
     float u = aU;
-    float th = aArm * 6.28318 / uArms + u * ${ARM_WIND.toFixed(2)} + uTime * .06 * (1.5 - u);
+    float th = aArm * 6.28318 / uArms + u * uWind + uTime * (uSpin + uShear * (1.5 - u));
     float r = uR * (.05 + .95 * u);
     vec3 p = vec3(cos(th) * r, 0., sin(th) * r);
     p += aJit * vec3(uR * (.03 + .13 * u), uR * uThick * (1. - .85 * u), uR * (.03 + .13 * u));
@@ -130,7 +137,7 @@ const GALAXY_VS = `
       vRed = smoothstep(.05, .7, uSwirl) * smoothstep(uR * .15, uR * .9, d);
     }
     vec4 mv = modelViewMatrix * vec4(p, 1.);
-    float dist = max(-mv.z, .1);
+    float dist = max(-mv.z, .1) / uZoom;
     float rev = smoothstep(u - .06, u + .02, uReveal * 1.08);
     float tw = .72 + .28 * sin(uTime * 1.3 + aPhase);
     // an open category lights its arm and dims the others (uArmDim 0 → 1)
@@ -142,6 +149,9 @@ const GALAXY_VS = `
     vA *= mix(1., mix(.25, 1.5, on), uArmDim);
     vHot = pulse; vGlyph = aGlyph;
     gl_Position = projectionMatrix * mv;
+    vec2 px = (gl_Position.xy / gl_Position.w * .5 + .5) * uRes;
+    for (int i = 0; i < ${QUIET_N}; i++)
+      if (uQuiet[i].z > 0.) vA *= mix(.2, 1., smoothstep(.8, 1.2, length((px - uQuiet[i].xy) / uQuiet[i].zw)));
   }`;
 const GALAXY_FS = `
   ${FRAG_COMMON}
@@ -281,6 +291,14 @@ const LOGO_SIZE = 1.8;
 /** The usual lens (degrees), and the long one a system's porthole looks through: it flattens the
  * perspective, so the near side of an orbit does not balloon. */
 const FOV = 50;
+/** The lens a galaxy is seen through: longer too, so the arm in front is not blown up out of the
+ * screen. `GAL_LENS`: how much further the camera stands for the same size. */
+const GAL_FOV = 30;
+const GAL_LENS = Math.tan((FOV * Math.PI) / 360) / Math.tan((GAL_FOV * Math.PI) / 360);
+/** The sky (px) a galaxy needs to show its arms whole; with less, the camera steps back. */
+const GAL_SKY = 960;
+/** The camera's polar angle over a galaxy. */
+const GAL_PH = 0.92;
 const PORT_FOV = 20;
 /** How the porthole sees a system: the camera's polar angle, and the orbits' lean on screen. */
 const PORT_PH = 1.318;
@@ -379,6 +397,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     uWarp: { value: 0 },
     uZoom: { value: 1 },
     uUnit: { value: 1 },
+    uRes: { value: new THREE.Vector2(1, 1) },
+    uQuiet: { value: Array.from({ length: QUIET_N }, () => new THREE.Vector4()) },
     uCold: { value: new THREE.Color('#d6dfeb') },
     uAcc: { value: new THREE.Color(css('--accent') || '#c8f051') },
     uSig: { value: new THREE.Color(css('--signal') || '#e6ff2e') },
@@ -438,6 +458,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     pulse: boolean;
     codeRate: number;
     codeSize: [number, number];
+    wind: number;
+    spin: number;
+    shear: number;
   }) {
     const f = buildGalaxy(o);
     const g = geo({
@@ -458,6 +481,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         uR: { value: o.R },
         uArms: { value: o.arms },
         uThick: { value: o.thick },
+        uWind: { value: o.wind },
+        uSpin: { value: o.spin },
+        uShear: { value: o.shear },
         uReveal: { value: 1 },
         uSwirl: { value: 0 },
         uFocus: { value: new THREE.Vector3() },
@@ -545,6 +571,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       pulse: false,
       codeRate: 0.8,
       codeSize: [1.8, 2.6],
+      wind: 2.9,
+      spin: 0,
+      shear: 0.06,
     });
     set(pts, 'uLit', reduce ? 1 : 0.2);
     const m = config.marks[i] ?? '*';
@@ -636,15 +665,20 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     const count = Math.max(1, arms.length);
     const pts = galaxyPoints({
       seed: 40 + i,
-      n: small ? 700 : 1400,
+      // per arm: a galaxy of five is as dense as one of two
+      n: (small ? 350 : 850) * count,
       arms: count,
       R: DET_R,
       thick: 0.07,
       near: 42,
-      far: 300,
+      // far enough to stay lit in the reader window's porthole, seen from well back
+      far: 380,
       pulse: true,
       codeRate: 0.58,
-      codeSize: [0.9, 1.5],
+      codeSize: [1.35, 2.2],
+      wind: ARM_WIND,
+      spin: ARM_SPIN,
+      shear: 0,
     });
     const systems = systemsOf(arms).map((s) => ({ ...s, pos: new THREE.Vector3() }));
     const cats = categoriesOf(arms, always ? 1 : undefined).map((c) => ({
@@ -953,7 +987,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   };
   const goal = { r: HOME_R, ox: 0, oy: 0, fov: FOV };
   const home = { r: HOME_R };
-  const galView = () => (mobile() ? 170 : 95);
+  const galView = () =>
+    (mobile() ? 190 : 95 * Math.max(1, GAL_SKY / Math.max(1, stage.w))) * GAL_LENS;
   const sysView = () => (mobile() ? 60 : 36);
   const R_LIMITS = (): [number, number][] => [
     [home.r * 0.6, home.r * 1.7],
@@ -967,17 +1002,15 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     0,
     W < H ? (H - sky.top - sky.bottom) / 2 + (W < 600 ? 24 : 0) : dock() / 2,
   ];
-  /** Wide enough for a galaxy to rest on the screen's centre with its panel open. */
-  const roomy = () => W >= 1280;
-  /** Where the camera rests: the panel sits on the right (a sheet at the bottom on a phone). */
+  /** Where the camera rests: on the centre of the sky the panel leaves free (it sits on the right;
+   * a sheet at the bottom on a phone). */
   function aim() {
-    // beside its panel, or on the screen's centre for the reader window; where there is room a
-    // galaxy always rests on the centre, so its window lifts it straight up
+    // beside its panel, or on the screen's centre for the reader window
     hero.dataset.land = state.lv > 0 && centred ? 'centre' : 'panel';
     if (state.lv === 0) {
       [goal.ox, goal.oy] = homeOffset();
       if (!anim) goal.r = home.r;
-    } else if (centred || (state.lv === 1 && roomy())) {
+    } else if (centred) {
       // the screen's centre, where the window's line is drawn
       const h = hero.getBoundingClientRect();
       goal.ox = W / 2 - (innerWidth / 2 - h.left);
@@ -993,6 +1026,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     W = hero.clientWidth;
     H = hero.clientHeight;
     renderer.setSize(W, H, false);
+    renderer.getDrawingBufferSize(shared.uRes.value);
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
     home.r = HOME_R * Math.max(1, H / W);
@@ -1113,12 +1147,14 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     } else {
       const q = (p - 0.5) / 0.5;
       show(1);
-      if (!anim || anim.to === 1) rig.ph = 1.02;
+      if (!anim || anim.to === 1) rig.ph = GAL_PH;
       rig.target.set(0, 0, 0);
-      rig.r = 260 + (galView() - 260) * easeOut(q);
+      const far = 260 * GAL_LENS;
+      rig.r = far + (galView() - far) * easeOut(q);
       shared.uWarp.value = 1 - sm(0, 0.7, q);
       set(D.pts, 'uReveal', sm(0.05, 1, q));
     }
+    camera.fov = p < 0.5 ? FOV : GAL_FOV;
     flash.style.opacity = String(Math.max(0, 1 - Math.abs(p - 0.5) / 0.07) * 0.85);
   };
   /** Galaxy ⇄ system, the gravity well: the galaxy spirals into the system, which blooms. */
@@ -1128,6 +1164,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     (uni(D.pts).uFocus as THREE.IUniform).value.copy(F);
     rig.target.lerpVectors(ORIGIN, F, ease(sm(0, 0.8, p)));
     rig.r = from + (sysView() - from) * ease(p);
+    camera.fov = lerp(GAL_FOV, FOV, ease(p));
     systemGroup.position.copy(F);
     systemGroup.scale.setScalar(Math.max(0.001, easeBack(sm(0.48, 1, p))));
     systemGroup.visible = p > 0.45;
@@ -1325,6 +1362,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     /** in a column: its top on screen and the widest it may be */
     y?: number;
     max?: number;
+    /** whether it shows, and where `unstack` or `columnOf` put it */
+    lit?: boolean;
+    box?: Box;
     n?: number;
     c?: Detail['cats'][number];
     p?: Planet;
@@ -1641,9 +1681,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     });
   }
 
-  /** A section's window opens in one move, like a system's: its galaxy already rests on the
-   * screen's centre, so the window opens through it at once. On a narrower screen it first glides
-   * there from beside its panel, and the window opens just before it lands. */
+  /** A section's window opens in one move, like a system's: its galaxy glides from beside its
+   * panel to the screen's centre, and the window opens through it just before it lands. */
   const GLIDE = 0.45;
   let gliding = false;
   function glideIn(then: () => void) {
@@ -1991,18 +2030,21 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       const { t } = chips[i] as (typeof chips)[number];
       // every chip eases from one clear column to the next, so none crosses another on the way
       t.y = t.y === undefined ? at.y : t.y + (at.y - t.y) * k;
+      t.box = { x: at.x, y: t.y, w: t.w as number, h: t.h as number };
       t.el.style.transform = `translate(${at.x}px, ${t.y}px)`;
     });
   }
-  /** How far (px) a label ending at `x` reaches under the panel of a centred galaxy. */
-  const under = (x: number) => (roomy() ? Math.max(0, x - stage.x - stage.w) : 0);
-  /** Nudges chips up or down so none lies on another or on the name, and left off the panel. */
+  /** How far (px) a label from `x` to `x + w` reaches out of the stage: past its left edge (< 0)
+   * or under the panel (> 0). */
+  const under = (x: number, w: number) =>
+    Math.max(0, x + w - stage.x - stage.w) + Math.min(0, x - stage.x);
+  /** Nudges labels up or down so none lies on another or on the name, and off the panel. */
   function unstack(chips: { t: Tag; x: number; y: number }[], dt: number) {
     const boxes = chips.map(({ t, x, y }) => {
       t.w ||= t.el.offsetWidth;
       t.h ||= t.el.offsetHeight;
       const w = t.w as number;
-      return { x: x - 15 - under(x - 15 + w), y: y - (t.h as number) / 2, w, h: t.h as number };
+      return { x: x - 15 - under(x - 15, w), y: y - (t.h as number) / 2, w, h: t.h as number };
     });
     const name = nameBox();
     const dy = separate(boxes, name ? [name] : []);
@@ -2010,7 +2052,28 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     chips.forEach(({ t, y }, i) => {
       const goal = dy[i] as number;
       t.dy = t.dy === undefined ? goal : t.dy + (goal - t.dy) * k;
-      t.el.style.transform = `translate(${boxes[i]?.x}px, ${y + t.dy}px) translate(0, -50%)`;
+      const box = boxes[i] as Box;
+      t.box = { ...box, y: box.y + t.dy };
+      t.el.style.transform = `translate(${box.x}px, ${y + t.dy}px) translate(0, -50%)`;
+    });
+  }
+  /** Tells the galaxy which labels show and where, so the stars next to them dim. */
+  function hush() {
+    const boxes = tags.flatMap((t) => {
+      const box = t.lit && (t.kind === 'gcore' ? nameBox() : t.box);
+      return box ? [box] : [];
+    });
+    const px = shared.uPx.value;
+    shared.uQuiet.value.forEach((q, i) => {
+      const b = boxes[i];
+      if (b)
+        q.set(
+          (b.x + b.w / 2) * px,
+          (H - b.y - b.h / 2) * px,
+          (b.w / 2 + 16) * px,
+          (b.h / 2 + 13) * px,
+        );
+      else q.set(0, 0, 0, 0);
     });
   }
   let visible = true;
@@ -2057,7 +2120,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     // (about half as tall as it is wide); a system by its sun, so its orbits run off the frame.
     const R = gal ? DET_R : SUN_R;
     const badge = gal ? BADGE_R : (BADGE_SYS_R * SUN_R) / (planets.at(-1)?.r ?? 8);
-    const landed = (R * H) / (2 * (gal ? galView() : sysView()) * TAN);
+    const lens = gal ? GAL_LENS : 1;
+    const landed = (R * H * lens) / (2 * (gal ? galView() : sysView()) * TAN);
     const size = gal ? Math.min(rect.width * 0.38, rect.height * 0.7) : at.r;
     const px = lerp(lerp(landed, size, go), badge, k);
     // a system is seen through a long lens, from its own side
@@ -2109,7 +2173,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     // the jumps play clean: the name and the overlay text step aside until the camera lands
     hero.classList.toggle('is-moving', anim !== null);
     const port = state.lv >= 1 && !anim ? reader.port : null;
-    goal.fov = FOV;
+    goal.fov = state.lv === 1 ? GAL_FOV : FOV;
     if (port) framePort(port);
     const sysPort = !!port && state.lv === 2;
 
@@ -2143,7 +2207,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       if (state.lv === 1 && !reduce) galTime += dt;
     }
     const k = reduce ? 1 : 1 - (port ? 0.0004 : 0.03) ** dt;
-    camera.fov += (goal.fov - camera.fov) * k;
+    // the jumps and the well set their own lens
+    if (!anim) camera.fov += (goal.fov - camera.fov) * k;
     rig.ox += (goal.ox - rig.ox) * k;
     rig.oy += (goal.oy - rig.oy) * k;
     placeCamera();
@@ -2252,7 +2317,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
             heads.push({ t, ...project(tmp) });
           } else {
             t.y = undefined;
-            if (roomy()) loose.push({ t, ...project(tmp) });
+            loose.push({ t, ...project(tmp) });
           }
           o *= sm(t.c.u - 0.05, t.c.u + 0.05, reveal * 1.08) * (1 - sm(0, 0.6, catMix));
           t.el.classList.toggle('hot', (catHover || canvasCat) === t.c.name);
@@ -2273,20 +2338,24 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
             } else t.y = undefined;
           } else if (q > 0) spread.push({ t, ...project(tmp) });
         } else if (t.kind === 'arm') {
-          tmp.set(...spiral(t.a as number, Math.max(1, D.arms.length), 1.1, DET_R, galTime));
+          tmp.set(...spiral(t.a as number, Math.max(1, D.arms.length), 1.08, DET_R, galTime));
+          put(t.el, tmp, 'translate(-50%, -50%)');
           t.w ||= t.el.offsetWidth;
-          const off = under(project(tmp).x + t.w / 2);
-          put(t.el, tmp, `translate(calc(-50% - ${off}px), -50%)`);
+          // an arm's name stays beside its tip and in sight, and gives way to the chips
+          const at = project(tmp);
+          const y = THREE.MathUtils.clamp(at.y, stage.y + 8, stage.y + stage.h - 8);
+          loose.push({ t, x: at.x - t.w / 2 + 15, y });
           o *= sm(0.8, 1, reveal);
         } else if (t.s) {
           put(t.el, t.s.pos, 'translate(-15px, -50%)');
-          if (roomy()) loose.push({ t, ...project(t.s.pos) });
+          loose.push({ t, ...project(t.s.pos) });
           o *= sm(t.s.u - 0.05, t.s.u + 0.05, reveal * 1.08);
           // on its own in a crowded galaxy: it fades with the chips while a category is open
           if (D.grouped) o *= 1 - sm(0, 0.6, catMix);
           t.el.classList.toggle('hot', (sysHover || canvasSys) === t.s.label);
         }
         t.el.style.opacity = o.toFixed(3);
+        t.lit = o > 0.05;
         if (o < 0.001) t.el.style.visibility = 'hidden';
         t.el.style.pointerEvents = o > 0.5 && !anim ? '' : 'none';
       }
@@ -2322,6 +2391,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         }
       }
     }
+    hush();
     if (systemGroup.visible) {
       if (!reduce && !hotPlanet) sysTime += dt;
       hotPlanet = pointed(port);

@@ -64,7 +64,10 @@ const galaxies: Record<SectionId, Arm[]> = {
     name: t(locale, `area.${a}`),
     items: toolsIn(a).map((t) => ({ label: t.label, id: t.id })),
   })),
-  contact: ARMS.contact,
+  contact: ARMS.contact.map((arm, i) => ({
+    ...arm,
+    name: t(locale, i === 0 ? 'hero.arm.direct' : 'hero.arm.profiles'),
+  })),
 };
 const config = {
   sections: SECTIONS.map((s) => s.id),
