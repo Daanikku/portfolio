@@ -309,6 +309,8 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   await expect(port.locator('[data-port-logo] .ic')).toBeVisible();
   const planet = page.locator('.layer .planet', { hasText: 'mcp' });
   await expect(planet).toHaveCSS('opacity', '0');
+  // its rows move while it unfolds: `hover` would scroll after them, and that closes the porthole
+  await expect(reader).not.toHaveClass(/\bunfolding\b/);
   await reader.locator('.rows a', { hasText: 'mcp' }).hover();
   await expect(planet).toHaveClass(/\bon\b/);
   await expect(planet).toHaveCSS('opacity', '1');
