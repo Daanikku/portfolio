@@ -1,0 +1,343 @@
+// ------------------------------------------------------------ the trips (ab-system-travel.html)
+// Pasted into a copy of scene.ts by build.mjs, inside startConstellation. The galaxy holds still
+// and the camera travels through it; the system waits on its arm at a tenth of its size (K).
+const K = 0.1;
+/** Seconds in and out, and how strongly the stars draw their trail. */
+const TRIPS: Record<number, { go: number; back: number; trail: number }> = {
+  0: { go: WELL, back: 1.5, trail: 0 },
+  1: { go: 1.1, back: 0.85, trail: 0.9 },
+  2: { go: 1.35, back: 1, trail: 0.8 },
+  3: { go: 1.5, back: 0.9, trail: 0.9 },
+  4: { go: 1.4, back: 1, trail: 0.4 },
+  // the first one with an effect: 5 bends space round the star, 6 sends a wave through the glyphs
+  5: { go: 1.1, back: 0.85, trail: 0.9 },
+  6: { go: 1.1, back: 0.85, trail: 0.6 },
+};
+type V3 = THREE.Vector3;
+/** Where the camera is, what it looks at, its bank and its lens, in the galaxy's own units. */
+type Pose = { pos: V3; look: V3; roll: number; fov: number; run?: number };
+type Trip = {
+  F: V3;
+  a: number;
+  u: number;
+  arms: number;
+  from: { th: number; ph: number; r: number };
+  /** The azimuth it arrives from: the system is built to face it. */
+  th: number;
+  pose(p: number): Pose;
+};
+const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+const mix3 = (a: V3, b: V3, t: number) => a.clone().lerp(b, t);
+const polar = (th: number, ph: number, r: number) =>
+  new THREE.Vector3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)).multiplyScalar(r);
+const bez = (a: V3, b: V3, c: V3, d: V3, t: number) => {
+  const q = 1 - t;
+  return a.clone().multiplyScalar(q ** 3).addScaledVector(b, 3 * q * q * t).addScaledVector(c, 3 * q * t * t).addScaledVector(d, t ** 3);
+};
+/** What is left of the way shrinks by the same factor each moment: a steady approach. */
+const near = (p: number, l: number) => (1 - Math.exp(-l * p)) / (1 - Math.exp(-l));
+/** Soft at both ends, brisk between: the visitor is moving within a tenth of a second. */
+const cruise = (p: number) => lerp(sm(0, 1, p), ease(p), 0.35);
+
+function tripFor(kind: number, sys: GalaxySystem & { pos: V3 }, from: Trip['from']): Trip {
+  const D = detail(state.sec);
+  const arms = Math.max(1, D.arms.length);
+  const F = sys.pos.clone();
+  const at = (u: number) => new THREE.Vector3(...spiral(sys.a, arms, u, DET_R, galTime));
+  const end = sysView() * K;
+  const A = polar(from.th, from.ph, from.r);
+  const tangent = at(sys.u + 0.01).sub(at(sys.u - 0.01)).setY(0).normalize();
+  const base = { F, a: sys.a, u: sys.u, arms, from };
+  const lens = (p: number) => lerp(GAL_FOV, FOV, sm(0.1, 0.8, p));
+  const O = new THREE.Vector3();
+
+  if (kind === 2) {
+    // down to the disc and along the arm, a few units over its stars
+    const heading = tangent.clone();
+    if (heading.dot(A) > 0) heading.negate();
+    const th = Math.atan2(-heading.z, -heading.x);
+    const B = F.clone().add(polar(th, PORT_PH, end));
+    // behind it by a stretch of arm, so the way in bends as the arm does
+    const out = heading.dot(tangent) < 0 ? 1 : -1;
+    const S = at(THREE.MathUtils.clamp(sys.u + out * 0.42, 0.04, 1.25)).setY(2.6);
+    const C1 = mix3(S, A.clone().setY(0), 0.4).setY(9);
+    const turn = Math.sign(wrap(th - from.th)) || 1;
+    return {
+      ...base,
+      th,
+      pose(p) {
+        const s = near(cruise(p), 0.7);
+        const pos = bez(A, C1, S, B, s);
+        const ahead = mix3(O, F, sm(0, 0.5, p));
+        return { pos, look: ahead, roll: -turn * 0.34 * Math.sin(Math.PI * sm(0.1, 0.95, p)), fov: lens(p) };
+      },
+    };
+  }
+  if (kind === 3) {
+    // falls to the core, whips round it and is thrown out to the system
+    const out = Math.atan2(F.z, F.x);
+    let sweep = (out - from.th + 4 * Math.PI) % TAU;
+    if (sweep < Math.PI * 0.8) sweep -= TAU;
+    const th = out + Math.PI;
+    const B = F.clone().add(polar(th, PORT_PH, end));
+    const [rA, rB] = [Math.hypot(A.x, A.z), Math.max(1.5, Math.hypot(B.x, B.z))];
+    const peri = 9;
+    return {
+      ...base,
+      th,
+      pose(p) {
+        const e = p;
+        const inn = ease(Math.min(1, e / 0.5));
+        const go = near(sm(0.44, 1, e), 1.6);
+        const r = lerp(Math.exp(lerp(Math.log(rA), Math.log(peri), inn)), rB, go);
+        const w = from.th + sweep * sm(0.08, 0.7, e);
+        const y = lerp(lerp(A.y, 3.2, near(inn, 2)), B.y, go);
+        const pos = new THREE.Vector3(Math.cos(w) * r, y, Math.sin(w) * r);
+        pos.lerp(B, sm(0.72, 1, e));
+        return { pos, look: mix3(O, F, sm(0.26, 0.6, e)), roll: Math.sign(sweep) * 0.42 * Math.sin(Math.PI * sm(0.14, 0.86, e)), fov: lerp(lens(p), 64, Math.sin(Math.PI * sm(0.2, 0.9, e)) * 0.7) };
+      },
+    };
+  }
+  if (kind === 4) {
+    // beside a run of light that leaves the core along the arm and stops at the system
+    const side = new THREE.Vector3(-tangent.z, 0, tangent.x);
+    if (side.dot(A) < 0) side.negate();
+    const th = Math.atan2(side.z, side.x);
+    return {
+      ...base,
+      th,
+      pose(p) {
+        const e = cruise(p);
+        const run = sys.u * sm(0.02, 0.78, p);
+        const look = mix3(O, at(run), sm(0, 0.25, p));
+        look.lerp(F, sm(0.6, 0.9, p));
+        const w = from.th + wrap(th - from.th) * sm(0.05, 0.92, p);
+        const r = Math.exp(lerp(Math.log(from.r), Math.log(end), e));
+        const ph = lerp(from.ph, PORT_PH, sm(0.1, 0.95, p));
+        return { pos: look.clone().add(polar(w, ph, r)), look, roll: 0, fov: lens(p), run };
+      },
+    };
+  }
+  // straight down into the disc, turning a little, until one star is a sun
+  const th = from.th + 0.5;
+  return {
+    ...base,
+    th,
+    pose(p) {
+      const r = Math.exp(lerp(Math.log(from.r), Math.log(end), cruise(p)));
+      // the star slides to the middle of the screen as the rest opens up round it
+      const off = (r / from.r) * (1 - sm(0, 0.6, p));
+      const look = F.clone().multiplyScalar(1 - off);
+      const w = from.th + (th - from.th) * sm(0, 1, p);
+      return { pos: look.clone().add(polar(w, lerp(from.ph, PORT_PH, sm(0.35, 1, p)), r)), look, roll: 0.22 * Math.sin(Math.PI * p), fov: lens(p) };
+    },
+  };
+}
+
+// what travels with it: the stars' trails, the star itself while it is a point, and the run's line
+const TRAIL_VS = `
+  attribute float aArm, aU, aPhase, aCode, aEnd; attribute vec3 aJit;
+  uniform float uTime, uR, uArms, uThick, uWind, uSpin, uTrail, uSel; uniform mat4 uNow, uWas;
+  varying float vA, vEnd, vSel;
+  void main(){
+    float th = aArm * 6.28318 / uArms + aU * uWind + uTime * uSpin, r = uR * (.05 + .95 * aU);
+    vec3 p = vec3(cos(th) * r, 0., sin(th) * r) + aJit * vec3(uR * (.03 + .13 * aU), uR * uThick * (1. - .85 * aU), uR * (.03 + .13 * aU));
+    vec4 a = uNow * vec4(p, 1.), b = uWas * vec4(p, 1.);
+    // a trail as long as the star's own move on screen: far ones stay points
+    float move = length(a.xy / max(-a.z, .2) - b.xy / max(-b.z, .2));
+    vA = uTrail * smoothstep(.004, .09, move) * smoothstep(75., 12., -a.z) * mix(.35, .8, aCode);
+    vEnd = aEnd; vSel = 1. - step(.5, abs(aArm - uSel));
+    gl_Position = projectionMatrix * (aEnd > .5 ? b : a);
+  }`;
+const TRAIL_FS = `uniform vec3 uCold, uAcc; varying float vA, vEnd, vSel;
+  void main(){ gl_FragColor = vec4(mix(uCold, uAcc, vSel * .8), vA * (1. - vEnd)); }`;
+const beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: '#e6ff2e', transparent: true, depthWrite: false, depthTest: false, sizeAttenuation: false, blending: THREE.AdditiveBlending }));
+const head4 = beacon.clone();
+head4.material = beacon.material.clone();
+const RUN_N = 96;
+const runLine = new THREE.Line(
+  geo({ position: [new Float32Array(RUN_N * 3), 3], aK: [Array.from({ length: RUN_N }, (_, n) => 1 - n / (RUN_N - 1)), 1] }),
+  mat(WAKE_VS, `uniform float uAlpha; uniform vec3 uAcc, uSig; varying float vK; void main(){ gl_FragColor = vec4(mix(uSig, uAcc, vK), (.3 + .7 * pow(1. - vK, 2.)) * uAlpha); }`, { uAlpha: { value: 0 } }),
+);
+runLine.frustumCulled = false;
+let trails: THREE.LineSegments | null = null;
+const wasCam = new THREE.Object3D();
+const wasM = new THREE.Matrix4();
+/** 0 at the galaxy, 1 as soon as the trip is under way: its names step aside. */
+let tripFade = 0;
+let trip: Trip | null = null;
+let kindNow = 1;
+
+// 5 · the lens: the frame just drawn is copied and drawn again, bent round the star. A ring opens
+// from it, outside which the galaxy piles up in arcs, until the camera goes through.
+const lens = { e: 0, w: 0, at: new THREE.Vector3() };
+let frameTex: THREE.FramebufferTexture | null = null;
+const lensMat = new THREE.ShaderMaterial({
+  uniforms: { uMap: { value: null }, uAt: { value: new THREE.Vector2() }, uAspect: { value: 1 }, uE: { value: 0 }, uW: { value: 0 }, uAcc: shared.uAcc },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: `uniform sampler2D uMap; uniform vec2 uAt; uniform float uAspect, uE, uW; uniform vec3 uAcc; varying vec2 vUv;
+    void main(){
+      vec2 k = vec2(uAspect, 1.), d = (vUv - uAt) * k;
+      float r = max(length(d), 1e-4), px = fwidth(r);
+      float bent = r - uW * uE * uE / r;
+      float outside = smoothstep(uE - px * 1.5, uE + px * 1.5, r);
+      vec3 a = texture2D(uMap, vUv).rgb, b = texture2D(uMap, uAt + d / r * bent / k).rgb;
+      // what gathers at the edge is brighter, as in a real lens, and the edge itself is lit
+      float edge = exp(-abs(r - uE) / (.012 + uE * .05));
+      b *= 1. + edge * .7;
+      vec3 c = mix(a, b, outside) + uAcc * uW * (edge * outside * .22 + smoothstep(px * 2., 0., abs(r - uE)) * .55);
+      gl_FragColor = vec4(c, 1.);
+    }`,
+  depthTest: false,
+  depthWrite: false,
+});
+const lensScene = new THREE.Scene();
+const lensQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lensMat);
+lensQuad.frustumCulled = false;
+lensScene.add(lensQuad);
+function drawLens() {
+  if (lens.w < 0.002) return;
+  const { x, y } = shared.uRes.value;
+  if (!frameTex || frameTex.image.width !== x || frameTex.image.height !== y) {
+    frameTex?.dispose();
+    frameTex = new THREE.FramebufferTexture(x, y);
+    frameTex.minFilter = frameTex.magFilter = THREE.LinearFilter;
+  }
+  renderer.copyFramebufferToTexture(frameTex);
+  const u = lensMat.uniforms as U;
+  const at = project(lens.at);
+  (u.uMap as THREE.IUniform).value = frameTex;
+  (u.uAt as THREE.IUniform).value.set(at.x / W, 1 - at.y / H);
+  (u.uAspect as THREE.IUniform).value = W / H;
+  (u.uE as THREE.IUniform).value = lens.e;
+  (u.uW as THREE.IUniform).value = lens.w;
+  renderer.autoClear = false;
+  renderer.render(lensScene, camera);
+  renderer.autoClear = true;
+}
+
+function gear(D: Detail, t: Trip) {
+  trails?.geometry.dispose();
+  const src = D.pts.geometry;
+  const dup = (name: string, n: number) => {
+    const s = src.getAttribute(name) as THREE.BufferAttribute;
+    const out = new Float32Array(s.count * 2 * n);
+    for (let i = 0; i < s.count; i++) for (let j = 0; j < n; j++) out[i * 2 * n + j] = out[(i * 2 + 1) * n + j] = s.array[i * n + j] as number;
+    return out;
+  };
+  const count = src.getAttribute('aU').count;
+  const u = uni(D.pts);
+  trails = new THREE.LineSegments(
+    geo({ position: [new Float32Array(count * 6), 3], aArm: [dup('aArm', 1), 1], aU: [dup('aU', 1), 1], aPhase: [dup('aPhase', 1), 1], aCode: [dup('aCode', 1), 1], aJit: [dup('aJit', 3), 3], aEnd: [Float32Array.from({ length: count * 2 }, (_, i) => i % 2), 1] }),
+    mat(TRAIL_VS, TRAIL_FS, { uTime: { value: galTime }, uR: u.uR as THREE.IUniform, uArms: u.uArms as THREE.IUniform, uThick: u.uThick as THREE.IUniform, uWind: u.uWind as THREE.IUniform, uSpin: u.uSpin as THREE.IUniform, uTrail: { value: 0 }, uSel: { value: t.a }, uNow: { value: new THREE.Matrix4() }, uWas: { value: new THREE.Matrix4() } }),
+  );
+  trails.frustumCulled = false;
+  galaxyGroup.add(trails, runLine);
+  scene.add(beacon, head4);
+}
+function ungear() {
+  trails?.removeFromParent();
+  runLine.removeFromParent();
+  beacon.removeFromParent();
+  head4.removeFromParent();
+}
+function tripF(i: number, t: Trip, dur: number, trail: number, back = false) {
+  const D = detail(i);
+  gear(D, t);
+  systemGroup.quaternion.setFromAxisAngle(new THREE.Vector3(Math.cos(t.th), 0, Math.sin(t.th)), -LEAN);
+  sysTh = t.th;
+  const view = (p: number) => {
+    const o = t.pose(THREE.MathUtils.clamp(p, 0, 1));
+    wasCam.up.set(0, 1, 0);
+    const m = new THREE.Matrix4().lookAt(o.pos, o.look, wasCam.up);
+    const q = new THREE.Quaternion().setFromRotationMatrix(m).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), o.roll));
+    return wasM.compose(o.pos, q, new THREE.Vector3(1, 1, 1)).clone().invert();
+  };
+  return (p: number) => {
+    const o = t.pose(p);
+    // the last stretch grows the world round the system to the size its window knows (K → 1)
+    const S = Math.exp(Math.log(1 / K) * sm(0.45, 1, p));
+    const out = (x: V3) => x.sub(t.F).multiplyScalar(S).add(t.F);
+    const d = out(o.pos).sub(out(o.look));
+    rig.target.copy(o.look);
+    rig.r = d.length();
+    rig.ph = Math.acos(THREE.MathUtils.clamp(d.y / rig.r, -1, 1));
+    rig.th = Math.atan2(d.z, d.x);
+    roll = o.roll;
+    camera.fov = o.fov;
+    galaxyGroup.scale.setScalar(S);
+    galaxyGroup.position.copy(t.F).multiplyScalar(1 - S);
+    const fade = 1 - sm(0.8, 0.99, p);
+    set(D.pts, 'uGrow', S);
+    set(D.pts, 'uFade', fade);
+    D.pts.visible = p < 0.999;
+    systemGroup.position.copy(t.F);
+    systemGroup.scale.setScalar(K * S);
+    systemGroup.visible = p > 0.02;
+    if (belt) set(belt, 'uGrow', K * S);
+    // the star is a point of light until its own sun is bigger
+    const sunPx = (SUN_R * K * S * H) / (rig.r * 2 * lensTan());
+    const lit = sm(0, 0.12, p) * (1 - sm(9, 34, sunPx));
+    beacon.position.copy(t.F);
+    beacon.scale.setScalar(0.03 * lerp(0.6, 1, lit) * (lensTan() / TAN));
+    beacon.material.opacity = lit;
+    if (trails) {
+      set(trails, 'uTrail', trail * fade * Math.sin(Math.PI * sm(0, 1, p)));
+      (uni(trails).uNow as THREE.IUniform).value = view(p);
+      (uni(trails).uWas as THREE.IUniform).value = view(p - (back ? -1 : 1) * (0.05 / dur));
+    }
+    tripFade = sm(0, 0.12, p);
+    if (kindNow === 5) {
+      lens.at.copy(t.F);
+      lens.e = Math.exp(lerp(Math.log(0.03), Math.log(1.5), sm(0.08, 0.86, p)));
+      lens.w = 0.88 * sm(0.06, 0.28, p) * (1 - sm(0.72, 0.9, p));
+    }
+    if (kindNow === 6) {
+      (uni(D.pts).uFocus as THREE.IUniform).value.copy(t.F);
+// measured by the camera's own distance, so the front grows steadily on screen all the way in
+      set(D.pts, 'uWave', p < 0.03 ? -99 : (rig.r / S) * 0.95 * sm(0, 1, (p - 0.03) / 0.75) ** 1.25);
+      set(D.pts, 'uLime', 1 - sm(0.66, 0.92, p));
+    }
+    set(D.pts, 'uTrip', sm(0, 0.4, p));
+    const run = o.run;
+    head4.visible = runLine.visible = run !== undefined;
+    set(D.pts, 'uRun', run ?? -9);
+    if (run !== undefined) {
+      const a = runLine.geometry.attributes.position as THREE.BufferAttribute;
+      for (let n = 0; n < RUN_N; n++) a.setXYZ(n, ...spiral(t.a, t.arms, (run * n) / (RUN_N - 1), DET_R, galTime));
+      a.needsUpdate = true;
+      const on = sm(0, 0.08, p);
+      set(runLine as unknown as THREE.LineSegments, 'uAlpha', on * (1 - sm(0.92, 1, p)));
+      head4.position.set(...spiral(t.a, t.arms, run, DET_R, galTime));
+      out(head4.position);
+      head4.scale.setScalar(0.045 * (lensTan() / TAN));
+      head4.material.opacity = on * (1 - sm(0.74, 0.86, p));
+      set(D.pts, 'uArmSel', t.a);
+      set(D.pts, 'uArmDim', state.arm >= 0 ? 1 : 0.8 * sm(0, 0.25, p));
+    }
+    show(p > 0.6 ? 2 : 1);
+  };
+}
+/** Everything back as the galaxy's own level (or its system's) expects it. */
+function tripEnd(i: number, lv: 1 | 2) {
+  const D = detail(i);
+  roll = 0;
+  ungear();
+  galaxyGroup.scale.setScalar(1);
+  galaxyGroup.position.set(0, 0, 0);
+  set(D.pts, 'uGrow', 1);
+  set(D.pts, 'uFade', 1);
+  set(D.pts, 'uRun', -9);
+  set(D.pts, 'uTrip', 0);
+  set(D.pts, 'uWave', -99);
+  lens.w = 0;
+  if (state.arm < 0) {
+    set(D.pts, 'uArmDim', 0);
+    set(D.pts, 'uArmSel', -1);
+  }
+  if (lv === 1) {
+    tripFade = 0;
+    set(D.pts, 'uSwirl', 0);
+    D.pts.visible = true;
+  }
+}
