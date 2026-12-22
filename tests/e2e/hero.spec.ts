@@ -385,11 +385,13 @@ test('About diagrams fit the English mobile reader', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/en/#about');
   const profile = page.locator('dialog .about-summary');
-  await expect(profile.locator('section p')).toHaveCount(3);
+  // the section's window is its three summaries, whose names lead to each topic
+  await expect(profile.locator('.sum p:visible')).toHaveCount(3);
+  await expect(profile.locator('[data-topic]:visible')).toHaveCount(0);
   for (const topic of ['my profile', 'my approach', 'career goals']) {
     await profile.getByRole('link', { name: topic }).click();
-    await expect(profile.locator('.about-nav [aria-current]')).toHaveText(topic);
-    const diagram = profile.locator('.fig');
+    await expect(profile.locator('[aria-current]')).toHaveText(topic);
+    const diagram = profile.locator('.fig:visible');
     await diagram.scrollIntoViewIfNeeded();
     await expect(diagram).toBeInViewport();
     expect(
@@ -415,14 +417,164 @@ test('About systems show one topic and link to the others', async ({ page }) => 
   await expect(topics).toHaveCount(3);
   await topics.filter({ hasText: 'mi enfoque' }).click();
   const profile = page.locator('dialog .about-summary');
-  await expect(profile.locator('[data-topic]')).toHaveCount(1);
+  const shown = profile.locator('[data-topic]:visible');
+  await expect(shown).toHaveCount(1);
   await expect(profile.locator('[aria-current]')).toHaveText('mi enfoque');
-  await expect(profile.locator('[data-topic] svg')).toHaveCount(1);
+  await expect(shown.locator('svg')).toHaveCount(1);
   await profile.getByText('mi perfil', { exact: true }).click();
-  await expect(profile.locator('[data-topic]')).toHaveAttribute('data-topic', 'mi perfil');
+  await expect(shown).toHaveCount(1);
+  await expect(shown).toHaveAttribute('data-topic', 'mi perfil');
   await expect(profile.locator('[download]')).toHaveAttribute('href', '/cv/cv-es.pdf');
   await profile.locator('a[href="#projects/agent-harness"]').click();
   await expect(page).toHaveURL(/#projects\/agent-harness$/);
+});
+
+test('the About columns fly from one system to the next', async ({ page }) => {
+  test.slow();
+  await page.goto('/en/#about');
+  const reader = page.locator('dialog[data-reader]');
+  const hero = page.locator('.hero');
+  const cols = reader.locator('.about-cols');
+  await expect(cols).toBeVisible({ timeout: 10000 });
+  await expect(reader).not.toHaveClass(/\bunfolding\b/);
+  // where the head ends and the columns start, the same in every state
+  const line = async () => [
+    (await cols.boundingBox())?.y,
+    (await reader.locator('[data-reader-port]').boundingBox())?.height,
+  ];
+  const at = await line();
+  const wide = (await cols.boundingBox())?.height ?? 0;
+  // the window folds, the camera travels and the window opens where it lands: what each flight
+  // showed on its way, seen from inside the page so that a slow machine misses none of it
+  await page.evaluate(() => {
+    const seen = { trips: 0, passed: new Set<string>() };
+    Object.assign(window, { seen });
+    document.querySelector('dialog[data-reader]')?.addEventListener('close', () => seen.trips++);
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll('.layer .passed'))
+        seen.passed.add(el.textContent ?? '');
+    }).observe(document.querySelector('[data-layer]') as Element, { childList: true });
+  });
+  const seen = () =>
+    page.evaluate(() => {
+      const { seen } = window as unknown as { seen: { trips: number; passed: Set<string> } };
+      return { trips: seen.trips, passed: [...seen.passed].sort() };
+    });
+  let trips = 0;
+  for (const topic of ['my profile', 'career goals']) {
+    await cols.getByRole('link', { name: topic }).click();
+    await expect(page).toHaveURL(new RegExp(`#about/${encodeURIComponent(topic)}$`));
+    await expect.poll(async () => (await seen()).trips, { timeout: 15000 }).toBe(++trips);
+    await expect(reader).toBeVisible({ timeout: 15000 });
+    await expect(reader).not.toHaveClass(/\bunfolding\b/);
+    await expect(reader.locator('[data-port-title]')).toHaveText(topic);
+    await expect(hero).toHaveAttribute('data-lv', '2');
+    await expect(reader.locator('[data-topic]:visible')).toHaveAttribute('data-topic', topic);
+    await expect.poll(async () => (await cols.boundingBox())?.height).toBeLessThan(wide / 2);
+    expect(await line()).toEqual(at);
+    // the galaxy's names do not stay behind on the system's head
+    await expect(reader.locator('[data-port-arms]')).toHaveCSS('opacity', '0');
+  }
+  expect((await seen()).passed).toEqual(['career goals', 'my approach', 'my profile']);
+  await expect(page.locator('.layer .passed')).toHaveCount(0);
+  // the open topic's own column leads back to the three
+  await cols.locator('[aria-current]').click();
+  await expect(page).toHaveURL(/#about$/);
+  await expect.poll(async () => (await seen()).trips, { timeout: 15000 }).toBe(++trips);
+  await expect(reader).toBeVisible({ timeout: 15000 });
+  await expect(reader).not.toHaveClass(/\bunfolding\b/);
+  await expect(hero).toHaveAttribute('data-lv', '1');
+  await expect(reader.locator('[data-port-title]')).toHaveText('About');
+  await expect(reader.locator('.sum p:visible')).toHaveCount(3);
+  await expect.poll(async () => (await cols.boundingBox())?.height).toBe(wide);
+  expect(await line()).toEqual(at);
+  // and the window still leaves the visitor in the galaxy
+  await reader.locator('[data-reader-back]').click();
+  await expect(reader).toBeHidden();
+  await expect(page.locator('#p-about')).toBeVisible();
+});
+
+test('Back during a flight between About systems ends in the galaxy, without a window', async ({
+  page,
+}) => {
+  test.slow();
+  await page.goto('/en/');
+  await pickGalaxy(page, 'about');
+  await page.locator('#p-about a.go').click();
+  const reader = page.locator('dialog[data-reader]');
+  const cols = reader.locator('.about-cols');
+  await expect(cols).toBeVisible({ timeout: 10000 });
+  await expect(reader).not.toHaveClass(/\bunfolding\b/);
+  await cols.getByRole('link', { name: 'my approach' }).click();
+  await expect(page).toHaveURL(/#about\/my%20approach$/);
+  await page.goBack();
+  await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1', { timeout: 15000 });
+  await expect(page.locator('#p-about')).toBeVisible({ timeout: 15000 });
+  await expect(reader).toBeHidden();
+  await expect(page).toHaveURL(/\/en\/$/);
+});
+
+test('on a phone a flight between About systems shows its names whole and no panel', async ({
+  page,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/es/#about/mi%20enfoque');
+  const reader = page.locator('dialog[data-reader]');
+  const cols = reader.locator('.about-cols');
+  await expect(cols).toBeVisible({ timeout: 10000 });
+  await expect(reader).not.toHaveClass(/\bunfolding\b/);
+  // measured on every frame of the flight, from inside the page
+  await page.evaluate(() => {
+    const seen = { names: 0, cut: 0, panel: 0 };
+    Object.assign(window, { seen });
+    const panel = document.querySelector('#p-about') as HTMLElement;
+    const look = () => {
+      for (const el of document.querySelectorAll<HTMLElement>('.layer .passed')) {
+        if (Number(el.style.opacity) < 0.05) continue;
+        const { left, right } = el.getBoundingClientRect();
+        seen.names++;
+        if (left < 0 || right > innerWidth) seen.cut++;
+      }
+      if (!panel.hidden && panel.getBoundingClientRect().top < innerHeight - 1) seen.panel++;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  for (const topic of ['objetivos profesionales', 'mi perfil']) {
+    await cols.getByRole('link', { name: topic }).click();
+    await expect(reader.locator('[data-port-title]')).toHaveText(topic, { timeout: 15000 });
+    await expect(reader).toBeVisible({ timeout: 15000 });
+    await expect(reader).not.toHaveClass(/\bunfolding\b/);
+  }
+  const seen = await page.evaluate(
+    () => (window as unknown as { seen: Record<'names' | 'cut' | 'panel', number> }).seen,
+  );
+  expect(seen.names).toBeGreaterThan(0);
+  expect(seen).toMatchObject({ cut: 0, panel: 0 });
+});
+
+test('with reduced motion the About columns change the text and the window stays', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/en/#about');
+  const reader = page.locator('dialog[data-reader]');
+  const cols = reader.locator('.about-cols');
+  await expect(cols).toBeVisible({ timeout: 10000 });
+  await reader.evaluate((d) => {
+    d.addEventListener('close', () => {
+      d.dataset.closed = 'true';
+    });
+  });
+  const link = cols.getByRole('link', { name: 'my approach' });
+  await link.click();
+  await expect(reader.locator('[data-port-title]')).toHaveText('my approach');
+  await expect(reader.locator('[data-topic]:visible')).toHaveAttribute('data-topic', 'my approach');
+  await expect(link).toBeFocused();
+  await link.click();
+  await expect(reader.locator('[data-port-title]')).toHaveText('About');
+  await expect(reader).not.toHaveAttribute('data-closed');
 });
 
 test('the experience galaxy always shows its categories, also one of a single system', async ({
@@ -770,13 +922,15 @@ test.describe('reader window', () => {
     const ride = await reader.evaluate((d) => Number.parseFloat(d.style.getPropertyValue('--d')));
     expect(ride).toBeGreaterThan(0);
     await expect(reader.locator('[data-reader-crumb]')).toHaveText('home / about');
-    await expect(reader.locator('.prose-plain p').first()).toBeVisible();
+    await expect(reader.locator('.about-cols p').first()).toBeVisible();
     // the session's prompt lines belong to the page, not to the window
     await expect(reader.locator('.user, .tool')).toHaveCount(0);
     // its head is a porthole onto its galaxy, which keeps running behind it
     await expect(reader.locator('[data-reader-port]')).toBeVisible();
     await expect(reader.locator('[data-port-title]')).toHaveText('About');
-    await expect(reader.locator('[data-port-kicker]')).toHaveText('3 topics');
+    await expect(reader.locator('[data-port-kicker]')).toHaveText(
+      'Software engineering · Applied AI',
+    );
     await expect(page.locator('.hero')).toHaveAttribute('data-running', 'true');
     // the section's panel and the dock step aside while the window is open
     await expect(page.locator('#p-about')).toHaveCSS('transform', /matrix\(1, 0, 0, 1, \d+/);

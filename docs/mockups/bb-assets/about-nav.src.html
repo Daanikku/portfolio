@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BB · Cambiar de elemento en About</title>
+<!-- Throwaway sketch: three ways to move between About and its topics. Built by bb-assets/build.mjs. -->
+<style>
+/*FONTS*/
+*{box-sizing:border-box}
+html,body{margin:0;background:#07080b;color:#e9edf2;font:15px/1.55 Inter,system-ui,sans-serif}
+.top{max-width:1094px;margin:0 auto;padding:20px 32px 16px}
+.row{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{min-height:44px;padding:0 14px;border:1px solid #1b1f27;border-radius:6px;background:#0c0e12;color:#9aa3b0;font:500 14px/1 "JetBrains Mono",monospace;cursor:pointer}
+.seg button:hover{color:#e9edf2}
+.seg button[aria-pressed=true]{background:#c8f051;border-color:#c8f051;color:#0a0b0e}
+.seg button:focus-visible{outline:2px solid #c8f051;outline-offset:2px}
+.top p{max-width:86ch;min-height:3.1em;margin:14px 0 0;color:#9aa3b0}
+.top p b{color:#e9edf2;font-weight:600}
+iframe{display:block;margin:0 auto;border:0;width:min(1094px,100%);height:937px;background:#07080b}
+iframe.m{width:390px;height:844px;outline:1px solid #1b1f27;border-radius:10px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="row">
+    <div class="seg" id="v" role="group" aria-label="Boceto">
+      <button data-v="0">Hoy</button><button data-v="a">A · Barra fija</button><button data-v="b">B · Índice lateral</button><button data-v="c">C · Columnas</button>
+    </div>
+    <div class="seg" id="s" role="group" aria-label="Pantalla">
+      <button data-s="d">Escritorio</button><button data-s="m">Móvil</button>
+    </div>
+  </div>
+  <p id="note"></p>
+</header>
+<iframe title="Boceto"></iframe>
+<script>
+const DOC = /*DOC*/;
+const NOTE = {
+  0: '<b>Como está hoy.</b> La cabecera cambia de altura, y la general usa enlaces sueltos donde los elementos usan pestañas.',
+  a: '<b>Una sola barra, siempre en el mismo sitio.</b> La general es la primera pestaña, «overview». La barra no se va al bajar.',
+  b: '<b>El índice va al lado y el texto en su propia columna.</b> El nombre pasa a ser la firma del índice.',
+  c: '<b>Los tres resúmenes son la navegación.</b> Al elegir uno, las columnas se encogen y su contenido aparece debajo. La × vuelve a la general.',
+};
+const state = { v: 'a', s: 'd', t: '' };
+for (const [k, v] of new URLSearchParams(location.hash.slice(1))) if (k in state) state[k] = v;
+const f = document.querySelector('iframe');
+function paint() {
+  for (const g of ['v', 's']) for (const b of document.querySelectorAll(`#${g} button`)) b.setAttribute('aria-pressed', b.dataset[g] === state[g]);
+  note.innerHTML = NOTE[state.v];
+  f.className = state.s;
+  f.srcdoc = DOC.replace('__V__', state.v).replace('__T__', state.t);
+}
+// the topic stays when the sketch or the screen changes, so they compare like for like
+addEventListener('message', (e) => { if (e.source === f.contentWindow && 'topic' in e.data) state.t = e.data.topic; });
+document.querySelector('.top').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) { Object.assign(state, b.dataset); paint(); }
+});
+paint();
+</script>
+</body>
+</html>

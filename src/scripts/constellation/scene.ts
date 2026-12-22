@@ -8,12 +8,20 @@ import type { SectionId } from '../../components/types';
 import type { Arm } from '../../data/constellation';
 import {
   CLIMB,
+  courseAt,
   DIVE,
   type Dive,
   diveLook,
   divePose,
   diveTo,
+  FLIGHT,
+  FLIGHT_SHORT,
+  type Flight,
+  flightPose,
   growAt,
+  type Orbiting,
+  PASSED,
+  passedAt,
   SYSTEM_K,
   waveAt,
 } from './dive';
@@ -78,6 +86,8 @@ export type Config = {
   names: string[];
   /** What each section holds (`19 tools in 5 areas`): the kicker of its window's head. */
   heads: Record<SectionId, string>;
+  /** The kicker of the about window's head, where there is room for it. */
+  aboutRole: string;
   results: Record<SectionId, { tok: number; ms: number }>;
   galaxies: Record<SectionId, Arm[]>;
   /** The galaxies that always show their arms as categories, however few systems they hold. */
@@ -891,8 +901,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   let sysTh = 0;
   /** The system's own clock: it holds still while a planet is pointed at. */
   let sysTime = 0;
-  function clearSystem() {
-    systemGroup.traverse((o) => {
+  function clear(group: THREE.Group) {
+    group.traverse((o) => {
       if (o instanceof THREE.Sprite) o.material.dispose();
       else if (o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Mesh) {
         o.geometry.dispose();
@@ -902,7 +912,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         if (at >= 0) materials.splice(at, 1);
       }
     });
-    systemGroup.clear();
+    group.clear();
   }
   function buildSun(rnd: () => number) {
     sun = new THREE.Group();
@@ -942,7 +952,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   }
   /** `th`: the azimuth the dive arrives from, which the system faces. */
   function buildSystem(i: number, sys: GalaxySystem, th: number) {
-    clearSystem();
+    clear(systemGroup);
     const D = detail(i);
     const orbit = orbitFor(
       ids[i] as string,
@@ -1339,9 +1349,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   const eyeQ = new THREE.Quaternion();
   const eyeRoll = new THREE.Quaternion();
   const views = { now: new THREE.Matrix4(), was: new THREE.Matrix4() };
-  /** The galaxy as the camera sees it at `p` of a dive, in the galaxy's own units. */
-  function diveView(d: Dive, p: number, out: THREE.Matrix4) {
-    const { look, th, ph, r, roll } = divePose(d, p);
+  /** The galaxy as the camera sees it from a trip's pose, in the galaxy's own units. */
+  function viewFrom(at: Orbiting & { look: Vec; roll: number }, out: THREE.Matrix4) {
+    const { look, th, ph, r, roll } = at;
     eyeAt.set(...look);
     const s = Math.sin(ph);
     eye.set(s * Math.cos(th), Math.cos(ph), s * Math.sin(th)).multiplyScalar(r);
@@ -1350,43 +1360,58 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     eyeQ.multiply(eyeRoll.setFromAxisAngle(face.z.set(0, 0, 1), roll));
     out.compose(eye, eyeQ, face.x.set(1, 1, 1)).invert();
   }
+  function trailsOf(D: Detail) {
+    D.trails ??= createTrails(D.pts, mat);
+    galaxyGroup.add(D.trails.lines);
+    return D.trails;
+  }
+  /** Puts the camera at a pose of a trip and the galaxy as it looks from there, `depth` into the
+   * dive to the star at `F` (0 over the galaxy, 1 at its system). The world grows round the star and
+   * the camera steps back as much; returns by how much. */
+  function goThrough(
+    D: Detail,
+    F: THREE.Vector3,
+    at: Orbiting & { look: Vec; roll: number },
+    depth: number,
+  ): number {
+    const look = diveLook(depth);
+    const grow = growAt(depth);
+    rig.target
+      .set(...at.look)
+      .sub(F)
+      .multiplyScalar(grow)
+      .add(F);
+    rig.r = at.r * grow;
+    rig.th = at.th;
+    rig.ph = at.ph;
+    rig.roll = at.roll;
+    galaxyGroup.scale.setScalar(grow);
+    galaxyGroup.position.copy(F).multiplyScalar(1 - grow);
+    (uni(D.pts).uFocus as THREE.IUniform).value.copy(F);
+    set(D.pts, 'uGrow', grow);
+    set(D.pts, 'uFade', look.galaxy);
+    set(D.pts, 'uTrip', look.trip);
+    set(D.pts, 'uLime', look.lime);
+    set(D.pts, 'uWave', waveAt(depth, at.r));
+    D.pts.visible = look.galaxy > 0;
+    diveNames = look.names;
+    return grow;
+  }
   /** Galaxy ⇄ system, the dive (dive.ts): the galaxy holds still and the camera goes through it.
    * `back`: `p` runs down to 0, so the trails point the other way. */
   const diveF = (i: number, arm: number, d: Dive, back = false) => {
     const D = detail(i);
-    D.trails ??= createTrails(D.pts, mat);
-    const { lines, tick } = D.trails;
+    const { tick } = trailsOf(D);
     const F = new THREE.Vector3(...d.star);
     const ago = (back ? -1 : 1) * (TRAIL / (back ? CLIMB : DIVE));
-    galaxyGroup.add(lines);
     beacon.position.copy(F);
-    (uni(D.pts).uFocus as THREE.IUniform).value.copy(F);
     return (p: number) => {
       const at = divePose(d, p);
       const look = diveLook(p);
-      // the world grows round the star, and the camera steps back as much
-      const grow = growAt(p);
-      rig.target
-        .set(...at.look)
-        .sub(F)
-        .multiplyScalar(grow)
-        .add(F);
-      rig.r = at.r * grow;
-      rig.th = at.th;
-      rig.ph = at.ph;
-      rig.roll = at.roll;
+      const grow = goThrough(D, F, at, p);
       camera.fov = lerp(GAL_FOV, FOV, at.lens);
-      galaxyGroup.scale.setScalar(grow);
-      galaxyGroup.position.copy(F).multiplyScalar(1 - grow);
-      set(D.pts, 'uGrow', grow);
-      set(D.pts, 'uFade', look.galaxy);
-      set(D.pts, 'uTrip', look.trip);
-      set(D.pts, 'uLime', look.lime);
-      set(D.pts, 'uWave', waveAt(p, at.r));
-      D.pts.visible = look.galaxy > 0;
-      diveNames = look.names;
-      diveView(d, p, views.now);
-      diveView(d, p - ago, views.was);
+      viewFrom(at, views.now);
+      viewFrom(divePose(d, p - ago), views.was);
       tick({ alpha: look.trail, time: galTime, arm, ...views });
       const size = SYSTEM_K * grow;
       systemGroup.position.copy(F);
@@ -1809,6 +1834,31 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     go();
   }
 
+  /** The about window's text, one element for all its routes so that its columns shrink and grow
+   * in place: with a topic open they are the way to the others, and its own leads back. */
+  let aboutEl: HTMLElement | null = null;
+  function aboutView(topic?: string): HTMLElement | null {
+    const template = root.querySelector<HTMLTemplateElement>('[data-about-reader]');
+    aboutEl ??= (template?.content.firstElementChild?.cloneNode(true) as HTMLElement) ?? null;
+    if (!aboutEl) return null;
+    aboutEl.classList.toggle('all', !topic);
+    for (const a of aboutEl.querySelectorAll<HTMLAnchorElement>('[data-about-topic]')) {
+      const label = a.dataset.aboutTopic ?? '';
+      const open = label === topic;
+      a.href = toHash(open ? { sec: 'about' } : { sec: 'about', sys: label });
+      if (open) {
+        a.setAttribute('aria-current', 'page');
+        a.setAttribute('aria-label', `${label}, ${aboutEl.dataset.overview}`);
+      } else {
+        a.removeAttribute('aria-current');
+        a.removeAttribute('aria-label');
+      }
+    }
+    for (const section of aboutEl.querySelectorAll<HTMLElement>('[data-topic]'))
+      section.hidden = section.dataset.topic !== topic;
+    return aboutEl;
+  }
+
   function viewFor(r: Route): ReaderView {
     const i = ids.indexOf(r.sec);
     const name = config.names[i] ?? r.sec;
@@ -1830,29 +1880,12 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           logo: config.icons[r.sys] ? iconEl(config.icons[r.sys] as string, mono.has(r.sys)) : null,
         }
       : { kicker: config.heads[r.sec], mark: config.marks[i] };
-    const view = { crumb, title, href, port };
+    const view: ReaderView = { crumb, title, href, port };
     if (r.sec === 'about') {
-      const template = root.querySelector<HTMLTemplateElement>('[data-about-reader]');
-      if (template) {
-        const summary = template.content.cloneNode(true) as DocumentFragment;
-        const sections = summary.querySelectorAll<HTMLElement>('[data-topic]');
-        if (r.sys) {
-          summary.querySelector('.about-heading')?.remove();
-          for (const link of summary.querySelectorAll('.about-nav a')) {
-            if (link.getAttribute('href') === toHash(r)) link.setAttribute('aria-current', 'page');
-          }
-          for (const section of sections) {
-            if (section.dataset.topic !== r.sys) section.remove();
-            else section.querySelector('h2')?.remove();
-          }
-        } else {
-          summary.querySelector('.about-nav')?.remove();
-          for (const section of sections) {
-            for (const node of section.querySelectorAll('p:first-of-type ~ *')) node.remove();
-          }
-        }
-        return { ...view, nodes: [summary] };
-      }
+      const summary = aboutView(r.sys);
+      // the summaries are in the text: the head says what the site's owner does, where it fits
+      if (!r.sys && !mobile()) view.port = { ...port, kicker: config.aboutRole };
+      if (summary) return { ...view, nodes: [summary] };
     }
     if (page) return { ...view, page };
     const box = document.createElement('div');
@@ -1900,6 +1933,12 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     return { ...view, nodes: [box] };
   }
 
+  function openWindow(r: Route) {
+    reading = r;
+    climbing = false;
+    reader.open(viewFor(r));
+    setRunning();
+  }
   /** Open the window on `r`, where the scene already is. `push`: a new history entry (Back
    * closes it); `replace`: the window moved on from a route that already had one. */
   function read(r: Route, mode: 'push' | 'replace' | 'none') {
@@ -1917,20 +1956,14 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     }
     // built before the glide, so it costs no frame of it
     if (glide) buildHead(state.sec);
-    const open = () => {
-      reading = r;
-      climbing = false;
-      reader.open(viewFor(r));
-      setRunning();
-    };
     if (!glide || centred) {
-      open();
+      openWindow(r);
       return;
     }
     glideIn(() => {
       // the URL moved on while the galaxy glided (Back, another link): no window, back beside
       // its panel
-      if (sameRoute(parseHash(location.hash), r)) open();
+      if (sameRoute(parseHash(location.hash), r)) openWindow(r);
       else {
         centred = false;
         aim();
@@ -2066,8 +2099,194 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     enterSystem(sys, then);
   }
 
+  /** Between the topics of the about window: it folds, the camera flies over the galaxy straight
+   * to the other system (or out to the whole galaxy), without a stop on the way, and the window
+   * unfolds as it lands (dive.ts, `flightPose`; docs/mockups/cc-about-travel.html, C). */
+  function fly(r: Route) {
+    // the window opens just before its system lands; folding, it is on its way already
+    if (!reader.isOpen || climbing) return;
+    if (anim) {
+      setTimeout(() => fly(r), 60);
+      return;
+    }
+    // nothing moves: the window stays, and its text and its head change
+    if (reduce) {
+      travel(r, () => read(r, 'replace'));
+      return;
+    }
+    const i = state.sec;
+    const D = detail(i);
+    const from = state.sys;
+    const to = D.systems.find((x) => x.label === r.sys) ?? null;
+    const A = from ? from.pos.clone() : ORIGIN;
+    const B = to ? to.pos.clone() : ORIGIN;
+    const size = (r: number, fov: number) =>
+      Math.log(r * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
+    // leaving the window climbs out of the new system the way a dive would have come in
+    const trip = to
+      ? diveTo(
+          B.toArray(),
+          { th: rig.th + (from ? 0.12 : 0), ph: GAL_PH, r: galView() },
+          { ph: PORT_PH, r: sysView() * SYSTEM_K },
+        )
+      : null;
+    const th = trip ? trip.to.th : rig.th - 0.4;
+    const flight: Flight = {
+      a: A.toArray(),
+      b: B.toArray(),
+      out: !!from,
+      into: !!to,
+      // from where the porthole left the camera
+      start: {
+        size: size(rig.r * (from ? SYSTEM_K : 1), camera.fov),
+        fov: camera.fov,
+        th: rig.th,
+        ph: rig.ph,
+      },
+      over: { size: size(galView() * (mobile() ? 1 : 0.8), GAL_FOV), fov: GAL_FOV, th, ph: GAL_PH },
+      end: trip
+        ? { size: size(trip.to.r, FOV), fov: FOV, th, ph: PORT_PH }
+        : { size: size(galView(), GAL_FOV), fov: GAL_FOV, th, ph: GAL_PH },
+    };
+
+    // the system left behind stays in sight while the next one is built
+    const left = new THREE.Group();
+    const leftBelt = belt;
+    if (from) {
+      left.quaternion.copy(systemGroup.quaternion);
+      left.add(...systemGroup.children);
+      scene.add(left);
+    }
+    if (to) buildSystem(i, to, th);
+    systemGroup.visible = false;
+    // the course, drawn on the galaxy ahead of the camera
+    const STEPS = 90;
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(
+        Array.from(
+          { length: STEPS + 1 },
+          (_, n) => new THREE.Vector3(...courseAt(flight, n / STEPS)),
+        ),
+      ),
+      lineMat(0.9),
+    );
+    line.frustumCulled = false;
+    line.visible = !!from && !!to;
+    const course = new THREE.Group();
+    course.add(line);
+    galaxyGroup.add(course);
+    const lineAlpha = line.material.uniforms.uAlpha as THREE.IUniform;
+
+    if (!to) buildHead(i);
+    dive = trip;
+    state = { lv: to ? 2 : 1, sec: i, sys: to, arm: -1 };
+    centred = true;
+    closePanel(panels[i] as HTMLElement);
+    const [ox, oy] = [rig.ox, rig.oy];
+    aim();
+    buildLayer(state.lv as 1 | 2);
+    show(state.lv);
+    // the stars it passes; out to the galaxy, its own chips name them
+    const names = (to ? D.systems : []).map((sys) => {
+      const el = document.createElement('div');
+      el.className = 'passed';
+      el.classList.toggle('to', sys === to);
+      el.textContent = sys.label;
+      layer.append(el);
+      return { el, sys, w: el.offsetWidth / 2 + 12, on: sys === to ? 1 : 0.7 };
+    });
+    history.replaceState(null, '', toHash(r));
+    reader.depart();
+
+    const secs = from && to ? FLIGHT : FLIGHT_SHORT;
+    const { tick } = trailsOf(D);
+    let opened = false;
+    const open = () => {
+      if (opened) return;
+      opened = true;
+      // the URL moved on during the flight (Back, another link): no window here
+      if (sameRoute(parseHash(location.hash), r)) openWindow(r);
+    };
+    play(
+      (p) => {
+        const at = flightPose(flight, p);
+        const { depth, leaving } = at;
+        const F = leaving ? A : B;
+        const grow = goThrough(D, F, at, depth);
+        camera.fov = at.fov;
+        const slide = ease(sm(0, 0.5, p));
+        rig.ox = lerp(ox, goal.ox, slide);
+        rig.oy = lerp(oy, goal.oy, slide);
+        viewFrom(at, views.now);
+        viewFrom(flightPose(flight, p - TRAIL / secs), views.was);
+        const arm = (leaving ? from : to)?.a ?? 0;
+        tick({ alpha: diveLook(depth).trail, time: galTime, arm, ...views });
+        // where a place of the galaxy is, now that it has grown round the star
+        const placed = (v: THREE.Vector3) => tmp.copy(v).sub(F).multiplyScalar(grow).add(F);
+        const near = passedAt(depth) * grow;
+        const far = PASSED * grow;
+        const scales = new Map<GalaxySystem, number>();
+        if (from) {
+          const k = leaving ? near * (to ? 1 : sm(0, 0.2, depth)) : far * (1 - sm(0.6, 0.85, p));
+          scales.set(from, k);
+          left.position.copy(placed(A));
+          left.scale.setScalar(Math.max(0.001, k));
+          if (leftBelt) set(leftBelt, 'uGrow', Math.max(0.001, k));
+        }
+        if (to) {
+          const k = (leaving ? far : near) * sm(0.02, 0.25, p);
+          scales.set(to, k);
+          systemGroup.position.copy(placed(B));
+          systemGroup.scale.setScalar(Math.max(0.001, k));
+          systemGroup.visible = p > 0.02;
+          if (belt) set(belt, 'uGrow', Math.max(0.001, k));
+        }
+        if (from && to) shared.uWarp.value = Math.sin(Math.PI * sm(0.2, 0.8, p)) * 0.42;
+        line.geometry.setDrawRange(0, Math.round((STEPS + 1) * ease(sm(0.12, 0.72, p))));
+        lineAlpha.value = 0.9 * (1 - sm(0.72, 0.92, p));
+        placeCamera();
+        const seen = sm(0.16, 0.3, p) * (1 - sm(0.66, 0.82, p));
+        const unit = H / (2 * rig.r * lensTan());
+        for (const { el, sys, w, on } of names) {
+          // under its sun, and whole: near an edge it slides in, and it goes with its star
+          const { x, y, behind } = project(placed(sys.pos));
+          const under = Math.max(16, (scales.get(sys) ?? 0) * SUN_R * unit + 12);
+          const at = THREE.MathUtils.clamp(x, w, Math.max(w, W - w));
+          el.style.transform = `translate(${at}px, ${y + under}px) translateX(-50%)`;
+          const inside = behind ? 0 : sm(-12, 12, Math.min(x, W - x));
+          el.style.opacity = (seen * on * inside).toFixed(3);
+        }
+        if (p >= 1 - RIDE_DELAY / 1000 / secs) open();
+      },
+      secs,
+      0,
+      1,
+      () => {
+        shared.uWarp.value = 0;
+        endDive(i);
+        for (const group of [left, course]) {
+          clear(group);
+          group.removeFromParent();
+        }
+        for (const { el } of names) el.remove();
+        open();
+        if (!to) openPanel(panels[i] as HTMLElement);
+        else (panels[i] as HTMLElement).hidden = true;
+        if (reader.isOpen) return;
+        centred = false;
+        aim();
+        // left for nowhere else: a system never rests without its window
+        if (to && !parseHash(location.hash)) climb();
+      },
+    );
+  }
+
   /** A link inside the window: travel on; the window's history entry now points there. */
   function goTo(r: Route) {
+    if (r.sec === 'about' && reading?.sec === 'about') {
+      fly(r);
+      return;
+    }
     reader.close(true);
     travel(r, () => read(r, 'replace'));
   }
@@ -2509,7 +2728,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     // the universe: the name and the galaxies' labels
     // (they have room round them already; on a phone, a disc has none to spare)
     if (shown === 0) return quieten(homeBoxes, W < 600 ? 0 : 9, W < 600 ? -4 : 7);
-    const own = head.mix > 0.5 && reader.port ? head.arms.flatMap((x) => x.box ?? []) : null;
+    const own =
+      head.mix > 0.5 && reader.port ? head.arms.flatMap((x) => (x.w && x.box) || []) : null;
     const boxes =
       own ??
       tags.flatMap((t) => {
@@ -2638,7 +2858,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     if (arm > -1) head.arm = arm;
     head.hot += ((arm > -1 ? 1 : 0) - head.hot) * settle(dt);
     D.head?.tick(head.mix, port?.k ?? 0, galTime, head.arm, head.hot);
-    if (!port) return;
+    if (!port) {
+      // the next window may be a system's, whose head has no arms to name
+      portArms.style.opacity = '0';
+      return;
+    }
     const { rect, k } = port;
     const h = hero.getBoundingClientRect();
     const [ox, oy] = [rect.left - h.left, rect.top - h.top];

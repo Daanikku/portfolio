@@ -1,0 +1,211 @@
+  // Sketch only (docs/mockups/cc-about-travel.html): takes the place of `swap` in scene.ts.
+  // One flight from a system (or the galaxy) straight to another, past the galaxy between them.
+  // a: inside the porthole · b: the porthole opens over the text · c: the window folds away
+  type Trip = 'a' | 'b' | 'c' | '0';
+  let trip = (document.documentElement.dataset.trip ?? 'a') as Trip;
+  on(window, 'message', (e: MessageEvent) => {
+    if (e.data?.trip) trip = e.data.trip;
+  });
+  const SECS = { a: [1.5, 1.2], b: [2.1, 1.7], c: [2.5, 1.9] };
+  let hopPort: Porthole | null = null;
+  let next: Route | null = null;
+  const pins = document.createElement('div');
+  pins.className = 'hop-pins';
+  /** Where the camera stands to show `lv` in a porthole of this shape. */
+  function pose(lv: 1 | 2, rect: DOMRect) {
+    const keep = state;
+    const was = { ...goal };
+    state = { ...state, lv };
+    framePort({ rect, k: 0, ride: 1 });
+    state = keep;
+    const at = { size: Math.log(goal.r * Math.tan((goal.fov * Math.PI) / 360)), ox: goal.ox, oy: goal.oy, fov: goal.fov };
+    Object.assign(goal, was);
+    return at;
+  }
+  function swap(r: Route) {
+    if (!reader.isOpen || climbing) return;
+    if (anim) {
+      const first = !next;
+      next = r;
+      if (first) {
+        const wait = () => {
+          if (anim) return void setTimeout(wait, 40);
+          const go = next as Route;
+          next = null;
+          if (!sameRoute(go, reading)) goTo(go);
+        };
+        wait();
+      }
+      return;
+    }
+    if (trip === '0' || reduce) cutTo(r);
+    else hop(r, trip);
+  }
+  function hop(r: Route, mode: 'a' | 'b' | 'c') {
+    const i = state.sec;
+    const D = detail(i);
+    const from = state.sys;
+    const to = r.sys ? (D.systems.find((s) => s.label === r.sys) ?? null) : null;
+    const A = from ? from.pos.clone() : ORIGIN.clone();
+    const B = to ? to.pos.clone() : ORIGIN.clone();
+    const both = !!from && !!to;
+    const portEl = dialog.querySelector('[data-reader-port]') as HTMLElement;
+    const rect0 = portEl.getBoundingClientRect();
+    const full = mode === 'c';
+    // the system left behind stays where it is while the next one is built
+    const ghost = new THREE.Group();
+    if (from) {
+      ghost.position.copy(systemGroup.position);
+      ghost.quaternion.copy(systemGroup.quaternion);
+      ghost.add(...systemGroup.children.slice());
+      scene.add(ghost);
+    }
+    const th0 = rig.th;
+    const ph0 = rig.ph;
+    const th1 = th0 + (both ? 0.62 : to ? 0.4 : -0.4);
+    if (to) {
+      rig.th = th1;
+      buildSystem(i, to);
+      rig.th = th0;
+      systemGroup.position.copy(B);
+      systemGroup.scale.setScalar(0.001);
+    }
+    systemGroup.visible = !!to;
+    buildHead(i);
+    state = { lv: to ? 2 : 1, sec: i, sys: to, arm: -1 };
+    centred = true;
+    closePanel(panels[i] as HTMLElement, true);
+    buildLayer(state.lv);
+    show(state.lv);
+    galaxyGroup.visible = true;
+    set(D.pts, 'uReveal', 1);
+    // the course, and the names of the stars it passes
+    const mid = A.clone().lerp(B, 0.5).multiplyScalar(0.75);
+    mid.y += A.distanceTo(B) * 0.12;
+    const course = new THREE.QuadraticBezierCurve3(A, mid, B);
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(course.getPoints(90)), lineMat(0.9));
+    ((line.material as THREE.ShaderMaterial).uniforms.uCol as THREE.IUniform).value = shared.uAcc.value;
+    line.frustumCulled = false;
+    line.visible = both;
+    galaxyGroup.add(line);
+    pins.replaceChildren();
+    (full ? hero : portEl).append(pins);
+    const names = D.systems.map((s) => {
+      const el = document.createElement('span');
+      el.textContent = s.label;
+      el.classList.toggle('to', s === to);
+      pins.append(el);
+      return { s, el };
+    });
+    // the window: its text changes at once, so a trip never holds up the reading
+    const base = portEl.offsetHeight;
+    if (full) reader.leave();
+    else {
+      read(r, 'replace');
+      dialog.classList.add('hopping');
+    }
+    const win = dialog.querySelector('.rwin') as HTMLElement;
+    const barH = (dialog.querySelector('.rbar') as HTMLElement).offsetHeight;
+    const h = hero.getBoundingClientRect();
+    const centre = { ox: W / 2 - (innerWidth / 2 - h.left), oy: H / 2 - (innerHeight / 2 - h.top) };
+    const landed = {
+      size: Math.log((to ? sysView() * Math.tan((FOV * Math.PI) / 360) : galView() * Math.tan((GAL_FOV * Math.PI) / 360))),
+      fov: to ? FOV : GAL_FOV,
+      ...centre,
+    };
+    const over = { size: Math.log(galView() * Math.tan((GAL_FOV * Math.PI) / 360) * 0.8), fov: GAL_FOV, ...centre };
+    let opened = false;
+    const open = () => {
+      if (opened) return;
+      opened = true;
+      if (!to) openPanel(panels[i] as HTMLElement);
+      read(r, 'replace');
+    };
+    const secs = SECS[mode][both ? 0 : 1] as number;
+    const f = (now: number) => {
+      // `__p` holds the trip at one point, to look at it
+      const held = (window as unknown as { __p?: number }).__p;
+      if (held !== undefined && anim) anim.t = held;
+      const p = held ?? now;
+      const out = ease(sm(0, 0.5, p));
+      const back = ease(sm(0.5, 1, p));
+      if (mode === 'b') {
+        // the porthole opens down to the columns, which stay in sight, and closes again
+        const nav = (dialog.querySelector('.about-cols') as HTMLElement).offsetHeight;
+        const tall = win.clientHeight - barH - nav;
+        const g = ease(sm(0, 0.3, p)) * (1 - ease(sm(0.72, 1, p)));
+        portEl.style.height = `${lerp(base, tall, g)}px`;
+        reader.recut();
+      }
+      const rect = full ? rect0 : portEl.getBoundingClientRect();
+      const a = pose(from ? 2 : 1, rect);
+      const z = full ? landed : pose(to ? 2 : 1, rect);
+      let m = over;
+      if (!full) {
+        const g = pose(1, rect);
+        // closer than the head's: the two stars fill the frame
+        m = { ...g, size: g.size + Math.log(mode === 'b' ? 0.92 : 0.86), ox: W / 2 - (rect.left + rect.width * (mode === 'a' ? 0.68 : 0.56) - h.left) };
+      }
+      const via = both || full;
+      const mix = (k: 'size' | 'fov' | 'ox' | 'oy') =>
+        via ? (p < 0.5 ? lerp(a[k], m[k], out) : lerp(m[k], z[k], back)) : lerp(a[k], z[k], ease(p));
+      camera.fov = mix('fov');
+      rig.r = Math.exp(mix('size')) / lensTan();
+      rig.ox = goal.ox = mix('ox');
+      rig.oy = goal.oy = mix('oy');
+      rig.th = lerp(th0, th1, ease(p));
+      const phM = full ? GAL_PH : mode === 'b' ? 1.02 : 1.27;
+      const phZ = to ? PORT_PH : full ? GAL_PH : HEAD_PH;
+      rig.ph = via ? (p < 0.5 ? lerp(ph0, phM, out) : lerp(phM, phZ, back)) : lerp(ph0, phZ, ease(p));
+      const along = ease(sm(0.16, 0.84, p));
+      if (both) rig.target.copy(course.getPoint(along));
+      else rig.target.lerpVectors(A, B, along);
+      // the galaxy unwinds from the star left behind and winds into the next
+      const first = p < 0.5;
+      (uni(D.pts).uFocus as THREE.IUniform).value.copy(first && from ? A : B);
+      const wind = first ? (from ? 1 - ease(sm(0, 0.42, p)) : 0) : to ? ease(sm(0.6, 1, p)) : 0;
+      set(D.pts, 'uSwirl', wind);
+      D.pts.visible = p < 0.999 || !to;
+      ghost.scale.setScalar(Math.max(0.001, lerp(1, 0.42, sm(0, 0.45, p)) * (1 - sm(0.6, 0.85, p))));
+      if (to) systemGroup.scale.setScalar(Math.max(0.001, lerp(0.42 * sm(0.08, 0.3, p), 1, sm(0.55, 0.95, p))));
+      shared.uWarp.value = both ? Math.sin(Math.PI * sm(0.2, 0.8, p)) * (mode === 'a' ? 0.3 : 0.42) : 0;
+      line.geometry.setDrawRange(0, Math.round(91 * ease(sm(0.12, 0.72, p))));
+      ((line.material as THREE.ShaderMaterial).uniforms.uAlpha as THREE.IUniform).value = 0.9 * (1 - sm(0.72, 0.92, p));
+      // a section's head is its galaxy, which fades in or out behind the trip
+      hopPort = null;
+      if (!full && !(from && to) && reader.port)
+        hopPort = { ...reader.port, ride: to ? 1 - sm(0, 0.35, p) : sm(0.55, 1, p) };
+      placeCamera();
+      const seen = both || (full && to) ? sm(0.16, 0.3, p) * (1 - sm(0.66, 0.82, p)) : 0;
+      const box = pins.getBoundingClientRect();
+      for (const { s, el } of names) {
+        const at = project(s.pos);
+        const x = at.x + h.left - box.left;
+        const y = at.y + h.top - box.top;
+        el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, 16px)`;
+        el.style.opacity = (seen * (s === to ? 1 : 0.7)).toFixed(3);
+      }
+      if (full && p >= 1 - RIDE_DELAY / 1000 / secs) open();
+    };
+    play(f, secs, 0, 1, () => {
+      hopPort = null;
+      shared.uWarp.value = 0;
+      ghost.traverse((o) => {
+        if (o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Mesh) o.geometry.dispose();
+      });
+      ghost.removeFromParent();
+      line.removeFromParent();
+      line.geometry.dispose();
+      pins.remove();
+      portEl.style.height = '';
+      dialog.classList.remove('hopping');
+      if (!to) {
+        set(D.pts, 'uSwirl', 0);
+        if (!full) openPanel(panels[i] as HTMLElement);
+      }
+      aim();
+      if (full) open();
+      else dialog.querySelector<HTMLElement>('[aria-current]')?.focus({ preventScroll: true });
+      reader.recut();
+    });
+  }

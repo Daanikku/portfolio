@@ -76,6 +76,8 @@ export type Reader = {
   /** `quiet`: closed by the URL (Back) or to open another route, not by the visitor. */
   close(quiet?: boolean): void;
   prefetch(url: string): void;
+  /** Folds the window away for a flight that ends in another one: nobody left it. */
+  depart(): void;
   readonly isOpen: boolean;
   readonly port: Porthole | null;
   readonly copy: ReaderCopy;
@@ -229,7 +231,9 @@ export function createReader(
 
   async function fill(view: ReaderView, n: number) {
     if (view.nodes) {
-      body.replaceChildren(...view.nodes);
+      // the same text in another state stays in place, and keeps the focus
+      if (view.nodes.length !== body.childNodes.length || view.nodes[0] !== body.firstChild)
+        body.replaceChildren(...view.nodes);
       return;
     }
     if (!view.page) return;
@@ -276,6 +280,8 @@ export function createReader(
     pageLink.href = view.href ?? '/';
     body.scrollTop = 0;
     start = 0;
+    // text at hand goes in first: the head's height, which the ride below measures, may hang on it
+    if (view.nodes) void fill(view, n);
     // reopened while folding: it stays open, unfolded
     clearTimeout(foldTimer);
     dialog.classList.remove('folding');
@@ -296,10 +302,12 @@ export function createReader(
         requestAnimationFrame(track);
       }
     }
+    body.scrollTop = 0;
     setK(0);
     fitTitle();
-    body.focus({ preventScroll: true });
-    void fill(view, n);
+    // a link that changed the text around it keeps the focus
+    if (!body.contains(document.activeElement)) body.focus({ preventScroll: true });
+    if (!view.nodes) void fill(view, n);
   }
 
   /** The visitor's close folds the window back into its line first; a quiet one (the URL, or
@@ -313,10 +321,14 @@ export function createReader(
       return;
     }
     if (dialog.classList.contains('folding')) return;
+    fold(false);
+    o.onLeave();
+  }
+  function fold(q: boolean) {
+    quiet = q;
     dialog.classList.add('folding');
     requestAnimationFrame(track);
     foldTimer = window.setTimeout(() => dialog.close(), 320);
-    o.onLeave();
   }
 
   dialog.addEventListener('close', () => {
@@ -371,6 +383,7 @@ export function createReader(
     open,
     close,
     prefetch: (url) => void fetchDoc(url).catch(() => {}),
+    depart: () => fold(true),
     get isOpen() {
       return dialog.open;
     },

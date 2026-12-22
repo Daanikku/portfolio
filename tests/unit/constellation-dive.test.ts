@@ -4,7 +4,10 @@ import {
   diveLook,
   divePose,
   diveTo,
+  type Flight,
+  flightPose,
   growAt,
+  passedAt,
   SYSTEM_K,
   waveAt,
 } from '../../src/scripts/constellation/dive';
@@ -70,5 +73,79 @@ describe('the wave', () => {
     expect(end.galaxy).toBe(0);
     expect(end.lime).toBe(0);
     expect(end.trail).toBeCloseTo(0);
+  });
+});
+
+describe('flightPose', () => {
+  const shot = (view: number, fov: number, th: number, ph: number) => ({
+    size: Math.log(view * Math.tan((fov * Math.PI) / 360)),
+    fov,
+    th,
+    ph,
+  });
+  const other: [number, number, number] = [-24, 0, 9];
+  const hop: Flight = {
+    a: star,
+    b: other,
+    out: true,
+    into: true,
+    start: shot(9, 20, 0.4, 1.318),
+    over: shot(130, 30, 1, 0.92),
+    end: shot(3.6, 50, 1, 1.318),
+  };
+  const trips: [string, Flight][] = [
+    ['system to system', hop],
+    ['galaxy to system', { ...hop, a: [0, 0, 0], out: false, start: shot(165, 30, 0.4, 0.92) }],
+    ['system to galaxy', { ...hop, b: [0, 0, 0], into: false, end: shot(165, 30, 0, 0.92) }],
+  ];
+
+  it.each(trips)('%s: starts and ends where the camera is, level', (_, f) => {
+    for (const [p, at, place] of [
+      [0, f.start, f.a],
+      [1, f.end, f.b],
+    ] as const) {
+      const pose = flightPose(f, p);
+      expect(pose.fov).toBeCloseTo(at.fov);
+      expect(Math.log(pose.r * Math.tan((pose.fov * Math.PI) / 360))).toBeCloseTo(at.size);
+      expect(pose.th).toBeCloseTo(at.th);
+      expect(pose.ph).toBeCloseTo(at.ph);
+      expect(pose.roll).toBeCloseTo(0);
+      pose.look.forEach((x, i) => {
+        expect(x).toBeCloseTo(place[i] as number);
+      });
+    }
+  });
+
+  it.each(trips)('%s: moves without a jolt', (_, f) => {
+    const at = steps.map((p) => flightPose(f, p));
+    for (let i = 1; i < at.length; i++) {
+      const [a, b] = [at[i - 1], at[i]] as [(typeof at)[0], (typeof at)[0]];
+      expect(Math.abs(Math.log(b.r / a.r))).toBeLessThan(0.2);
+      expect(Math.hypot(...b.look.map((x, k) => x - (a.look[k] as number)))).toBeLessThan(5);
+    }
+  });
+
+  it('changes from one system to the other over the galaxy, where neither has grown', () => {
+    const { depth, r } = flightPose(hop, 0.5);
+    expect(depth).toBe(0);
+    expect(growAt(depth)).toBe(1);
+    expect(r).toBeCloseTo(130);
+    expect(flightPose(hop, 0.49).leaving).toBe(true);
+    expect(flightPose(hop, 0.51).leaving).toBe(false);
+  });
+
+  it.each(trips.slice(1))('%s: keeps its star in a narrow frame', (_, f) => {
+    const goal = f.into ? f.b : f.a;
+    const first = Math.hypot(...goal) / Math.exp((f.into ? f.start : f.end).size);
+    for (const p of steps) {
+      const { look, r, fov } = flightPose(f, p);
+      const off = Math.hypot(...look.map((x, k) => x - (goal[k] as number)));
+      // never further out of the middle of the screen than over the galaxy, or barely
+      expect(off / (r * Math.tan((fov * Math.PI) / 360))).toBeLessThan(first * 1.15);
+    }
+  });
+
+  it("lands a system at its window's size", () => {
+    expect(passedAt(1) * growAt(1)).toBeCloseTo(1);
   });
 });

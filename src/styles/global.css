@@ -589,6 +589,17 @@ body.home {
   white-space: nowrap;
   will-change: transform;
 }
+/* the name of a system that a flight passes over (scene.ts, `fly`), and of the one it goes to */
+.layer .passed {
+  color: var(--fg);
+  font: 500 var(--fs-sm) / 1.2 var(--font-mono);
+  text-shadow:
+    0 0 6px var(--bg),
+    0 0 12px var(--bg);
+}
+.layer .passed.to {
+  color: var(--accent);
+}
 /* a star system is a chip: a solid pill with a lime dot on the star, readable over the arms */
 .layer .sys {
   display: inline-flex;
@@ -1568,7 +1579,7 @@ body.home {
 }
 @media (max-width: 767px) {
   .reading .cpanel.open {
-    transform: translateY(100%);
+    transform: translateY(calc(100% + var(--dock-h, 0px)));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1615,7 +1626,8 @@ body.home {
     border-left: 0;
     border-top: 1px solid var(--border);
     padding: 76px 22px 28px;
-    transform: translateY(100%);
+    /* it stands on the dock: closed, it goes down past it too, or it shows once the dock is away */
+    transform: translateY(calc(100% + var(--dock-h, 0px)));
   }
   .cpanel .back {
     left: 22px;
@@ -2827,49 +2839,118 @@ body:not(.home) .dock {
   }
 }
 
-/* The home reader groups all three topics. The standalone page carries the full CV. A topic's own
-   window gives its text more room; the section's keeps the head every section has. */
-.reader.port.sys:has(.about-summary) {
+/* The home reader groups all three topics. The standalone page carries the full CV. The section's
+   window and its topics' share one head and one start line: the columns under it hold the three
+   summaries and, with a topic open, shrink to the names that switch between them
+   (docs/mockups/bb-about-nav.html, C). */
+.reader.port:has(.about-summary) {
   --port-h: clamp(132px, 16svh, 168px);
 }
-.about-summary {
-  padding: 20px var(--pad) 0;
+.reader.port:has(.about-summary) .rbody {
+  padding-top: 0;
 }
-.about-heading,
+/* the columns name the arms */
+.reader:has(.about-summary) .rport .parms {
+  display: none;
+}
+.about-cols {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.about-cols .col {
+  position: relative;
+  padding-inline: 24px;
+  transition: background-color 0.2s;
+}
+.about-cols .col + .col {
+  border-left: 1px solid var(--border);
+}
+.about-cols .col:first-child {
+  padding-left: var(--pad);
+}
+.about-cols .col:last-child {
+  padding-right: var(--pad);
+}
+.about-cols .col:is(:hover, :has([aria-current])) {
+  background: var(--surface-2);
+}
+.about-cols h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  margin: 0;
+  color: var(--muted);
+  font: 500 var(--fs-sm) / 1.3 var(--font-mono);
+  transition: color 0.2s;
+}
+.about-cols .logo-mono::before {
+  background: currentColor;
+}
+.about-cols .col:hover h2 {
+  color: var(--fg);
+}
+.about-cols .col:has([aria-current]) h2,
+.about-summary.all .about-cols h2 {
+  color: var(--accent);
+}
+/* the whole column is the link */
+.about-cols a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.about-cols a:focus-visible {
+  outline: none;
+}
+.about-cols a:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.about-cols h2 i {
+  margin-left: auto;
+  font-style: normal;
+}
+.about-cols h2 i::before {
+  content: "→";
+}
+.about-cols [aria-current] + i::before {
+  content: "×";
+}
+.about-cols .sum {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+.about-cols .sum p {
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  font: 400 16px / 1.65 var(--font-sans);
+  color: var(--fg);
+}
+.about-summary.all .sum {
+  grid-template-rows: 1fr;
+  padding-bottom: 28px;
+  visibility: visible;
+}
+.about-summary .prose-plain {
+  max-width: none;
+  padding: 24px var(--pad) 0;
+}
+.about-summary.all .prose-plain {
+  display: none;
+}
 .about-links {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px 24px;
-}
-.about-heading {
-  margin-bottom: 24px;
-}
-.about-heading .banner {
-  width: min(260px, 100%);
-}
-.about-heading p {
-  flex: 1 1 32ch;
-  color: var(--muted);
-}
-.about-summary .prose-plain {
-  max-width: 85ch;
-}
-.about-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 20px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--muted);
-  font: 500 var(--fs-sm) / 1.5 var(--font-mono);
-}
-.about-nav a {
-  padding-block: 10px;
-}
-.about-nav a:hover,
-.about-nav [aria-current] {
-  color: var(--accent);
-  box-shadow: inset 0 -2px currentColor;
 }
 .about-summary .prose-plain a {
   color: var(--accent);
@@ -2878,6 +2959,7 @@ body:not(.home) .dock {
 }
 .about-links {
   margin-top: 28px;
+  padding-inline: var(--pad);
   font-size: var(--fs-sm);
 }
 .about-links .btn {
@@ -2898,6 +2980,52 @@ body:not(.home) .dock {
   .reading:has(.about-summary) header.bar {
     opacity: 0;
   }
+  .about-cols .col,
+  .about-cols .col:is(:first-child, :last-child) {
+    padding-inline: 8px;
+  }
+  .about-cols h2 {
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    height: 100%;
+    min-height: 68px;
+    padding-block: 8px;
+    font-size: var(--fs-xs);
+    text-align: center;
+  }
+  .about-cols h2 i {
+    display: none;
+  }
+  .about-cols [aria-current] + i {
+    display: block;
+    position: absolute;
+    top: 4px;
+    right: 8px;
+    font-size: var(--fs-sm);
+  }
+  .about-summary.all .about-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .about-summary.all .about-cols .col {
+    padding-inline: var(--pad);
+  }
+  .about-summary.all .about-cols .col + .col {
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+  .about-summary.all .about-cols h2 {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    height: auto;
+    min-height: 56px;
+    font-size: var(--fs-sm);
+    text-align: left;
+  }
+  .about-summary.all .about-cols h2 i {
+    display: block;
+  }
 }
 
 .about-summary .fig {
@@ -2907,12 +3035,4 @@ body:not(.home) .dock {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.about-summary [data-topic] + [data-topic] {
-  margin-top: 1.25em;
-}
-.about-summary h2 {
-  margin-bottom: 0.35em;
-  color: var(--accent);
-  font: 500 var(--fs-sm) / 1.5 var(--font-mono);
 }

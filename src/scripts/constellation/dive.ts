@@ -68,3 +68,66 @@ export const diveLook = (p: number) => ({
 /** How far from the star the wave's front is. Measured by the camera's distance `r`, so it grows
  * steadily on screen all the way in. */
 export const waveAt = (p: number, r: number) => r * 0.95 * smooth(0.03, 0.78, p) ** 1.25;
+
+// ---------------------------------------------------------------- from one system to another
+/** A flight's length (s): between two systems, and between one and the whole galaxy. */
+export const FLIGHT = 2.5;
+export const FLIGHT_SHORT = 1.9;
+/** A system's size inside its galaxy while a flight passes over it: large enough to tell. */
+export const PASSED = 0.42;
+
+/** A camera at one end of a flight or over the galaxy: half of what it sees across the point it
+ * looks at (in the galaxy's units, as a logarithm), its lens (degrees) and its angles. */
+export type Shot = { size: number; fov: number; th: number; ph: number };
+/** One flight (docs/mockups/cc-about-travel.html, C): out of a system, over the galaxy and into
+ * another. `a` and `b` are where it leaves and lands; without `out` it starts over the galaxy, and
+ * without `into` it ends there. */
+export type Flight = {
+  a: Vec;
+  b: Vec;
+  out: boolean;
+  into: boolean;
+  start: Shot;
+  over: Shot;
+  end: Shot;
+};
+
+/** The way from `a` to `b` (`t` 0 to 1): it bows towards the core and rises over the disc. */
+export function courseAt({ a, b }: Pick<Flight, 'a' | 'b'>, t: number): Vec {
+  const lift = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 0.12;
+  const at = (k: 0 | 1 | 2) => {
+    const mid = (a[k] + b[k]) * 0.375 + (k === 1 ? lift : 0);
+    return (1 - t) ** 2 * a[k] + 2 * t * (1 - t) * mid + t * t * b[k];
+  };
+  return [at(0), at(1), at(2)];
+}
+
+/** The camera at `p` of a flight. `depth` is a dive's own `p` (0 over the galaxy, 1 at a system):
+ * each half is a dive, the first one backwards. `leaving`: which of the two systems it is near. */
+export function flightPose(f: Flight, p: number) {
+  const t = clamp01(p);
+  const both = f.out && f.into;
+  const depth = both ? Math.abs(2 * t - 1) : f.into ? t : 1 - t;
+  const leaving = f.out && (!f.into || t < 0.5);
+  const deep = leaving ? f.start : f.end;
+  const high = both ? f.over : f.into ? f.start : f.end;
+  const fov = lerp(high.fov, deep.fov, smooth(0.1, 0.8, depth));
+  const size = lerp(high.size, deep.size, cruise(depth));
+  // between two systems it crosses while the camera is high, so both stars are in sight; with only
+  // one, that star stays in the frame, narrow as it may be (like `divePose`)
+  const near = 1 - Math.exp(size - high.size) * (1 - smooth(0, 0.6, depth));
+  const along = both ? cubic(smooth(0.16, 0.84, t)) : f.into ? near : 1 - near;
+  return {
+    depth,
+    leaving,
+    look: courseAt(f, along),
+    r: Math.exp(size) / Math.tan((fov * Math.PI) / 360),
+    fov,
+    th: lerp(f.start.th, f.end.th, smooth(0, 1, t)),
+    ph: lerp(high.ph, deep.ph, smooth(0.1, 1, depth)),
+    roll: (leaving ? -BANK : BANK) * Math.sin(Math.PI * depth),
+  };
+}
+
+/** The size inside its galaxy of the system a flight leaves or lands on. */
+export const passedAt = (depth: number) => PASSED * (SYSTEM_K / PASSED) ** smooth(0, 1, depth);
