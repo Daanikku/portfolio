@@ -8,15 +8,12 @@ export type ReaderCopy = {
   loading: string;
   error: string;
   orbit: string;
-  open: string;
 };
 
 /** What the window shows: its crumb, its name for screen readers, and its body. */
 export type ReaderView = {
   crumb: string[];
   title: string;
-  /** Show "← galaxy": the window was opened on a system. */
-  up: boolean;
   /** The page to fetch, or the nodes to show (contact, systems without a page). */
   page?: Page;
   nodes?: Node[];
@@ -90,7 +87,8 @@ export function createReader(
     /** A link inside the window that the universe can reach: travel there and return true. */
     follow(url: URL): boolean;
     onClose(quiet: boolean): void;
-    onUp(): void;
+    /** The visitor leaves the window ("← back", Esc, the backdrop), as it begins to fold. */
+    onLeave(): void;
     /** A link inside the window is pointed at or focused (null: no longer). */
     onPoint(url: URL | null): void;
     /** The pointer moves over the porthole (null: it left), and picks what it is on. */
@@ -101,7 +99,6 @@ export function createReader(
   const copy = JSON.parse(dialog.dataset.copy ?? '{}') as ReaderCopy;
   const body = dialog.querySelector('[data-reader-body]') as HTMLElement;
   const crumb = dialog.querySelector('[data-reader-crumb]') as HTMLElement;
-  const up = dialog.querySelector('[data-reader-up]') as HTMLButtonElement;
   const pageLink = dialog.querySelector('[data-reader-page]') as HTMLAnchorElement;
   const portEl = dialog.querySelector('[data-reader-port]') as HTMLElement;
   const shade = dialog.querySelector('[data-reader-shade]') as HTMLElement;
@@ -262,7 +259,6 @@ export function createReader(
     );
     dialog.setAttribute('aria-label', view.title);
     crumb.style.setProperty('--n', String(crumb.textContent?.length ?? 0));
-    up.hidden = !view.up;
     dialog.classList.toggle('port', !!view.port);
     dialog.classList.toggle('sys', !!view.port?.system);
     portEl.hidden = !view.port;
@@ -313,12 +309,14 @@ export function createReader(
     quiet = q;
     if (q || still()) {
       dialog.close();
+      if (!q) o.onLeave();
       return;
     }
     if (dialog.classList.contains('folding')) return;
     dialog.classList.add('folding');
     requestAnimationFrame(track);
     foldTimer = window.setTimeout(() => dialog.close(), 320);
+    o.onLeave();
   }
 
   dialog.addEventListener('close', () => {
@@ -331,7 +329,7 @@ export function createReader(
     quiet = false;
     o.onClose(q);
   });
-  // Esc folds the window like the ✕ does. The key is taken before it becomes a close request:
+  // Esc folds the window like "← back" does. The key is taken before it becomes a close request:
   // a browser may refuse to let a second `cancel` in a row be prevented.
   dialog.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
@@ -349,8 +347,7 @@ export function createReader(
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog) close();
   });
-  dialog.querySelector('[data-reader-close]')?.addEventListener('click', () => close());
-  up.addEventListener('click', () => o.onUp());
+  dialog.querySelector('[data-reader-back]')?.addEventListener('click', () => close());
   const point = (e: Event) => {
     const a = (e.target as Element).closest?.('a[href]') as HTMLAnchorElement | null;
     const url = a && new URL(a.href, location.href);

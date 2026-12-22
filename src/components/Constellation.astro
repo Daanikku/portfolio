@@ -305,23 +305,6 @@ const config = {
         </section>
       ))
     }
-    <section
-      class="cpanel spanel"
-      id="p-system"
-      role="dialog"
-      aria-modal="false"
-      aria-labelledby="h-system"
-      hidden
-    >
-      <button class="back" type="button" data-back>
-        {t(locale, 'hero.back.galaxy')}
-      </button>
-      <p class="sys">{t(locale, 'hero.details')}</p>
-      <h2 id="h-system"></h2>
-      <p class="k">{t(locale, 'hero.orbit')}</p>
-      <ul class="rows" data-orbit></ul>
-      <a class="go" data-sys-go href={SECTIONS[0]?.href(locale)}></a>
-    </section>
   </div>
   <template data-about-reader>
     <article class="about-summary">

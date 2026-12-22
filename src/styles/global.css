@@ -1122,17 +1122,17 @@ body.home {
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
   min-height: 48px;
-  padding: 0 8px 0 20px;
+  /* the buttons' own padding brings their text to the edges of the window's text */
+  padding: 0 calc(var(--pad) - 12px);
   border-bottom: 1px solid var(--border);
   font: var(--fs-xs) / 1.3 var(--font-mono);
   color: var(--dim);
 }
 .reader .crumb {
-  margin: 0;
+  margin: 0 auto 0 0;
   min-width: 0;
+  padding: 0 12px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1142,12 +1142,8 @@ body.home {
   color: var(--accent);
 }
 .reader .ract {
-  display: flex;
-  flex: none;
-  align-items: center;
-}
-.reader .ract > * {
   display: inline-flex;
+  flex: none;
   align-items: center;
   min-height: 44px;
   padding: 0 12px;
@@ -1158,11 +1154,17 @@ body.home {
   cursor: pointer;
   transition: color 0.2s;
 }
-.reader .ract > :hover {
+.reader .ract:hover {
   color: var(--fg);
 }
-.reader .ract > [hidden] {
+.reader .ract[hidden] {
   display: none;
+}
+.reader [data-reader-back] {
+  color: var(--fg);
+}
+.reader [data-reader-back]:hover {
+  color: var(--accent);
 }
 .reader .rbody {
   flex: 1;
@@ -1584,9 +1586,6 @@ body.home {
   .reader .rwin {
     border: 0;
     border-radius: 0;
-  }
-  .reader .rbar {
-    padding-left: var(--pad);
   }
   .reader [data-reader-page] {
     display: none;

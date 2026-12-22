@@ -294,7 +294,7 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   await expect(sys).toBeVisible();
   await expect(sys).toBeFocused();
   await sys.click({ force: true });
-  // the system opens straight into the reader window, over its panel
+  // the system opens straight into the reader window: it has no panel of its own
   const reader = page.locator('dialog[data-reader]');
   await expect(reader).toBeVisible();
   await expect(reader.locator('.rsys h2')).toHaveText('llms');
@@ -324,15 +324,10 @@ test('a system inside a galaxy opens what orbits it; Esc climbs back level by le
   await page.keyboard.press('Escape');
   await expect(reader).toBeHidden();
   await expect(page).toHaveURL(/\/en\/$/);
-  const panel = page.locator('#p-system');
-  await expect(panel).toBeVisible();
-  await expect(panel.locator('h2')).toHaveText('llms');
-  await expect(panel.locator('[data-orbit] li').first()).toContainText('agent-harness');
-  await expect(panel.locator('a.go')).toHaveAttribute('href', '#stack/llms');
-  await expect(page.locator('.hero')).toHaveAttribute('data-lv', '2');
-  await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
+  // leaving the window climbs straight to the galaxy, on the category it was picked from
   await expect(page.locator('#p-stack')).toBeVisible();
+  await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
+  await expect(sys).toBeFocused();
   await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'artificial intelligence');
   await page.keyboard.press('Escape');
   await expect(page.locator('.hero')).toHaveAttribute('data-arm', '');
@@ -534,14 +529,12 @@ async function openExperience(
   await expect(page.locator('#p-experience')).toHaveCSS('transform', 'none');
 }
 
-/** From a system's window: Esc closes it, Esc again climbs to the galaxy with no category open and
- * the focus on the category `name`. */
+/** From a system's window: Esc climbs to the galaxy with no category open and the focus on the
+ * category `name`. */
 async function backToCategories(page: import('@playwright/test').Page, name: string) {
   const hero = page.locator('.hero');
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[data-reader]')).toBeHidden();
-  await expect(hero).toHaveAttribute('data-lv', '2');
-  await page.keyboard.press('Escape');
   await expect(hero).toHaveAttribute('data-lv', '1');
   await expect(page.locator(`.layer .cat[data-cat="${name}"]`)).toBeFocused();
   await expect(hero).toHaveAttribute('data-arm', '');
@@ -593,7 +586,6 @@ test('a certificate climbs back to its open category', async ({ page }) => {
   await expect(page.locator('dialog[data-reader]')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[data-reader]')).toBeHidden();
-  await page.keyboard.press('Escape');
   await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
   await expect(page.locator('.hero')).toHaveAttribute('data-arm', 'certificaciones');
   await expect(cert).toBeFocused();
@@ -695,9 +687,7 @@ test('with reduced motion Enter on a category of a single system opens it', asyn
   await cat.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('dialog[data-reader]')).toBeVisible();
-  await page.locator('[data-reader-close]').click();
-  await expect(page.locator('.hero')).toHaveAttribute('data-lv', '2');
-  await page.keyboard.press('Escape');
+  await page.locator('[data-reader-back]').click();
   await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
   await expect(page.locator('.hero')).toHaveAttribute('data-arm', '');
   await expect(cat).toBeFocused();
@@ -832,14 +822,13 @@ test.describe('reader window', () => {
     const open = (await port.boundingBox())?.height ?? 0;
     await reader.locator('[data-reader-body]').evaluate((b) => b.scrollTo(0, 400));
     await expect.poll(async () => (await port.boundingBox())?.height ?? 0).toBeLessThan(open / 2);
-    await expect(reader.locator('[data-reader-up]')).toBeVisible();
-    // "← galaxy" closes the window and climbs to the galaxy
-    await reader.locator('[data-reader-up]').click();
+    // "← back" closes the window and climbs to the galaxy
+    await reader.locator('[data-reader-back]').click();
     await expect(reader).toBeHidden();
     await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
   });
 
-  test('a shared URL lands on the planet with its window open; Back closes it', async ({
+  test("a shared URL lands on the planet with its window open; the browser's Back climbs to the galaxy", async ({
     page,
   }) => {
     await page.goto('/en/');
@@ -850,6 +839,40 @@ test.describe('reader window', () => {
     await expect(page.locator('.hero')).toHaveAttribute('data-lv', '2');
     await page.goBack();
     await expect(reader).toBeHidden();
+    await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
+    await expect(page.locator('#p-projects')).toBeVisible();
+  });
+
+  test('"← back" is the only way out a window shows, and a system never rests without its window', async ({
+    page,
+  }) => {
+    await page.goto('/en/#about/my%20profile');
+    const reader = page.locator('dialog[data-reader]');
+    const hero = page.locator('.hero');
+    await expect(reader).toBeVisible({ timeout: 10000 });
+    await expect(reader.locator('.rbar button')).toHaveText(['← back']);
+    await expect(page.locator('#p-system')).toHaveCount(0);
+    // as soon as it opens, while the system is still landing
+    await reader.locator('[data-reader-back]').click({ force: true });
+    await expect(reader).toBeHidden();
+    await expect(hero).toHaveAttribute('data-lv', '1');
+    await expect(page.locator('#p-about')).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/$/);
+    // a click on the dimmed universe leaves the same way
+    await page.locator('.layer .sys[data-sys="my profile"]').click({ force: true });
+    await expect(reader).toBeVisible({ timeout: 10000 });
+    await expect(reader).not.toHaveClass(/\bunfolding\b/);
+    await page.mouse.click(4, 4);
+    await expect(reader).toBeHidden();
+    await expect(hero).toHaveAttribute('data-lv', '1');
+    // a section's window has the same button, and leaves the visitor in its galaxy
+    await page.locator('#p-about a.go').click();
+    await expect(reader).toBeVisible();
+    await expect(reader.locator('.rbar button')).toHaveText(['← back']);
+    await reader.locator('[data-reader-back]').click();
+    await expect(reader).toBeHidden();
+    await expect(hero).toHaveAttribute('data-lv', '1');
+    await expect(page.locator('#p-about a.go')).toBeFocused();
   });
 
   test('a project picked inside a window lands on the centre too, its category already open', async ({
@@ -863,7 +886,7 @@ test.describe('reader window', () => {
     await expect(reader).toBeVisible({ timeout: 10000 });
     await expect(hero).toHaveAttribute('data-land', 'centre');
     // up to the galaxy (its category stays open), then "see every project" and the project again
-    await reader.locator('[data-reader-up]').click();
+    await reader.locator('[data-reader-back]').click();
     await expect(hero).toHaveAttribute('data-lv', '1');
     await expect(hero).toHaveAttribute('data-arm', 'crispness-model');
     await page.locator('#p-projects .go[data-read]').click();
@@ -1068,31 +1091,27 @@ test.describe('reader window', () => {
     await expect(reader).toBeHidden({ timeout: 100 });
   });
 
-  test('with reduced motion Esc on a system only closes its window; the next one climbs', async ({
+  test("with reduced motion Esc on a system climbs to the galaxy, on the system's chip", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/en/#projects/agent-harness');
     const reader = page.locator('dialog[data-reader]');
-    const hero = page.locator('.hero');
     await expect(reader).toBeVisible({ timeout: 10000 });
     await page.keyboard.press('Escape');
     await expect(reader).toBeHidden();
-    await expect(hero).toHaveAttribute('data-lv', '2');
-    await expect(page.locator('#p-system a.go')).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(hero).toHaveAttribute('data-lv', '1');
+    await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
     await expect(page.locator('.layer .sys[data-sys="agent-harness"]')).toBeFocused();
   });
 
-  test("with reduced motion the window's up button hands the focus to the system's chip", async ({
+  test("with reduced motion the window's back button hands the focus to the system's chip", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/en/#projects/agent-harness');
     const reader = page.locator('dialog[data-reader]');
     await expect(reader).toBeVisible({ timeout: 10000 });
-    await reader.locator('[data-reader-up]').click();
+    await reader.locator('[data-reader-back]').click();
     await expect(reader).toBeHidden();
     await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
     await expect(page.locator('.layer .sys[data-sys="agent-harness"]')).toBeFocused();
