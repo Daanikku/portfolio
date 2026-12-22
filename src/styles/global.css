@@ -1130,7 +1130,7 @@ body.home {
   color: var(--dim);
 }
 .reader .crumb {
-  margin: 0;
+  margin: 0 auto 0 0;
   min-width: 0;
   padding: 0 12px;
   overflow: hidden;
@@ -1165,9 +1165,6 @@ body.home {
 }
 .reader [data-reader-back]:hover {
   color: var(--accent);
-}
-.reader [data-reader-page] {
-  margin-left: auto;
 }
 .reader .rbody {
   flex: 1;
