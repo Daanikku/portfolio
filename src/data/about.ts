@@ -17,6 +17,12 @@ export const rolesByKind = (roles: Role[]): { kind: RoleKind; roles: Role[] }[] 
     (g) => g.roles.length > 0,
   );
 
+/** A row's label, `role · org`, in its two parts; the org is what follows the last dot. */
+export function splitRole(label: string): { role: string; org: string } {
+  const at = label.lastIndexOf(' · ');
+  return at < 0 ? { role: label, org: '' } : { role: label.slice(0, at), org: label.slice(at + 3) };
+}
+
 // TODO(logos): add public/icons/home-power.svg, luis-amigo.svg and ef-set.svg, then set `icon`.
 export const orgIcon = (o: Org) => (o.icon ? iconSrc(o.icon) : undefined);
 

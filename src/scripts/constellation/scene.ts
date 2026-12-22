@@ -100,6 +100,8 @@ export type Config = {
   icons: Record<string, string>;
   /** The initials of an org without a logo, by its role's label (others: `initials`). */
   orgs: Record<string, string>;
+  /** An experience's label → its parts: its window's head says each on its own. */
+  roles: Record<string, { role: string; org: string; years: string; kind: string }>;
   /** The labels in `icons` drawn as a silhouette in the accent (the skills); the rest
    * (the orgs) keep their own colours. */
   mono: string[];
@@ -1863,14 +1865,22 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     const i = ids.indexOf(r.sec);
     const name = config.names[i] ?? r.sec;
     const page = pageFor(r, config.hrefs, config.base, config.projects);
-    const crumb = [reader.copy.universe, name.toLowerCase(), ...(r.sys ? [r.sys] : [])];
+    const role = r.sec === 'experience' && r.sys ? config.roles[r.sys] : undefined;
+    const crumb = [
+      reader.copy.universe,
+      name.toLowerCase(),
+      ...(r.sys ? [role?.role ?? r.sys] : []),
+    ];
     const title = r.sys ?? name;
     const kind = r.sec === 'projects' ? 'project' : r.sec === 'stack' ? 'tool' : 'item';
     // every window opens its head onto its system or its galaxy (the frame loop keeps it in view)
     // a galaxy's disc is too faint for a badge: its bullet stands in once the porthole closes
     const port = r.sys
       ? {
-          kicker: `${name} · ${config.copy.kinds[kind]}`,
+          kicker: `${name} · ${role?.kind ?? config.copy.kinds[kind]}`,
+          title: role?.role,
+          org: role?.org,
+          years: role?.years,
           system: true,
           logo: config.icons[r.sys] ? iconEl(config.icons[r.sys] as string, mono.has(r.sys)) : null,
         }
@@ -1904,7 +1914,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     }
     const D = detail(i);
     const sys = D.systems.find((x) => x.label === r.sys);
-    box.append(el('p', `${name} · ${config.copy.kinds[kind]}`, 'k'), el('h2', r.sys));
+    // the head is hidden from screen readers: they get its words here
+    const kicker = [port.kicker, role?.years].filter(Boolean).join(' · ');
+    box.append(el('p', kicker, 'k'), el('h2', r.sys));
     if (sys) {
       const orbit = orbitFor(r.sec, sys, D.systems, config.uses, (t) => config.tools[t] ?? t);
       if (orbit.length) {

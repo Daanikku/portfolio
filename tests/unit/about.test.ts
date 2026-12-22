@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { about, KINDS, type Role, rolesByKind } from '../../src/data/about';
+import { about, KINDS, type Role, rolesByKind, splitRole } from '../../src/data/about';
 
 const role = (name: string, kind: Role[4]): Role => [name, '2026', '', { mark: 'X' }, kind];
 
@@ -20,6 +20,17 @@ describe('rolesByKind', () => {
   it('leaves out a kind with no entries', () => {
     expect(rolesByKind([role('c', 'certs')]).map((g) => g.kind)).toEqual(['certs']);
     expect(rolesByKind([])).toEqual([]);
+  });
+});
+
+describe('splitRole', () => {
+  it('parts a label at its last dot, and leaves one without an org whole', () => {
+    expect(splitRole('Systems Engineering · Luis Amigó')).toEqual({
+      role: 'Systems Engineering',
+      org: 'Luis Amigó',
+    });
+    expect(splitRole('a · b · c')).toEqual({ role: 'a · b', org: 'c' });
+    expect(splitRole('agent-harness')).toEqual({ role: 'agent-harness', org: '' });
   });
 });
 

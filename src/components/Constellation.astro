@@ -3,7 +3,7 @@
 // name, each galaxy's arms and star systems, and what orbits each system.
 // Works without JS: the nav is a list of links to the real pages. The script turns it into a
 // three.js scene (src/scripts/constellation), loaded after first paint.
-import { about, KINDS, orgIcon, type RoleKind, rolesByKind } from '../data/about';
+import { about, KINDS, orgIcon, type RoleKind, rolesByKind, splitRole } from '../data/about';
 import {
   ABOUT_TOPICS,
   AREA_ICONS,
@@ -135,6 +135,13 @@ const config = {
     ...copy.experience.flatMap(([role, , , org]) => (org.icon ? [[role, orgIcon(org)]] : [])),
   ]),
   orgs: Object.fromEntries(copy.experience.map(([role, , , org]) => [role, org.mark])),
+  /** An experience's label → what its window's head says apart: role, org, years and kind. */
+  roles: Object.fromEntries(
+    copy.experience.map(([label, years, , , kind]) => [
+      label,
+      { ...splitRole(label), years, kind: t(locale, `hero.kind.${kind}`) },
+    ]),
+  ),
   /** The labels whose logo is drawn as a one-colour silhouette: the skills and the about topics. */
   mono: [...topics.map(({ label }) => label), ...TOOLS.map((t) => t.label)],
   hrefs: Object.fromEntries(SECTIONS.map((s) => [s.id, s.href(locale)])),
