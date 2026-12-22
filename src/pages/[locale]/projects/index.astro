@@ -1,10 +1,10 @@
 ---
-import AsciiTitle from '../../../components/AsciiTitle.astro';
 import ProjectIndex from '../../../components/ProjectIndex.astro';
-import SessionStep from '../../../components/SessionStep.astro';
+import { TOOLS } from '../../../data/stack';
 import { type Locale, locales, localizePath, t } from '../../../i18n';
-import BaseLayout from '../../../layouts/BaseLayout.astro';
+import TextLayout from '../../../layouts/TextLayout.astro';
 import { getProjects } from '../../../lib/content';
+import { windowMap } from '../../../scripts/constellation/route';
 
 export function getStaticPaths() {
   return locales.map((locale) => ({ params: { locale } }));
@@ -14,35 +14,17 @@ const locale = Astro.params.locale as Locale;
 const projects = await getProjects(locale);
 ---
 
-<BaseLayout
+<TextLayout
   title={`${t(locale, 'projects.title')} — Daniel Cardona`}
   description={t(locale, 'projects.lede')}
   locale={locale}
+  map={windowMap('projects', localizePath('/', locale), TOOLS)}
 >
-  <section class="block wrap page-top" data-session>
-    <SessionStep
-      prompt={t(locale, 'projects.prompt')}
-      tool={{
-        name: t(locale, 'projects.list'),
-        result: `${projects.length} ${t(locale, 'projects.items')}`,
-      }}
-      node="projects"
-    />
+  <section class="wrap page-top">
     <div class="sec-head">
-      <div>
-        <span class="label" data-step>
-          {t(locale, 'projects.label')}
-        </span>
-        <AsciiTitle as="h1" text={t(locale, 'projects.title')} size="page" class="repeat" />
-      </div>
-      <p data-step>{t(locale, 'projects.lede')}</p>
+      <h1 class="repeat">{t(locale, 'projects.title')}</h1>
+      <p>{t(locale, 'projects.lede')}</p>
     </div>
-    <p class="filter" data-tool-filter hidden>
-      {t(locale, 'projects.filter')}
-      <a class="chip on" href={localizePath('/projects', locale)} aria-label={t(locale, 'projects.clear')}>
-        <span data-tool-name></span> ×
-      </a>
-    </p>
     <ProjectIndex locale={locale} projects={projects} />
   </section>
-</BaseLayout>
+</TextLayout>

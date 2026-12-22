@@ -1,7 +1,8 @@
 ---
 // The reader window: a large window over the universe that holds a section's or a system's full
 // text, so the visitor reads without leaving the galaxy (src/scripts/constellation/reader.ts).
-// The standalone pages stay as the fallback; this only exists once the scene runs. It opens like
+// The same text has its own address for whoever has no WebGL (TextLayout.astro); this only
+// exists once the scene runs. It opens like
 // a trace span: a lime line drawn across, which parts into the window (global.css, .reader).
 // A system's window has a porthole for a head, through which its system stays in view.
 import { type Locale, t } from '../i18n';
@@ -24,7 +25,6 @@ const copy = {
       <p class="crumb" data-reader-crumb></p>
       <!-- the one way out, always to the galaxy (Esc and the backdrop do the same) -->
       <button class="ract" type="button" data-reader-back>{t(locale, 'reader.back')}</button>
-      <a class="ract" data-reader-page href="/">{t(locale, 'reader.page')}</a>
     </div>
     <!-- a system's porthole: the window's head is open onto the live system, which the scene
          frames in it; reading closes it into a badge (src/scripts/constellation/scene.ts) -->

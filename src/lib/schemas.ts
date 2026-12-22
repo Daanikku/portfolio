@@ -19,14 +19,6 @@ export const projectSchema = z
     draft: z.boolean().default(false),
     /** `building` shows an "in progress" tag on the index and the case study. */
     status: z.enum(['building', 'shipped']).default('shipped'),
-    /** Feeds the index trace-peek. Spans are [startPct, widthPct, llm]. */
-    trace: z
-      .object({
-        label: z.string(),
-        ms: z.string(),
-        spans: z.array(z.tuple([z.number(), z.number(), z.boolean()])),
-      })
-      .optional(),
   })
   .refine((d) => !d.featured || d.metric !== undefined, {
     message: 'featured projects need a metric',

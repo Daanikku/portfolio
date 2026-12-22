@@ -5,7 +5,6 @@ import Header from '../components/Header.astro';
 import PromptDock from '../components/PromptDock.astro';
 import { type Locale, locales, switchLocalePath, t } from '../i18n';
 import { getProjects } from '../lib/content';
-import { ogImagePath } from '../lib/seo';
 import { site } from '../site';
 import '../styles/global.css';
 import '../styles/figures.css';
@@ -14,11 +13,8 @@ type Props = {
   title: string;
   description: string;
   locale: Locale;
-  ogImage?: string;
   /** Path of this page in each locale. Defaults to the same path under each locale prefix. */
   alternates?: Partial<Record<Locale, string>>;
-  /** Canonical path; defaults to this page. Untranslated fallbacks point at the original. */
-  canonical?: string;
   /** Keep the page out of search results (404). Drops the canonical link. */
   noindex?: boolean;
   /** The home: the constellation alone on one screen, no footer. */
@@ -31,8 +27,8 @@ const alternates: Partial<Record<Locale, string>> =
 const abs = (path: string) => new URL(path, Astro.site ?? Astro.url).href;
 const projects = await getProjects(locale);
 const xDefault = alternates.en ?? alternates[locale];
-const canonical = abs(Astro.props.canonical ?? Astro.url.pathname);
-const ogImage = abs(Astro.props.ogImage ?? ogImagePath(Astro.url.pathname));
+const canonical = abs(Astro.url.pathname);
+const ogImage = abs(`/og/${locale}.png`);
 const ogLocale: Record<Locale, string> = { en: 'en_US', es: 'es_ES' };
 // The Vercel script only exists on Vercel deployments; elsewhere it would 404 in the console.
 const analytics = import.meta.env.PROD && !!process.env.VERCEL;

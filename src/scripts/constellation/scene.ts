@@ -1865,11 +1865,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     const page = pageFor(r, config.hrefs, config.base, config.projects);
     const crumb = [reader.copy.universe, name.toLowerCase(), ...(r.sys ? [r.sys] : [])];
     const title = r.sys ?? name;
-    const href = page
-      ? page.url + (page.anchor ? `#${page.anchor}` : '')
-      : config.hrefs[r.sec]?.startsWith('/')
-        ? config.hrefs[r.sec]
-        : undefined;
     const kind = r.sec === 'projects' ? 'project' : r.sec === 'stack' ? 'tool' : 'item';
     // every window opens its head onto its system or its galaxy (the frame loop keeps it in view)
     // a galaxy's disc is too faint for a badge: its bullet stands in once the porthole closes
@@ -1880,7 +1875,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           logo: config.icons[r.sys] ? iconEl(config.icons[r.sys] as string, mono.has(r.sys)) : null,
         }
       : { kicker: config.heads[r.sec], mark: config.marks[i] };
-    const view: ReaderView = { crumb, title, href, port };
+    const view: ReaderView = { crumb, title, port };
     if (r.sec === 'about') {
       const summary = aboutView(r.sys);
       // the summaries are in the text: the head says what the site's owner does, where it fits

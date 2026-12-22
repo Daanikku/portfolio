@@ -1,6 +1,6 @@
 // The reader window (ReaderWindow.astro): a modal <dialog> over the universe with a section's or
-// a system's full text. Standalone pages are fetched and their <main> moved in, so the window and
-// the fallback page never drift apart; the rest is built from the scene's own data.
+// a system's full text. Text pages (TextLayout.astro) are fetched and their <main> moved in, so
+// the window and the text read without WebGL never drift apart; the rest is built from the scene's own data.
 import type { Page } from './route';
 
 export type ReaderCopy = {
@@ -17,8 +17,6 @@ export type ReaderView = {
   /** The page to fetch, or the nodes to show (contact, systems without a page). */
   page?: Page;
   nodes?: Node[];
-  /** The fallback page behind "open as a page"; none for contact, which has no page. */
-  href?: string;
   /** Its head is a porthole onto the system or galaxy, under this kicker; `mark`: a galaxy's
    * bullet, its badge once reading has closed the porthole. A `system` is seen close up, and
    * its `logo` is a small mark by the kicker that becomes the badge. */
@@ -65,10 +63,9 @@ function travel(x: number) {
   return 3 * u * u * (1 - u) + u ** 3;
 }
 
-/** How far reading has closed the porthole: 0 where the window opened (a page may open at an
- * anchor, far down), 1 after `closeAt` px of reading on from there. */
-export function portK(scrollTop: number, start: number, closeAt = 200) {
-  return Math.min(1, Math.max(0, (scrollTop - start) / closeAt));
+/** How far reading has closed the porthole: 0 at the top, 1 after `closeAt` px of reading. */
+export function portK(scrollTop: number, closeAt = 200) {
+  return Math.min(1, Math.max(0, scrollTop / closeAt));
 }
 
 export type Reader = {
@@ -101,7 +98,6 @@ export function createReader(
   const copy = JSON.parse(dialog.dataset.copy ?? '{}') as ReaderCopy;
   const body = dialog.querySelector('[data-reader-body]') as HTMLElement;
   const crumb = dialog.querySelector('[data-reader-crumb]') as HTMLElement;
-  const pageLink = dialog.querySelector('[data-reader-page]') as HTMLAnchorElement;
   const portEl = dialog.querySelector('[data-reader-port]') as HTMLElement;
   const shade = dialog.querySelector('[data-reader-shade]') as HTMLElement;
   const rwin = dialog.querySelector('.rwin') as HTMLElement;
@@ -114,8 +110,6 @@ export function createReader(
   /** How far reading has closed the porthole, and the scroll that closes it all the way. */
   let k = 0;
   const CLOSE_AT = 200;
-  /** The scroll the window opened at: the porthole closes from there. */
-  let start = 0;
   const cache = new Map<string, Promise<Document>>();
   let quiet = false;
   let token = 0;
@@ -154,27 +148,20 @@ export function createReader(
     }
   }
 
-  /** The page's <main>, without what belongs to the page rather than the text: the session's
-   * prompt lines (the window is for reading) and its staging hooks (no script replays them). */
-  function extract(doc: Document): Node[] {
+  /** The page's text without its scripts: its <main>, or only the section with id `anchor`. */
+  function extract(doc: Document, anchor?: string): Node[] {
     const main = doc.querySelector('main') ?? doc.body;
-    for (const el of main.querySelectorAll('.user, .tool, script')) el.remove();
-    for (const el of main.querySelectorAll('[data-session]')) el.removeAttribute('data-session');
+    for (const el of main.querySelectorAll('script')) el.remove();
     // the document is cached: a page opened again has its ids prefixed already
     for (const el of main.querySelectorAll('[id]:not([id^="r-"])')) el.id = `r-${el.id}`;
-    return [...main.childNodes].map((n) => document.importNode(n, true));
+    const part = anchor && doc.getElementById(`r-${anchor}`);
+    return (part ? [part] : [...main.childNodes]).map((n) => document.importNode(n, true));
   }
 
-  function status(text: string, href?: string) {
+  function status(text: string) {
     const p = document.createElement('p');
     p.className = 'rstatus';
     p.textContent = text;
-    if (href) {
-      const a = document.createElement('a');
-      a.href = href;
-      a.textContent = ` ${pageLink.textContent}`;
-      p.append(a);
-    }
     return p;
   }
 
@@ -224,7 +211,7 @@ export function createReader(
   body.addEventListener(
     'scroll',
     () => {
-      if (dialog.classList.contains('port')) setK(portK(body.scrollTop, start, CLOSE_AT));
+      if (dialog.classList.contains('port')) setK(portK(body.scrollTop, CLOSE_AT));
     },
     { passive: true },
   );
@@ -242,13 +229,11 @@ export function createReader(
       const doc = await fetchDoc(view.page.url);
       if (n !== token) return;
       adoptStyles(doc);
-      body.replaceChildren(...extract(doc));
-      const at = view.page.anchor && body.querySelector(`#r-${CSS.escape(view.page.anchor)}`);
-      body.scrollTop = at ? (at as HTMLElement).offsetTop - 24 : 0;
-      start = body.scrollTop;
+      body.replaceChildren(...extract(doc, view.page.anchor));
+      body.scrollTop = 0;
       setK(0);
     } catch {
-      if (n === token) body.replaceChildren(status(copy.error, view.href ?? view.page.url));
+      if (n === token) body.replaceChildren(status(copy.error));
     }
   }
 
@@ -276,10 +261,7 @@ export function createReader(
       o.onPoint(null);
       o.onAim(null);
     }
-    pageLink.hidden = !view.href;
-    pageLink.href = view.href ?? '/';
     body.scrollTop = 0;
-    start = 0;
     // text at hand goes in first: the head's height, which the ride below measures, may hang on it
     if (view.nodes) void fill(view, n);
     // reopened while folding: it stays open, unfolded

@@ -6,14 +6,13 @@ import type { Locale } from '../../i18n';
 /** The text tokens, read against --surface. */
 const TOKENS = ['--fg', '--accent', '--muted', '--bad', '--dim'];
 
-const langs = (rows: [string, string, string, string][], notice: string) =>
-  rows.map(([has, es, en, canonical]) => [
+const langs = (rows: [string, string, string][], notice: string) =>
+  rows.map(([has, es, en]) => [
     { text: has, tone: 'strong' as const },
     ...[es, en].map((text) => ({
       text,
       tone: text.includes(notice) ? ('fg' as const) : ('accent' as const),
     })),
-    canonical,
   ]);
 
 const es = {
@@ -34,17 +33,12 @@ const es = {
   },
   languages: {
     title: 'Una página, dos idiomas',
-    cols: [
-      { label: 'existe en' },
-      { label: '/es/ muestra' },
-      { label: '/en/ muestra' },
-      { label: 'canónica' },
-    ],
+    cols: [{ label: 'existe en' }, { label: '/es/ muestra' }, { label: '/en/ muestra' }],
     rows: langs(
       [
-        ['es y en', 'español', 'inglés', 'cada una, la suya'],
-        ['solo en', 'inglés, con aviso', 'inglés', '/en/'],
-        ['solo es', 'español', 'español, con aviso', '/es/'],
+        ['es y en', 'español', 'inglés'],
+        ['solo en', 'inglés, con aviso', 'inglés'],
+        ['solo es', 'español', 'español, con aviso'],
       ],
       'aviso',
     ),
@@ -83,17 +77,12 @@ const en: typeof es = {
   },
   languages: {
     title: 'One page, two languages',
-    cols: [
-      { label: 'exists in' },
-      { label: '/es/ shows' },
-      { label: '/en/ shows' },
-      { label: 'canonical' },
-    ],
+    cols: [{ label: 'exists in' }, { label: '/es/ shows' }, { label: '/en/ shows' }],
     rows: langs(
       [
-        ['es and en', 'Spanish', 'English', 'each its own'],
-        ['en only', 'English, with a notice', 'English', '/en/'],
-        ['es only', 'Spanish', 'Spanish, with a notice', '/es/'],
+        ['es and en', 'Spanish', 'English'],
+        ['en only', 'English, with a notice', 'English'],
+        ['es only', 'Spanish', 'Spanish, with a notice'],
       ],
       'notice',
     ),

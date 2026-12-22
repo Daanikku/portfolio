@@ -5,6 +5,8 @@ type Cmd = {
   cmd: string;
   desc: string;
   href?: string;
+  /** Its window in the universe, where there is WebGL. */
+  route?: string;
   action?: 'help' | 'email' | 'graph';
 };
 type Config = {
@@ -101,9 +103,12 @@ function init(dock: HTMLElement) {
   const run = async (c: Cmd) => {
     input.value = '';
     close();
-    if (c.href) {
-      say(`${config.text.going} ${c.href}`);
-      window.location.assign(c.href);
+    const universe = 'WebGL2RenderingContext' in window && !root.classList.contains('no-gl');
+    const to = (universe && c.route) || c.href;
+    if (to) {
+      say(`${config.text.going} ${to}`);
+      input.blur(); // on the home nothing reloads: the window that opens takes the focus
+      window.location.assign(to);
       return;
     }
     switch (c.action) {

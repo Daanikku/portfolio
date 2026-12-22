@@ -1,5 +1,5 @@
 ---
-// MDX `h2` override for case studies: a banner that prints as its section scrolls into view.
+// MDX `h2` override for case studies: a banner.
 import AsciiTitle from './AsciiTitle.astro';
 
 type Props = { id?: string };
@@ -13,6 +13,6 @@ const text = html
   .trim();
 ---
 
-<div class="case-sec" data-session>
+<div class="case-sec">
   <AsciiTitle id={id} text={text} size="case" />
 </div>

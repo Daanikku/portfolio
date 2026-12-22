@@ -1,5 +1,5 @@
 // Stages each `[data-session]`: when it scrolls into view its `[data-step]`s are revealed
-// in order, prompts are typed, tool spinners spin, banners print row by row and bars draw. Steps with `data-node`
+// in order, prompts are typed, banners print row by row and bars draw. Steps with `data-node`
 // light that node in the agent graph via `agent:fire`.
 // Progressive enhancement: content is only hidden once this script adds `.staging`.
 import type { SectionId } from '../components/types';
@@ -22,16 +22,6 @@ async function type(el: HTMLElement) {
     await sleep(26 + Math.random() * 38);
   }
   line?.classList.remove('caret');
-}
-
-async function spin(el: HTMLElement) {
-  const frames = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
-  const original = el.textContent;
-  for (let i = 0; i < 14; i++) {
-    el.textContent = frames[i % frames.length] ?? '';
-    await sleep(60);
-  }
-  el.textContent = original;
 }
 
 /** Prints a banner (AsciiTitle) one row at a time: line by line, every word's row i together. */
@@ -71,7 +61,6 @@ async function play(session: Element) {
     step.classList.add('shown');
     if (step.dataset.node) fireNode(step.dataset.node as SectionId);
     for (const el of step.querySelectorAll<HTMLElement>('[data-type]')) await type(el);
-    for (const el of step.querySelectorAll<HTMLElement>('[data-spin]')) await spin(el);
     for (const el of step.querySelectorAll<HTMLElement>('[data-print]')) await print(el);
     if (step.querySelector('.wf')) drawBars(step);
     addTokens(160 + Math.floor(Math.random() * 200));
