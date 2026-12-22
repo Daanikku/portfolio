@@ -76,8 +76,8 @@ export type Reader = {
   /** `quiet`: closed by the URL (Back) or to open another route, not by the visitor. */
   close(quiet?: boolean): void;
   prefetch(url: string): void;
-  /** The porthole comes up from the dark: the scene has cut to something else behind it. */
-  fade(): void;
+  /** Folds the window away for a flight that ends in another one: nobody left it. */
+  depart(): void;
   readonly isOpen: boolean;
   readonly port: Porthole | null;
   readonly copy: ReaderCopy;
@@ -104,7 +104,6 @@ export function createReader(
   const pageLink = dialog.querySelector('[data-reader-page]') as HTMLAnchorElement;
   const portEl = dialog.querySelector('[data-reader-port]') as HTMLElement;
   const shade = dialog.querySelector('[data-reader-shade]') as HTMLElement;
-  const shadePort = dialog.querySelector('[data-port-fade]') as HTMLElement;
   const rwin = dialog.querySelector('.rwin') as HTMLElement;
   const [lineA, lineB] = [...dialog.querySelectorAll<HTMLElement>('.rline')] as [
     HTMLElement,
@@ -232,7 +231,7 @@ export function createReader(
 
   async function fill(view: ReaderView, n: number) {
     if (view.nodes) {
-      // the same text in another state stays in place, so it can move from one to the other
+      // the same text in another state stays in place, and keeps the focus
       if (view.nodes.length !== body.childNodes.length || view.nodes[0] !== body.firstChild)
         body.replaceChildren(...view.nodes);
       return;
@@ -322,10 +321,14 @@ export function createReader(
       return;
     }
     if (dialog.classList.contains('folding')) return;
+    fold(false);
+    o.onLeave();
+  }
+  function fold(q: boolean) {
+    quiet = q;
     dialog.classList.add('folding');
     requestAnimationFrame(track);
     foldTimer = window.setTimeout(() => dialog.close(), 320);
-    o.onLeave();
   }
 
   dialog.addEventListener('close', () => {
@@ -380,9 +383,7 @@ export function createReader(
     open,
     close,
     prefetch: (url) => void fetchDoc(url).catch(() => {}),
-    fade() {
-      if (!still()) shadePort.animate([{ opacity: 1 }, { opacity: 0 }], 450);
-    },
+    depart: () => fold(true),
     get isOpen() {
       return dialog.open;
     },

@@ -589,6 +589,17 @@ body.home {
   white-space: nowrap;
   will-change: transform;
 }
+/* the name of a system that a flight passes over (scene.ts, `fly`), and of the one it goes to */
+.layer .passed {
+  color: var(--fg);
+  font: 500 var(--fs-sm) / 1.2 var(--font-mono);
+  text-shadow:
+    0 0 6px var(--bg),
+    0 0 12px var(--bg);
+}
+.layer .passed.to {
+  color: var(--accent);
+}
 /* a star system is a chip: a solid pill with a lime dot on the star, readable over the arms */
 .layer .sys {
   display: inline-flex;
@@ -1249,14 +1260,6 @@ body.home {
 }
 .reader .rport > :is(.pk, .pt) {
   position: relative;
-}
-/* the dark it comes up from when the scene cuts to another system behind it (reader.ts, `fade`) */
-.reader .rport .pf {
-  position: absolute;
-  inset: 0;
-  background: var(--bg);
-  opacity: 0;
-  pointer-events: none;
 }
 .reader:not(.sys) .rport .pk {
   color: var(--muted);
@@ -2934,14 +2937,6 @@ body:not(.home) .dock {
   grid-template-rows: 1fr;
   padding-bottom: 28px;
   visibility: visible;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .about-cols .sum {
-    transition:
-      grid-template-rows 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-      padding-bottom 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-      visibility 0.35s;
-  }
 }
 .about-summary .prose-plain {
   max-width: none;

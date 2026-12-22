@@ -875,8 +875,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   let sysTh = 0;
   /** The system's own clock: it holds still while a planet is pointed at. */
   let sysTime = 0;
-  function clearSystem() {
-    systemGroup.traverse((o) => {
+  function clear(group: THREE.Group) {
+    group.traverse((o) => {
       if (o instanceof THREE.Sprite) o.material.dispose();
       else if (o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Mesh) {
         o.geometry.dispose();
@@ -886,7 +886,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         if (at >= 0) materials.splice(at, 1);
       }
     });
-    systemGroup.clear();
+    group.clear();
   }
   function buildSun(rnd: () => number) {
     sun = new THREE.Group();
@@ -925,7 +925,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     sun.add(ball, halo, skin);
   }
   function buildSystem(i: number, sys: GalaxySystem) {
-    clearSystem();
+    clear(systemGroup);
     const D = detail(i);
     const orbit = orbitFor(
       ids[i] as string,
@@ -1251,10 +1251,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   let centred = false;
   const ORIGIN = new THREE.Vector3();
 
-  /** A trip that nobody sees (`swap`) is a cut: its moves go straight to their end. */
-  let instant = false;
   function play(f: (p: number) => void, dur: number, from: number, to: number, done?: () => void) {
-    if (reduce || instant) {
+    if (reduce) {
       f(to);
       done?.();
       return;
@@ -1807,6 +1805,12 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     return { ...view, nodes: [box] };
   }
 
+  function openWindow(r: Route) {
+    reading = r;
+    climbing = false;
+    reader.open(viewFor(r));
+    setRunning();
+  }
   /** Open the window on `r`, where the scene already is. `push`: a new history entry (Back
    * closes it); `replace`: the window moved on from a route that already had one. */
   function read(r: Route, mode: 'push' | 'replace' | 'none') {
@@ -1824,20 +1828,14 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     }
     // built before the glide, so it costs no frame of it
     if (glide) buildHead(state.sec);
-    const open = () => {
-      reading = r;
-      climbing = false;
-      reader.open(viewFor(r));
-      setRunning();
-    };
     if (!glide || centred) {
-      open();
+      openWindow(r);
       return;
     }
     glideIn(() => {
       // the URL moved on while the galaxy glided (Back, another link): no window, back beside
       // its panel
-      if (sameRoute(parseHash(location.hash), r)) open();
+      if (sameRoute(parseHash(location.hash), r)) openWindow(r);
       else {
         centred = false;
         aim();
@@ -1973,33 +1971,169 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     enterSystem(sys, then);
   }
 
-  /** Between the topics of the about window: it stays open while its text changes, and the scene
-   * cuts to the new system (or the galaxy) behind the porthole, which fades it in. */
-  function swap(r: Route) {
+  /** A flight between two of the about section's systems, or one and the galaxy (s). */
+  const FLIGHT = 2.5;
+  const FLIGHT_SHORT = 1.9;
+  /** How large a system is while the flight passes over the galaxy. */
+  const PASSED = 0.42;
+  /** Between the topics of the about window: it folds, the camera flies over the galaxy straight
+   * to the other system (or out to the whole galaxy), without a stop on the way, and the window
+   * unfolds as it lands (docs/mockups/cc-about-travel.html, C). */
+  function fly(r: Route) {
+    // the window opens just before its system lands; folding, it is on its way already
     if (!reader.isOpen || climbing) return;
-    // the window opens just before its system lands
     if (anim) {
-      setTimeout(() => swap(r), 60);
+      setTimeout(() => fly(r), 60);
       return;
     }
-    instant = true;
-    travel(r, () => read(r, 'replace'));
-    instant = false;
-    // the camera is there already: nothing drifts into the frame
-    const port = reader.port;
-    if (!port) return;
-    framePort(port);
-    [rig.r, rig.ox, rig.oy, camera.fov] = [goal.r, goal.ox, goal.oy, goal.fov];
-    rig.vt = rig.vp = 0;
-    if (state.lv === 2) [rig.th, rig.ph] = [sysTh, PORT_PH];
-    else rig.ph = HEAD_PH;
-    reader.fade();
+    // nothing moves: the window stays, and its text and its head change
+    if (reduce) {
+      travel(r, () => read(r, 'replace'));
+      return;
+    }
+    const i = state.sec;
+    const D = detail(i);
+    const from = state.sys;
+    const to = D.systems.find((x) => x.label === r.sys) ?? null;
+    const A = from ? from.pos.clone() : ORIGIN;
+    const B = to ? to.pos.clone() : ORIGIN;
+    // where the porthole left the camera
+    const start = {
+      size: Math.log(rig.r * lensTan()),
+      fov: camera.fov,
+      ox: rig.ox,
+      oy: rig.oy,
+      th: rig.th,
+      ph: rig.ph,
+    };
+    const th = start.th + (from && to ? 0.62 : to ? 0.4 : -0.4);
+
+    // the system left behind stays in sight while the next one is built, and so does the course
+    const wake = new THREE.Group();
+    const left = new THREE.Group();
+    wake.add(left);
+    if (from) {
+      left.position.copy(systemGroup.position);
+      left.quaternion.copy(systemGroup.quaternion);
+      left.add(...systemGroup.children);
+    }
+    scene.add(wake);
+    const mid = A.clone().lerp(B, 0.5).multiplyScalar(0.75);
+    mid.y += A.distanceTo(B) * 0.12;
+    const course = new THREE.QuadraticBezierCurve3(A, mid, B);
+    const STEPS = 90;
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(course.getPoints(STEPS)),
+      lineMat(0.9),
+    );
+    line.frustumCulled = false;
+    line.visible = !!from && !!to;
+    wake.add(line);
+    const lineAlpha = line.material.uniforms.uAlpha as THREE.IUniform;
+
+    if (to) {
+      // its orbits lean as they are seen on arrival
+      rig.th = th;
+      buildSystem(i, to);
+      rig.th = start.th;
+      systemGroup.position.copy(B);
+    }
+    systemGroup.visible = !!to;
+    if (!to) buildHead(i);
+    state = { lv: to ? 2 : 1, sec: i, sys: to, arm: -1 };
+    centred = true;
+    r0 = galView();
+    closePanel(panels[i] as HTMLElement);
+    aim();
+    buildLayer(state.lv as 1 | 2);
+    show(state.lv);
+    // the stars it passes; out to the galaxy, its own chips name them
+    const names = (to ? D.systems : []).map((sys) => {
+      const el = document.createElement('div');
+      el.className = 'passed';
+      el.classList.toggle('to', sys === to);
+      el.textContent = sys.label;
+      layer.append(el);
+      return { el, pos: sys.pos, on: sys === to ? 1 : 0.7 };
+    });
+    history.replaceState(null, '', toHash(r));
+    reader.depart();
+
+    const size = (view: number, fov: number) =>
+      Math.log(view * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
+    const rest = { ox: goal.ox, oy: goal.oy };
+    const over = { size: size(galView() * 0.8, GAL_FOV), fov: GAL_FOV, ph: GAL_PH, ...rest };
+    const end = to
+      ? { size: size(sysView(), FOV), fov: FOV, ph: PORT_PH, ...rest }
+      : { size: size(galView(), GAL_FOV), fov: GAL_FOV, ph: GAL_PH, ...rest };
+    const secs = from && to ? FLIGHT : FLIGHT_SHORT;
+    let opened = false;
+    const open = () => {
+      if (opened) return;
+      opened = true;
+      // the URL moved on during the flight (Back, another link): no window here
+      if (sameRoute(parseHash(location.hash), r)) openWindow(r);
+    };
+    play(
+      (p) => {
+        const out = p < 0.5;
+        const half = ease(out ? sm(0, 0.5, p) : sm(0.5, 1, p));
+        const at = (k: keyof typeof over) =>
+          out ? lerp(start[k], over[k], half) : lerp(over[k], end[k], half);
+        camera.fov = at('fov');
+        rig.r = Math.exp(at('size')) / lensTan();
+        rig.ox = at('ox');
+        rig.oy = at('oy');
+        rig.ph = at('ph');
+        rig.th = lerp(start.th, th, ease(p));
+        course.getPoint(ease(sm(0.16, 0.84, p)), rig.target);
+        // the galaxy unwinds from the system left behind and winds into the next
+        (uni(D.pts).uFocus as THREE.IUniform).value.copy(out && from ? A : B);
+        const wound = out ? from && 1 - ease(sm(0, 0.42, p)) : to && ease(sm(0.6, 1, p));
+        set(D.pts, 'uSwirl', wound || 0);
+        D.pts.visible = p < 0.999 || !to;
+        left.scale.setScalar(
+          Math.max(0.001, lerp(1, PASSED, sm(0, 0.45, p)) * (1 - sm(0.6, 0.85, p))),
+        );
+        if (to)
+          systemGroup.scale.setScalar(
+            Math.max(0.001, lerp(PASSED * sm(0.08, 0.3, p), 1, sm(0.55, 0.95, p))),
+          );
+        if (from && to) shared.uWarp.value = Math.sin(Math.PI * sm(0.2, 0.8, p)) * 0.42;
+        line.geometry.setDrawRange(0, Math.round((STEPS + 1) * ease(sm(0.12, 0.72, p))));
+        lineAlpha.value = 0.9 * (1 - sm(0.72, 0.92, p));
+        placeCamera();
+        const seen = sm(0.16, 0.3, p) * (1 - sm(0.66, 0.82, p));
+        for (const { el, pos, on } of names) {
+          put(el, pos, 'translate(-50%, 16px)');
+          el.style.opacity = (seen * on).toFixed(3);
+        }
+        if (p >= 1 - RIDE_DELAY / 1000 / secs) open();
+      },
+      secs,
+      0,
+      1,
+      () => {
+        shared.uWarp.value = 0;
+        clear(wake);
+        wake.removeFromParent();
+        for (const { el } of names) el.remove();
+        open();
+        if (!to) openPanel(panels[i] as HTMLElement);
+        else (panels[i] as HTMLElement).hidden = true;
+        if (reader.isOpen) return;
+        centred = false;
+        aim();
+        // left for nowhere else: a system never rests without its window
+        if (to && !parseHash(location.hash)) climb();
+      },
+    );
   }
 
   /** A link inside the window: travel on; the window's history entry now points there. */
   function goTo(r: Route) {
     if (r.sec === 'about' && reading?.sec === 'about') {
-      swap(r);
+      fly(r);
       return;
     }
     reader.close(true);
