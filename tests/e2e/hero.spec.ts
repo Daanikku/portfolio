@@ -385,11 +385,13 @@ test('About diagrams fit the English mobile reader', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/en/#about');
   const profile = page.locator('dialog .about-summary');
-  await expect(profile.locator('section p')).toHaveCount(3);
+  // the section's window is its three summaries, whose names lead to each topic
+  await expect(profile.locator('.sum p:visible')).toHaveCount(3);
+  await expect(profile.locator('[data-topic]:visible')).toHaveCount(0);
   for (const topic of ['my profile', 'my approach', 'career goals']) {
     await profile.getByRole('link', { name: topic }).click();
-    await expect(profile.locator('.about-nav [aria-current]')).toHaveText(topic);
-    const diagram = profile.locator('.fig');
+    await expect(profile.locator('[aria-current]')).toHaveText(topic);
+    const diagram = profile.locator('.fig:visible');
     await diagram.scrollIntoViewIfNeeded();
     await expect(diagram).toBeInViewport();
     expect(
@@ -415,14 +417,61 @@ test('About systems show one topic and link to the others', async ({ page }) => 
   await expect(topics).toHaveCount(3);
   await topics.filter({ hasText: 'mi enfoque' }).click();
   const profile = page.locator('dialog .about-summary');
-  await expect(profile.locator('[data-topic]')).toHaveCount(1);
+  const shown = profile.locator('[data-topic]:visible');
+  await expect(shown).toHaveCount(1);
   await expect(profile.locator('[aria-current]')).toHaveText('mi enfoque');
-  await expect(profile.locator('[data-topic] svg')).toHaveCount(1);
+  await expect(shown.locator('svg')).toHaveCount(1);
   await profile.getByText('mi perfil', { exact: true }).click();
-  await expect(profile.locator('[data-topic]')).toHaveAttribute('data-topic', 'mi perfil');
+  await expect(shown).toHaveCount(1);
+  await expect(shown).toHaveAttribute('data-topic', 'mi perfil');
   await expect(profile.locator('[download]')).toHaveAttribute('href', '/cv/cv-es.pdf');
   await profile.locator('a[href="#projects/agent-harness"]').click();
   await expect(page).toHaveURL(/#projects\/agent-harness$/);
+});
+
+test('the About columns switch topics in place, without closing the window', async ({ page }) => {
+  await page.goto('/en/#about');
+  const reader = page.locator('dialog[data-reader]');
+  const hero = page.locator('.hero');
+  const cols = reader.locator('.about-cols');
+  await expect(cols).toBeVisible({ timeout: 10000 });
+  await expect(reader).not.toHaveClass(/\bunfolding\b/);
+  // where the head ends and the columns start, the same in every state
+  const line = async () => [
+    (await cols.boundingBox())?.y,
+    (await reader.locator('[data-reader-port]').boundingBox())?.height,
+  ];
+  const at = await line();
+  const wide = (await cols.boundingBox())?.height ?? 0;
+  await reader.evaluate((d) => {
+    d.addEventListener('close', () => {
+      d.dataset.closed = 'true';
+    });
+  });
+  for (const topic of ['my profile', 'career goals']) {
+    await cols.getByRole('link', { name: topic }).click();
+    await expect(page).toHaveURL(new RegExp(`#about/${encodeURIComponent(topic)}$`));
+    await expect(reader.locator('[data-port-title]')).toHaveText(topic);
+    await expect(hero).toHaveAttribute('data-lv', '2');
+    await expect(reader.locator('[data-topic]:visible')).toHaveAttribute('data-topic', topic);
+    await expect.poll(async () => (await cols.boundingBox())?.height).toBeLessThan(wide / 2);
+    expect(await line()).toEqual(at);
+    // the galaxy's names do not stay behind on the system's head
+    await expect(reader.locator('[data-port-arms]')).toHaveCSS('opacity', '0');
+  }
+  // the open topic's own column leads back to the three
+  await cols.locator('[aria-current]').click();
+  await expect(page).toHaveURL(/#about$/);
+  await expect(hero).toHaveAttribute('data-lv', '1');
+  await expect(reader.locator('[data-port-title]')).toHaveText('About');
+  await expect(reader.locator('.sum p:visible')).toHaveCount(3);
+  await expect.poll(async () => (await cols.boundingBox())?.height).toBe(wide);
+  expect(await line()).toEqual(at);
+  await expect(reader).not.toHaveAttribute('data-closed');
+  // and the window still leaves the visitor in the galaxy
+  await reader.locator('[data-reader-back]').click();
+  await expect(reader).toBeHidden();
+  await expect(page.locator('#p-about')).toBeVisible();
 });
 
 test('the experience galaxy always shows its categories, also one of a single system', async ({
@@ -770,13 +819,15 @@ test.describe('reader window', () => {
     const ride = await reader.evaluate((d) => Number.parseFloat(d.style.getPropertyValue('--d')));
     expect(ride).toBeGreaterThan(0);
     await expect(reader.locator('[data-reader-crumb]')).toHaveText('home / about');
-    await expect(reader.locator('.prose-plain p').first()).toBeVisible();
+    await expect(reader.locator('.about-cols p').first()).toBeVisible();
     // the session's prompt lines belong to the page, not to the window
     await expect(reader.locator('.user, .tool')).toHaveCount(0);
     // its head is a porthole onto its galaxy, which keeps running behind it
     await expect(reader.locator('[data-reader-port]')).toBeVisible();
     await expect(reader.locator('[data-port-title]')).toHaveText('About');
-    await expect(reader.locator('[data-port-kicker]')).toHaveText('3 topics');
+    await expect(reader.locator('[data-port-kicker]')).toHaveText(
+      'Software engineering · Applied AI',
+    );
     await expect(page.locator('.hero')).toHaveAttribute('data-running', 'true');
     // the section's panel and the dock step aside while the window is open
     await expect(page.locator('#p-about')).toHaveCSS('transform', /matrix\(1, 0, 0, 1, \d+/);

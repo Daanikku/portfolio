@@ -66,6 +66,8 @@ export type Config = {
   names: string[];
   /** What each section holds (`19 tools in 5 areas`): the kicker of its window's head. */
   heads: Record<SectionId, string>;
+  /** The kicker of the about window's head, where there is room for it. */
+  aboutRole: string;
   results: Record<SectionId, { tok: number; ms: number }>;
   galaxies: Record<SectionId, Arm[]>;
   /** The galaxies that always show their arms as categories, however few systems they hold. */
@@ -1249,8 +1251,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   let centred = false;
   const ORIGIN = new THREE.Vector3();
 
+  /** A trip that nobody sees (`swap`) is a cut: its moves go straight to their end. */
+  let instant = false;
   function play(f: (p: number) => void, dur: number, from: number, to: number, done?: () => void) {
-    if (reduce) {
+    if (reduce || instant) {
       f(to);
       done?.();
       return;
@@ -1704,6 +1708,31 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     go();
   }
 
+  /** The about window's text, one element for all its routes so that its columns shrink and grow
+   * in place: with a topic open they are the way to the others, and its own leads back. */
+  let aboutEl: HTMLElement | null = null;
+  function aboutView(topic?: string): HTMLElement | null {
+    const template = root.querySelector<HTMLTemplateElement>('[data-about-reader]');
+    aboutEl ??= (template?.content.firstElementChild?.cloneNode(true) as HTMLElement) ?? null;
+    if (!aboutEl) return null;
+    aboutEl.classList.toggle('all', !topic);
+    for (const a of aboutEl.querySelectorAll<HTMLAnchorElement>('[data-about-topic]')) {
+      const label = a.dataset.aboutTopic ?? '';
+      const open = label === topic;
+      a.href = toHash(open ? { sec: 'about' } : { sec: 'about', sys: label });
+      if (open) {
+        a.setAttribute('aria-current', 'page');
+        a.setAttribute('aria-label', `${label}, ${aboutEl.dataset.overview}`);
+      } else {
+        a.removeAttribute('aria-current');
+        a.removeAttribute('aria-label');
+      }
+    }
+    for (const section of aboutEl.querySelectorAll<HTMLElement>('[data-topic]'))
+      section.hidden = section.dataset.topic !== topic;
+    return aboutEl;
+  }
+
   function viewFor(r: Route): ReaderView {
     const i = ids.indexOf(r.sec);
     const name = config.names[i] ?? r.sec;
@@ -1725,29 +1754,12 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           logo: config.icons[r.sys] ? iconEl(config.icons[r.sys] as string, mono.has(r.sys)) : null,
         }
       : { kicker: config.heads[r.sec], mark: config.marks[i] };
-    const view = { crumb, title, href, port };
+    const view: ReaderView = { crumb, title, href, port };
     if (r.sec === 'about') {
-      const template = root.querySelector<HTMLTemplateElement>('[data-about-reader]');
-      if (template) {
-        const summary = template.content.cloneNode(true) as DocumentFragment;
-        const sections = summary.querySelectorAll<HTMLElement>('[data-topic]');
-        if (r.sys) {
-          summary.querySelector('.about-heading')?.remove();
-          for (const link of summary.querySelectorAll('.about-nav a')) {
-            if (link.getAttribute('href') === toHash(r)) link.setAttribute('aria-current', 'page');
-          }
-          for (const section of sections) {
-            if (section.dataset.topic !== r.sys) section.remove();
-            else section.querySelector('h2')?.remove();
-          }
-        } else {
-          summary.querySelector('.about-nav')?.remove();
-          for (const section of sections) {
-            for (const node of section.querySelectorAll('p:first-of-type ~ *')) node.remove();
-          }
-        }
-        return { ...view, nodes: [summary] };
-      }
+      const summary = aboutView(r.sys);
+      // the summaries are in the text: the head says what the site's owner does, where it fits
+      if (!r.sys && !mobile()) view.port = { ...port, kicker: config.aboutRole };
+      if (summary) return { ...view, nodes: [summary] };
     }
     if (page) return { ...view, page };
     const box = document.createElement('div');
@@ -1961,8 +1973,35 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     enterSystem(sys, then);
   }
 
+  /** Between the topics of the about window: it stays open while its text changes, and the scene
+   * cuts to the new system (or the galaxy) behind the porthole, which fades it in. */
+  function swap(r: Route) {
+    if (!reader.isOpen || climbing) return;
+    // the window opens just before its system lands
+    if (anim) {
+      setTimeout(() => swap(r), 60);
+      return;
+    }
+    instant = true;
+    travel(r, () => read(r, 'replace'));
+    instant = false;
+    // the camera is there already: nothing drifts into the frame
+    const port = reader.port;
+    if (!port) return;
+    framePort(port);
+    [rig.r, rig.ox, rig.oy, camera.fov] = [goal.r, goal.ox, goal.oy, goal.fov];
+    rig.vt = rig.vp = 0;
+    if (state.lv === 2) [rig.th, rig.ph] = [sysTh, PORT_PH];
+    else rig.ph = HEAD_PH;
+    reader.fade();
+  }
+
   /** A link inside the window: travel on; the window's history entry now points there. */
   function goTo(r: Route) {
+    if (r.sec === 'about' && reading?.sec === 'about') {
+      swap(r);
+      return;
+    }
     reader.close(true);
     travel(r, () => read(r, 'replace'));
   }
@@ -2404,7 +2443,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     // the universe: the name and the galaxies' labels
     // (they have room round them already; on a phone, a disc has none to spare)
     if (shown === 0) return quieten(homeBoxes, W < 600 ? 0 : 9, W < 600 ? -4 : 7);
-    const own = head.mix > 0.5 && reader.port ? head.arms.flatMap((x) => x.box ?? []) : null;
+    const own =
+      head.mix > 0.5 && reader.port ? head.arms.flatMap((x) => (x.w && x.box) || []) : null;
     const boxes =
       own ??
       tags.flatMap((t) => {
@@ -2533,7 +2573,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     if (arm > -1) head.arm = arm;
     head.hot += ((arm > -1 ? 1 : 0) - head.hot) * settle(dt);
     D.head?.tick(head.mix, port?.k ?? 0, galTime, head.arm, head.hot);
-    if (!port) return;
+    if (!port) {
+      // the next window may be a system's, whose head has no arms to name
+      portArms.style.opacity = '0';
+      return;
+    }
     const { rect, k } = port;
     const h = hero.getBoundingClientRect();
     const [ox, oy] = [rect.left - h.left, rect.top - h.top];

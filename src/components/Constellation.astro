@@ -21,7 +21,6 @@ import { type Locale, localizePath, t, tn } from '../i18n';
 import { getProjects } from '../lib/content';
 import { toHash } from '../scripts/constellation/route';
 import { cvPath, site } from '../site';
-import AsciiTitle from './AsciiTitle.astro';
 import AboutClimb from './about/AboutClimb.astro';
 import AboutOrbit from './about/AboutOrbit.astro';
 import Logo from './Logo.astro';
@@ -43,9 +42,10 @@ const kinds = rolesByKind(copy.experience).map(({ kind, roles }) => ({
 const toolsOf = (stack: string[]) => stack.map(toolId);
 
 // the galaxies' arms: the site's own data where it has it, the sample arms otherwise
-const topics = ABOUT_TOPICS.map(({ label, icon }) => ({
+const topics = ABOUT_TOPICS.map(({ label, icon, summary }) => ({
   label: t(locale, `hero.about.${label}`),
   icon,
+  text: t(locale, summary),
 }));
 const [beforeProject, afterProject] = t(locale, 'hero.about.harness').split('{project}');
 const hasHarness = all.some(({ key }) => key === 'agent-harness');
@@ -122,6 +122,7 @@ const config = {
   marks: SECTIONS.map((s) => s.mark),
   names: SECTIONS.map((s) => t(locale, `hero.sec.${s.id}`)),
   heads,
+  aboutRole: `${t(locale, 'hero.about.software')} · ${t(locale, 'hero.about.applied')}`,
   results: RESULTS,
   galaxies,
   categorised: CATEGORISED,
@@ -307,20 +308,23 @@ const config = {
     }
   </div>
   <template data-about-reader>
-    <article class="about-summary">
-      <div class="about-heading">
-        <AsciiTitle text={site.name} lines={site.name.split(' ')} size="case" />
-        <p>{t(locale, 'hero.about.role')}</p>
-      </div>
-      <nav class="about-nav" aria-label={t(locale, 'about.title')}>
-        <a href="#about">{t(locale, 'about.title')}</a>
-        {topics.map(({ label }) => (
-          <a href={toHash({ sec: 'about', sys: label })}>{label}</a>
+    <article class="about-summary" data-overview={t(locale, 'about.overview')}>
+      {/* the three summaries are the way between the topics: with one open (scene.ts, `aboutView`)
+         its columns shrink to their names (docs/mockups/bb-about-nav.html, C) */}
+      <nav class="about-cols" aria-label={t(locale, 'about.title')}>
+        {topics.map(({ label, icon, text }) => (
+          <div class="col">
+            <h2>
+              <Logo src={iconSrc(icon)} mono size="sm" />
+              <a href={toHash({ sec: 'about', sys: label })} data-about-topic={label}>{label}</a>
+              <i aria-hidden="true"></i>
+            </h2>
+            <div class="sum"><p>{text}</p></div>
+          </div>
         ))}
       </nav>
       <div class="prose-plain">
         <section data-topic={topics[0]?.label}>
-          <h2><a href={toHash({ sec: 'about', sys: topics[0]?.label })}>{topics[0]?.label} →</a></h2>
           <p>{t(locale, 'hero.about.intro')}</p>
           <AboutOrbit kind="profile" {locale} />
           <p>{beforeProject}{hasHarness
@@ -328,14 +332,12 @@ const config = {
             : t(locale, 'hero.about.project')}{afterProject}</p>
         </section>
         <section data-topic={topics[1]?.label}>
-          <h2><a href={toHash({ sec: 'about', sys: topics[1]?.label })}>{topics[1]?.label} →</a></h2>
           <p>{t(locale, 'hero.about.method')}</p>
           <p>{t(locale, 'hero.about.workflow')}</p>
           <AboutOrbit kind="approach" {locale} />
           <p>{t(locale, 'hero.about.quality')}</p>
         </section>
         <section data-topic={topics[2]?.label}>
-          <h2><a href={toHash({ sec: 'about', sys: topics[2]?.label })}>{topics[2]?.label} →</a></h2>
           <p>{t(locale, 'hero.about.goal')}</p>
           <p>{t(locale, 'hero.about.focus')}</p>
           <AboutClimb {locale} />

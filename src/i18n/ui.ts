@@ -73,7 +73,6 @@ const en = {
   'hero.about.profile': 'my profile',
   'hero.about.approach': 'my approach',
   'hero.about.direction': 'career goals',
-  'hero.about.role': 'Software engineering · Applied AI',
   'hero.about.intro':
     'Backend developer experienced in AI-assisted development and building tools for intelligent agents. I build and maintain business applications, using AI to explore alternatives, automate routine tasks and test changes.',
   'hero.about.harness':
@@ -154,6 +153,7 @@ const en = {
   'about.prompt': 'who are you?',
   'about.label': 'about',
   'about.title': 'About',
+  'about.overview': 'back to the overview',
   'about.stack': 'Skills',
   'about.experience': 'experience',
   'experience.work': 'work experience',
@@ -273,7 +273,6 @@ const es: Partial<Record<keyof typeof en, string>> = {
   'hero.about.profile': 'mi perfil',
   'hero.about.approach': 'mi enfoque',
   'hero.about.direction': 'objetivos profesionales',
-  'hero.about.role': 'Ingeniería de software · Inteligencia artificial aplicada',
   'hero.about.intro':
     'Desarrollador backend con experiencia en desarrollo asistido por IA y en la construcción de herramientas para agentes inteligentes. Desarrollo y mantengo aplicaciones empresariales y utilizo la IA para explorar alternativas, automatizar tareas y probar cambios.',
   'hero.about.harness':
@@ -353,6 +352,7 @@ const es: Partial<Record<keyof typeof en, string>> = {
   'about.prompt': '¿quién eres?',
   'about.label': 'sobre mí',
   'about.title': 'Sobre mí',
+  'about.overview': 'volver al resumen',
   'about.stack': 'Habilidades',
   'about.experience': 'experiencia',
   'experience.work': 'experiencia laboral',

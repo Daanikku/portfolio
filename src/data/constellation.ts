@@ -17,11 +17,11 @@ export const SECTIONS: Section[] = [
   { id: 'contact', mark: '→', href: () => `mailto:${site.email}` },
 ];
 
-/** What the about galaxy holds: a UI string (`hero.about.*`) and its symbol. */
+/** What the about galaxy holds: a UI string (`hero.about.*`), its symbol and its summary. */
 export const ABOUT_TOPICS = [
-  { label: 'profile', icon: 'profile' },
-  { label: 'approach', icon: 'network' },
-  { label: 'direction', icon: 'compass' },
+  { label: 'profile', icon: 'profile', summary: 'hero.about.intro' },
+  { label: 'approach', icon: 'network', summary: 'hero.about.method' },
+  { label: 'direction', icon: 'compass', summary: 'hero.about.goal' },
 ] as const;
 
 /** What stands round a galaxy while it is pointed at: its name and its symbol, the URL of a logo
