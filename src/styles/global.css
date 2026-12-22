@@ -411,6 +411,10 @@ body.home {
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
 }
+/* initials, where there is no logo */
+.sat i:not(.ic) {
+  font-weight: 700;
+}
 /* the file is only a shape: the colour is the accent */
 .sat .ic::before {
   content: "";
