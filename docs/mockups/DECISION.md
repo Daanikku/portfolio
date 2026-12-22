@@ -63,7 +63,7 @@
 
 **Elegido:** `i-universe.html`. Reemplaza el hero de "Inicio v2"; tokens, fuentes y dock no cambian.
 
-- Tres niveles: universo (una galaxia por sección alrededor del nombre), galaxia (brazos = grupos, sistemas = elementos, más el panel de la sección) y sistema (lo que orbita, en `#p-system`).
+- Tres niveles: universo (una galaxia por sección alrededor del nombre), galaxia (brazos = grupos, sistemas = elementos, más el panel de la sección) y sistema (lo que orbita, visto solo a través de su ventana). La ventana tiene una única salida, `← back`, que siempre deja en la galaxia; la vista previa del sistema (`#p-system`) y el botón `close` se quitaron el 2026-12-22.
 - Universo → galaxia: salto warp (estelas, destello lima). Galaxia → sistema: pozo gravitacional (la galaxia cae en espiral). Esc sube un nivel.
 - Universo de código: casi todo son glifos, poco polvo. Anillo binario alrededor del nombre, filamentos punteados y cuerdas entre galaxias.
 - El nombre va en el centro en dos líneas, sin símbolo. (La tarjeta con nombre, rol y rutas se quitó el 2026-12-21.)

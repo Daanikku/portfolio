@@ -1010,7 +1010,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     );
     planetPts.frustumCulled = false;
     systemGroup.add(planetPts);
-    return orbit;
   }
   /** Moves the planets, and folds the system into the badge as the porthole closes (`k`): the
    * sun gives way to the window's logo (or stays, small, without one) and the logos to dots. */
@@ -1192,7 +1191,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   /** Back to the opening view; it stands in for the hint while the view is another. */
   const homeView = $<HTMLButtonElement>('[data-home-view]');
   const panels = ids.map((id) => document.getElementById(`p-${id}`) as HTMLElement);
-  const spanel = document.getElementById('p-system') as HTMLElement;
   const core = $<HTMLButtonElement>('[data-core]');
   const coreBox = $<HTMLElement>('[data-core-box]');
   const dockEl = document.querySelector<HTMLElement>('.dock');
@@ -1246,7 +1244,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   let shown: 0 | 1 | 2 = 0;
   let stash = { th: rig.th, ph: rig.ph, r: home.view.r };
   let r0 = 0;
-  /** The system landed on the screen's centre for the reader window (not beside its panel). */
+  /** What the reader window opens on is at the screen's centre: a system always, a galaxy while
+   * its window is open (otherwise it is beside its panel). */
   let centred = false;
   const ORIGIN = new THREE.Vector3();
 
@@ -1361,7 +1360,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       then?.();
     });
   }
-  /** Picked by the visitor, a system opens straight into the reader window once it lands. */
+  /** Picked by the visitor, a system opens straight into the reader window once it lands. It has
+   * no other view: leaving the window climbs back to its galaxy (`climb`). */
   function enterSystem(sys: GalaxySystem & { pos: THREE.Vector3 }, then?: () => void) {
     if (anim || state.lv !== 1) return;
     const i = state.sec;
@@ -1369,8 +1369,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     const page = pageFor(route, config.hrefs, config.base, config.projects);
     if (page) reader.prefetch(page.url);
     const done = then ?? (() => read(route, 'push'));
-    const orbit = buildSystem(i, sys);
-    fillSystemPanel(i, sys, orbit);
+    buildSystem(i, sys);
     closePanel(panels[i] as HTMLElement);
     // from its window's head: back to the galaxy's own lens, and as far away as keeps its size
     if (camera.fov !== GAL_FOV) {
@@ -1390,7 +1389,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     const open = () => {
       if (opened) return;
       opened = true;
-      openPanel(spanel);
       done();
     };
     const swirl = swirlF(i, sys.pos.clone(), r0);
@@ -1454,18 +1452,27 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     if (state.lv === 2) {
       const { sec: i, sys } = state;
       centred = false;
-      closePanel(spanel);
       state = { lv: 1, sec: i, sys: null, arm: state.arm };
       aim();
       buildLayer(1);
+      const swirl = swirlF(i, (sys as GalaxySystem & { pos: THREE.Vector3 }).pos.clone(), r0);
+      // the window's porthole saw the system through its own lens, as small as a badge once read:
+      // the climb starts from that size, rather than cut to the well's
+      const seen = { fov: camera.fov, size: rig.r * lensTan() };
       play(
-        swirlF(i, (sys as GalaxySystem & { pos: THREE.Vector3 }).pos.clone(), r0),
+        (p) => {
+          swirl(p);
+          const w = ease(sm(0.6, 1, p));
+          if (!w) return;
+          const size = Math.exp(lerp(Math.log(rig.r * lensTan()), Math.log(seen.size), w));
+          camera.fov = lerp(camera.fov, seen.fov, w);
+          rig.r = size / lensTan();
+        },
         1.5,
         1,
         0,
         () => {
           systemGroup.visible = false;
-          spanel.hidden = true;
           aim();
           openPanel(panels[i] as HTMLElement);
           // a category's only system was entered from its category's chip
@@ -1592,26 +1599,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       }
     }
   }
-  function fillSystemPanel(i: number, sys: GalaxySystem, orbit: Orbit[]) {
-    const id = ids[i] as SectionId;
-    (spanel.querySelector('h2') as HTMLElement).textContent = sys.label;
-    const list = spanel.querySelector('[data-orbit]') as HTMLElement;
-    list.replaceChildren(
-      ...orbit.map((o) => {
-        const li = document.createElement('li');
-        const a = document.createElement('span');
-        a.textContent = o.label;
-        withIcon(a, o.label);
-        const b = document.createElement('span');
-        b.textContent = config.copy.kinds[o.kind];
-        li.append(a, b);
-        return li;
-      }),
-    );
-    const go = spanel.querySelector('[data-sys-go]') as HTMLAnchorElement;
-    go.href = toHash({ sec: id, sys: sys.label });
-    go.textContent = `${reader.copy.open} →`;
-  }
   /** The open category, everywhere but the scene: the hero's data-arm, the core's crumb, the
    * panel's back button and its row for that category, and which chips take focus. */
   function syncArm() {
@@ -1679,9 +1666,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     onClose(quiet) {
       const r = reading;
       reading = null;
-      // the porthole held the system: back to where it rests beside its panel. Not while the
-      // scene is already on its way to another route (a link inside the window): `close`
-      // arrives a task after dialog.close(), and the trip has set where its system lands.
+      // the porthole held the galaxy: back to where it rests beside its panel. Not while the
+      // scene is already on its way to its galaxy (`climb`) or to another route (a link inside
+      // the window): `close` arrives a task after dialog.close(), and the trip has set its aim.
       // (a galaxy's own glide in is no trip: the window closed under it, so it goes back too)
       if (!anim || gliding) {
         centred = false;
@@ -1689,21 +1676,33 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       }
       setRunning();
       if (quiet) return;
-      // the visitor closed it: the URL forgets the route, the reader stays where they are
+      // the visitor left: the URL forgets the route, and they end up in the galaxy
       // (never Back: an earlier entry may be another route, and would travel there)
       if (sameRoute(parseHash(location.hash), r))
         history.replaceState(null, '', location.pathname + location.search);
-      // with reduced motion the climb from a system is over before `close` arrives, and `back` has
-      // already handed the focus to its chip
-      if (r?.sys && state.lv === 1 && !anim) return;
-      const panel = state.lv === 2 ? spanel : panels[state.sec];
-      panel?.querySelector<HTMLElement>('.go')?.focus({ preventScroll: true });
+      // the climb from a system hands the focus to its chip
+      if (r?.sys) return;
+      panels[state.sec]?.querySelector<HTMLElement>('.go')?.focus({ preventScroll: true });
     },
-    onUp() {
-      reader.close();
-      back();
-    },
+    onLeave: () => climb(),
   });
+  /** A system is only seen through its window: once that closes, up to its galaxy. The window opens
+   * just before the system lands, so the climb may have to wait for it. */
+  let climbing = false;
+  function climb() {
+    climbing = true;
+    const go = () => {
+      // already up, or another window opened meanwhile
+      if (!climbing || state.lv !== 2) return;
+      if (anim) {
+        setTimeout(go, 60);
+        return;
+      }
+      climbing = false;
+      back();
+    };
+    go();
+  }
 
   function viewFor(r: Route): ReaderView {
     const i = ids.indexOf(r.sec);
@@ -1726,7 +1725,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
           logo: config.icons[r.sys] ? iconEl(config.icons[r.sys] as string, mono.has(r.sys)) : null,
         }
       : { kicker: config.heads[r.sec], mark: config.marks[i] };
-    const view = { crumb, title, up: !!r.sys, href, port };
+    const view = { crumb, title, href, port };
     if (r.sec === 'about') {
       const template = root.querySelector<HTMLTemplateElement>('[data-about-reader]');
       if (template) {
@@ -1815,6 +1814,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     if (glide) buildHead(state.sec);
     const open = () => {
       reading = r;
+      climbing = false;
       reader.open(viewFor(r));
       setRunning();
     };
@@ -1973,12 +1973,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       e.preventDefault();
       read({ sec: a.dataset.read as SectionId }, 'push');
     });
-  on(spanel.querySelector('[data-sys-go]') as HTMLElement, 'click', (e: MouseEvent) => {
-    const r = parseHash((e.currentTarget as HTMLAnchorElement).hash);
-    if (!r || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    e.preventDefault();
-    read(r, 'push');
-  });
 
   // ---------------------------------------------------------------- labels, panels, keys
   /** The galaxy whose name the pointer is on, whose name has the focus, and the one a tool lights. */
@@ -2921,7 +2915,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   const fromHash = () => {
     const r = parseHash(location.hash);
     if (!r) {
+      // the browser's Back leaves the window the way its own button does
+      const open = reader.isOpen;
       reader.close(true);
+      if (open) climb();
       return;
     }
     if (reader.isOpen && sameRoute(r, reading)) return;
