@@ -6,22 +6,22 @@ import {
   CAT_U,
   categoriesOf,
   categoryOf,
-  chordPairs,
   column,
   filament,
   GLYPHS,
-  galaxyCenters,
   grouped,
   HEAD_U,
   headSpines,
   headStars,
   initials,
-  labelY,
   orbitFor,
-  SHELL_R,
+  PLACES,
+  ROUND,
+  restingPlace,
   separate,
   spiral,
   systemsOf,
+  type Vec,
 } from '../../src/scripts/constellation/layout';
 
 const arms: Arm[] = [
@@ -72,15 +72,60 @@ describe('spiral', () => {
   });
 });
 
-describe('galaxyCenters', () => {
-  it('puts every galaxy on the shell, flattened to 0.6 in y', () => {
-    const cs = galaxyCenters(6);
-    expect(cs).toHaveLength(6);
-    for (const [x, y, z] of cs) expect(Math.hypot(x, y / 0.6, z)).toBeCloseTo(SHELL_R, 6);
+describe('restingPlace', () => {
+  const view = { r: 165, th: 0.6, ph: 1.25, tan: Math.tan((25 * Math.PI) / 180), oy: 34 };
+  /** Where a point shows, as three.js projects it: an ordinary look-at camera. */
+  const project = (p: Vec, v: typeof view, w: number, h: number) => {
+    const eye: Vec = [
+      v.r * Math.sin(v.ph) * Math.cos(v.th),
+      v.r * Math.cos(v.ph),
+      v.r * Math.sin(v.ph) * Math.sin(v.th),
+    ];
+    const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const cross = (a: Vec, b: Vec): Vec => [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0],
+    ];
+    const unit = (a: Vec): Vec => {
+      const l = Math.hypot(...a);
+      return [a[0] / l, a[1] / l, a[2] / l];
+    };
+    const ahead = unit([-eye[0], -eye[1], -eye[2]]);
+    const right = unit(cross(ahead, [0, 1, 0]));
+    const up = cross(right, ahead);
+    const d: Vec = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
+    const k = h / 2 / v.tan / dot(d, ahead);
+    return { x: w / 2 + dot(d, right) * k, y: h / 2 - dot(d, up) * k - v.oy, far: dot(d, ahead) };
+  };
+
+  it('shows each galaxy at its place, on a desktop and on a phone', () => {
+    const sky = { top: 60, bottom: 700 };
+    for (const [w, h, v, set] of [
+      [1200, 800, view, PLACES.wide],
+      [390, 800, { ...view, r: 338 }, PLACES.tall],
+      [844, 568, view, PLACES.low],
+    ] as const)
+      for (const place of Object.values(set)) {
+        const at = project(restingPlace(place, v, { w, h }, sky), v, w, h);
+        expect(at.x).toBeCloseTo(place.x * w, 4);
+        expect(at.y).toBeCloseTo(60 + place.y * 640, 4);
+        expect(at.far).toBeCloseTo((place.far * v.r) / 165, 4);
+      }
   });
 
-  it('leaves the centre to the name', () => {
-    for (const c of galaxyCenters(6)) expect(Math.hypot(...c)).toBeGreaterThan(30);
+  it('keeps the galaxies together on a very wide screen', () => {
+    const at = restingPlace(
+      PLACES.wide.projects,
+      view,
+      { w: 3440, h: 900 },
+      { top: 60, bottom: 800 },
+    );
+    expect(project(at, view, 3440, 900).x).toBeCloseTo(1720 + 0.3 * 900 * 1.75, 4);
+  });
+
+  it('goes round every section once', () => {
+    expect([...ROUND].sort()).toEqual(Object.keys(PLACES.wide).sort());
   });
 });
 
@@ -124,11 +169,6 @@ describe('systems', () => {
       expect(s.u).toBeGreaterThan(0.2);
       expect(s.u).toBeLessThan(0.92);
     }
-  });
-
-  it('joins the galaxies in a ring plus the chords across', () => {
-    expect(chordPairs(6)).toHaveLength(9);
-    expect(chordPairs(6)).toContainEqual([0, 3]);
   });
 
   it('draws a filament from the origin to the galaxy', () => {
@@ -328,23 +368,6 @@ describe('column', () => {
       });
       expect(clear(placed(boxes, area, keep), 6), `turn ${t}`).toBe(true);
     }
-  });
-});
-
-describe('labelY', () => {
-  const sky = { top: 80, bottom: 400 };
-  const name = { x: 200, y: 200, w: 180, h: 80 };
-
-  it('keeps the full label between the header and the task controls', () => {
-    expect(labelY(100, -10, 100, 40, sky, [name])).toBe(100);
-    expect(labelY(100, 500, 100, 40, sky, [name])).toBe(380);
-  });
-
-  it('uses the nearest free side of the name and accounts for adjacent links', () => {
-    const link = { x: 210, y: 150, w: 100, h: 40 };
-    expect(labelY(260, 222, 100, 40, sky, [name])).toBe(174);
-    expect(labelY(260, 222, 100, 40, sky, [name, link])).toBe(306);
-    expect(labelY(100, 222, 100, 40, sky, [name, link])).toBe(222);
   });
 });
 

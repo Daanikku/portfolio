@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es" class="js" data-v="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Z · Diorama para jugar</title>
+<!-- Throwaway sketch: the diorama with a free orbit and what surrounds each galaxy, next to today's. Live three.js, not production code. -->
+<style>
+@font-face{font-family:"JetBrains Mono";src:font(jetbrains-mono-latin.woff2) format("woff2");font-weight:100 800}
+@font-face{font-family:"Instrument Sans";src:font(instrument-sans-latin.woff2) format("woff2");font-weight:400 700;font-stretch:75% 100%}
+*{box-sizing:border-box}
+:root{--font-mono:"JetBrains Mono",ui-monospace,monospace;--profile:icon(profile);--network:icon(network);--compass:icon(compass);--google-icon:icon(google-icon);--scikitlearn:icon(scikitlearn);--bot:icon(bot);--gamepad-2:icon(gamepad-2);--linux-tux:icon(linux-tux);--typescript-mono:icon(typescript-mono);--sparkles:icon(sparkles);--nestjs:icon(nestjs);--python:icon(python);--git:icon(git);--mail:icon(mail);--github:icon(github);--linkedin:icon(linkedin)}
+/* site */
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--fg);font:14px/1.6 var(--font-mono);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+i{font-style:normal}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* solo del boceto: la barra gris de arriba */
+.strip{position:fixed;inset:0 0 auto;height:68px;z-index:30;padding:6px 12px;background:#15181f;color:#9aa3b0;font-size:12px}
+.strip div{display:flex;gap:4px;align-items:center;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.strip button{padding:0 11px;height:28px;flex:none}
+.strip button:hover{color:var(--fg)}
+.strip button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.strip .spin{margin-left:auto;border:1px solid #3a4150}
+.strip p{margin:4px 11px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stage{position:fixed;inset:68px 0 0;overflow:hidden;transform:translate(0)}
+
+.stage .hero{height:100%;min-height:0;border:0}
+.stage header.bar{position:absolute}
+.dockx{position:absolute;left:50%;bottom:24px;z-index:9;width:min(720px,100% - 2*var(--pad));display:flex;gap:12px;align-items:center;padding:8px 14px;border:1px solid var(--border);background:var(--surface);transform:translateX(-50%);color:var(--dim);white-space:nowrap;overflow:hidden}
+.dockx b{color:var(--accent)}
+.hint{--hero-bottom:84px;cursor:default}.hint.away{cursor:pointer;color:var(--fg)}.hint.away:hover{color:var(--accent)}
+canvas#gl{touch-action:none}.lbl{-webkit-user-drag:none;user-select:none;touch-action:none}
+.hero[data-ready] .lbl{transition:color .2s}
+/* lo que rodea a una galaxia: el mismo cuadro de la vista previa de hoy (.lbl-x) y su nombre (.arm) */
+.orb{position:absolute;left:0;top:0;width:0;height:0;opacity:0;pointer-events:none}
+.orb i{position:absolute;left:-17px;top:-17px;min-width:34px;height:34px;display:grid;place-items:center;font:normal 11px/1 var(--font-mono);color:var(--accent);background:color-mix(in srgb,var(--bg) calc(85% * var(--e)),transparent);border:1px solid color-mix(in srgb,var(--accent) calc(25% * var(--e)),transparent);transform:scale(var(--z))}
+.orb i:not(.ic){font-weight:700;font-size:calc(15px - 4px*var(--e))}
+.orb .ic::before{content:"";width:18px;height:18px;background:var(--accent);mask:var(--i) center/contain no-repeat}
+.orb b{position:absolute;top:20px;left:0;width:max-content;max-width:132px;white-space:normal;transform:translateX(-50%);font:600 11px/1.2 var(--display);font-stretch:82%;letter-spacing:.12em;text-transform:uppercase;text-align:center;color:var(--fg);text-shadow:0 0 14px var(--bg),0 0 6px var(--bg),0 0 3px var(--bg);opacity:var(--e);padding:2px 5px;background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 88%,transparent) 60%,transparent)}
+html:not([data-v="0"]) .lbl-x{display:none!important}
+.gname{position:absolute;left:0;top:0;z-index:4;margin:0;padding:18px 28px;font:600 clamp(28px,2.6vw,40px)/.9 var(--display);font-stretch:78%;letter-spacing:.03em;text-transform:uppercase;background:radial-gradient(closest-side,var(--bg) 55%,transparent);text-shadow:0 0 24px var(--bg);opacity:0;pointer-events:none;white-space:nowrap}
+.back{position:absolute;left:var(--pad);top:74px;z-index:11;padding:9px 12px;font-size:12px;border:1px solid var(--border);background:var(--surface);visibility:hidden}
+.back:hover{border-color:var(--accent);color:var(--accent)}
+.open .back{visibility:visible}
+.open :is(.core,#systems,.hint){pointer-events:none}.open .hint{opacity:0}.open .lbl{pointer-events:none}
+.err{position:absolute;inset:0;display:grid;place-items:center}
+/* en celular no hay cursor: solo los símbolos; el nombre se lee al abrir */
+@media (max-width:767px){.hero:not(.open) .orb b{display:none}:root{--pad:16px}header.bar nav,.hint:not(.away){display:none}header.bar{grid-template-columns:1fr auto!important}.hero[data-ready] .lbl{font-size:15px;padding:12px 8px}}
+</style>
+</head>
+<body>
+<div class="strip">
+  <div role="group" aria-label="Versiones">
+    <button data-trip="1">1 · Salto de hoy</button>
+    <button data-trip="2">2 · Hiperespacio</button>
+    <button data-trip="3">3 · Corredor de código</button>
+    <button data-go>Ir / volver (R)</button>
+    <button class="spin" data-spin aria-pressed="false">Pausar giro (G)</button>
+  </div>
+  <p data-note></p>
+</div>
+<div class="stage">
+<div class="hero" data-ready>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <header class="bar"><b>daniel cardona</b><nav><a href="#projects">/proyectos</a><a href="#experience">/experiencia</a><a href="#about">/sobre mí</a><a href="#contact">/contacto</a></nav><span class="right"><span class="live"><i></i>disponible</span><span>en / <b>es</b></span></span></header>
+  <div class="core"><button class="core-name"><span>Daniel</span><span>Cardona</span></button><p class="core-role">ingeniero de sistemas</p></div>
+  <button class="hint" type="button">arrastra para girar · selecciona una sección</button>
+  <nav id="systems" aria-label="Secciones"><ol>
+    <li><a class="lbl" href="#about"><i class="mk">@</i>Sobre mí</a><span class="lbl-x"><i class="ic" style="--i:icon(profile)"></i><i class="ic" style="--i:icon(network)"></i><i class="ic" style="--i:icon(compass)"></i></span></li>
+    <li><a class="lbl" href="#experience"><i class="mk">Δ</i>Experiencia</a><span class="lbl-x"><i>home power</i><i class="ic" style="--i:icon(google-icon)"></i><i class="ic" style="--i:icon(aws)"></i></span></li>
+    <li><a class="lbl" href="#projects"><i class="mk">&lt;/&gt;</i>Proyectos</a><span class="lbl-x"><i>crispness-model</i><i>agent-harness</i><i>snake-pixelart</i></span></li>
+    <li><a class="lbl" href="#stack"><i class="mk">{}</i>Habilidades</a><span class="lbl-x"><i class="ic" style="--i:icon(python)"></i><i class="ic" style="--i:icon(typescript-mono)"></i><i class="ic" style="--i:icon(nestjs)"></i></span></li>
+    <li><a class="lbl" href="#contact"><i class="mk">→</i>Contacto</a><span class="lbl-x"><i class="ic" style="--i:icon(mail)"></i><i class="ic" style="--i:icon(github)"></i><i class="ic" style="--i:icon(linkedin)"></i></span></li>
+  </ol></nav>
+  <div class="flash" aria-hidden="true"></div>
+  <div class="layer" aria-hidden="true"></div>
+  <button class="back">← volver al inicio</button>
+  <p class="gname"></p>
+  <div class="dockx"><b>&gt;</b>pregunta por mi trabajo… (prueba /help)</div>
+</div>
+</div>
+<!-- build -->
+</body>
+</html>

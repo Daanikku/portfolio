@@ -1,6 +1,7 @@
 // Pure geometry for the hero's universe (docs/mockups/i-universe.html). No DOM, no three.js:
 // the scene feeds these numbers and typed arrays straight into BufferAttributes, and the galaxy
 // vertex shader runs the same spiral as `spiral` below.
+import type { SectionId } from '../../components/types';
 import type { Arm } from '../../data/constellation';
 
 export const GLYPHS: readonly string[] = [
@@ -52,8 +53,6 @@ export type Vec = [number, number, number];
 export const ARM_WIND = Math.PI;
 /** How fast a galaxy turns (radians a second). */
 export const ARM_SPIN = 0.035;
-/** Radius of the shell the galaxies sit on, around the name at the origin. */
-export const SHELL_R = 68;
 
 export function rng(seed: number): () => number {
   let s = seed;
@@ -74,14 +73,78 @@ export function spiral(arm: number, arms: number, u: number, R: number, t: numbe
   return [Math.cos(th) * r, 0, Math.sin(th) * r];
 }
 
-/** One centre per galaxy: a golden-angle spread on a shell, flattened to 0.6 in y. */
-export function galaxyCenters(n: number, radius = SHELL_R): Vec[] {
-  return Array.from({ length: n }, (_, i) => {
-    const y = 1 - (2 * (i + 0.5)) / n;
-    const r = Math.sqrt(1 - y * y);
-    const th = i * 2.39996 + 0.6;
-    return [Math.cos(th) * r * radius, y * 0.6 * radius, Math.sin(th) * r * radius] as Vec;
-  });
+/** Where each galaxy rests in the sky the header and the dock leave free (a share of its width and
+ * height), around the name and never behind it, and how far it is from the camera. */
+export type Place = { x: number; y: number; far: number };
+export const PLACES: Record<'wide' | 'tall' | 'slim' | 'low', Record<SectionId, Place>> = {
+  wide: {
+    about: { x: 0.565, y: 0.19, far: 172 },
+    experience: { x: 0.235, y: 0.3, far: 186 },
+    projects: { x: 0.8, y: 0.45, far: 146 },
+    stack: { x: 0.225, y: 0.74, far: 146 },
+    contact: { x: 0.65, y: 0.81, far: 180 },
+  },
+  tall: {
+    about: { x: 0.73, y: 0.15, far: 172 },
+    experience: { x: 0.26, y: 0.23, far: 180 },
+    projects: { x: 0.73, y: 0.71, far: 156 },
+    stack: { x: 0.27, y: 0.74, far: 156 },
+    contact: { x: 0.56, y: 0.92, far: 172 },
+  },
+  // the narrowest phones: the name reaches under experience, so it rests higher
+  slim: {
+    about: { x: 0.73, y: 0.15, far: 172 },
+    experience: { x: 0.26, y: 0.18, far: 180 },
+    projects: { x: 0.73, y: 0.71, far: 156 },
+    stack: { x: 0.27, y: 0.74, far: 156 },
+    contact: { x: 0.56, y: 0.92, far: 172 },
+  },
+  // a phone on its side has no room over the name or under it: they stand beside it
+  low: {
+    about: { x: 0.7, y: 0.18, far: 200 },
+    experience: { x: 0.17, y: 0.2, far: 200 },
+    projects: { x: 0.88, y: 0.5, far: 190 },
+    stack: { x: 0.24, y: 0.8, far: 190 },
+    contact: { x: 0.7, y: 0.82, far: 200 },
+  },
+};
+/** The galaxies in the order they stand round the name: the chords join each to the next. */
+export const ROUND: readonly SectionId[] = ['about', 'projects', 'contact', 'stack', 'experience'];
+/** A screen wider than this (times its height) keeps the galaxies together in its middle. */
+const WIDEST = 1.75;
+
+/** The home's camera at rest: its distance, angles and lens (its vertical `tan(fov / 2)`), and how
+ * far down it looks (`oy`, px): the origin shows that much above the screen's middle. */
+export type RestView = { r: number; th: number; ph: number; tan: number; oy: number };
+
+/**
+ * The point of the universe that shows at `place` on a screen of `w` × `h` px whose free sky goes
+ * from `sky.top` to `sky.bottom`. `far` is for a camera at 165; a phone's stands further back.
+ */
+export function restingPlace(
+  place: Place,
+  view: RestView,
+  screen: { w: number; h: number },
+  sky: { top: number; bottom: number },
+): Vec {
+  const { w, h } = screen;
+  const [st, ct, sp, cp] = [
+    Math.sin(view.th),
+    Math.cos(view.th),
+    Math.sin(view.ph),
+    Math.cos(view.ph),
+  ];
+  // the camera's own axes: where it looks, its right and its up
+  const ahead: Vec = [-sp * ct, -cp, -sp * st];
+  const right: Vec = [st, 0, -ct];
+  const up: Vec = [-cp * ct, sp, -cp * st];
+  const far = place.far * (view.r / 165);
+  const px = (view.tan * far) / (h / 2);
+  const x = (place.x - 0.5) * Math.min(w, h * WIDEST) * px;
+  const y = (h / 2 - view.oy - sky.top - place.y * (sky.bottom - sky.top)) * px;
+  return [0, 1, 2].map(
+    (k) => (ahead[k] as number) * (far - view.r) + (right[k] as number) * x + (up[k] as number) * y,
+  ) as Vec;
 }
 
 export type GalaxyField = {
@@ -348,16 +411,6 @@ export function filament(c: Vec, segs: number): Vec[] {
   });
 }
 
-/** Chords between galaxies: a ring through them in order, plus the three across. */
-export function chordPairs(n: number): [number, number][] {
-  const ring = Array.from({ length: n }, (_, i) => [i, (i + 1) % n] as [number, number]);
-  const across = Array.from(
-    { length: Math.floor(n / 2) },
-    (_, i) => [i, i + n / 2] as [number, number],
-  );
-  return n % 2 === 0 ? [...ring, ...across] : ring;
-}
-
 export type OrbitKind = 'project' | 'tool' | 'item';
 export type Orbit = { label: string; kind: OrbitKind };
 
@@ -474,34 +527,4 @@ export function column(boxes: Box[], area: Box, keep?: Box, gap = 6): { x: numbe
     }
   }
   return at(best);
-}
-
-/** Nearest free label centre along the vertical through a projected galaxy. */
-export function labelY(
-  x: number,
-  preferred: number,
-  w: number,
-  h: number,
-  sky: { top: number; bottom: number },
-  occupied: Box[],
-): number {
-  const gap = 6;
-  const top = sky.top + h / 2;
-  const bottom = sky.bottom - h / 2;
-  const rows = occupied.filter((b) => x + w / 2 + gap > b.x && x - w / 2 - gap < b.x + b.w);
-  const target = Math.max(top, Math.min(bottom, preferred));
-  let up = target;
-  let down = target;
-  for (const b of rows.sort((a, b) => a.y - b.y)) {
-    if (down + h / 2 + gap > b.y && down - h / 2 - gap < b.y + b.h) {
-      down = b.y + b.h + gap + h / 2;
-    }
-  }
-  for (const b of rows.reverse()) {
-    if (up + h / 2 + gap > b.y && up - h / 2 - gap < b.y + b.h) {
-      up = b.y - gap - h / 2;
-    }
-  }
-  if (up >= top && (down > bottom || target - up < down - target)) return up;
-  return down <= bottom ? down : target;
 }

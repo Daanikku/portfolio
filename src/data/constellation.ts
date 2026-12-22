@@ -4,6 +4,7 @@
 import type { SectionId } from '../components/types';
 import { type Locale, localizePath } from '../i18n';
 import { site } from '../site';
+import type { Area } from './stack';
 
 /** `mark` is the section's bullet: a code glyph on its label and at its galaxy's core. */
 export type Section = { id: SectionId; mark: string; href: (l: Locale) => string };
@@ -16,36 +17,34 @@ export const SECTIONS: Section[] = [
   { id: 'contact', mark: '→', href: () => `mailto:${site.email}` },
 ];
 
-/** What a hovered section previews: a symbol (`icon`, a file in public/icons without `.svg`,
- * drawn as an accent silhouette), or its label where no symbol would say what it is. */
-export type Token = { label: string; icon?: string };
-
-/** The row under each section's label on hover: three at most. */
+/** What the about galaxy holds: a UI string (`hero.about.*`) and its symbol. */
 export const ABOUT_TOPICS = [
   { label: 'profile', icon: 'profile' },
   { label: 'approach', icon: 'network' },
   { label: 'direction', icon: 'compass' },
 ] as const;
 
-export const TOKENS: Record<SectionId, readonly Token[]> = {
-  about: ABOUT_TOPICS,
-  experience: [
-    { label: 'home power' },
-    { label: 'google', icon: 'google-icon' },
-    { label: 'aws', icon: 'aws' },
-  ],
-  projects: [{ label: 'crispness-model' }, { label: 'agent-harness' }, { label: 'snake-pixelart' }],
-  stack: [
-    { label: 'python', icon: 'python' },
-    // the colour logo is a filled square: its silhouette would lose the letters
-    { label: 'typescript', icon: 'typescript-mono' },
-    { label: 'nestjs', icon: 'nestjs' },
-  ],
-  contact: [
-    { label: 'email', icon: 'mail' },
-    { label: 'github', icon: 'github' },
-    { label: 'linkedin', icon: 'linkedin' },
-  ],
+/** What stands round a galaxy while it is pointed at: its name and its symbol, the URL of a logo
+ * (drawn as an accent silhouette) or, with none, its initials. */
+export type Around = { label: string; icon?: string; mark?: string };
+/** The most a galaxy shows round it: more would not fit beside its neighbours. */
+export const AROUND_MAX = 5;
+/** The symbol of a skill's area, and of a project: the tool that says most about it (a file in
+ * public/icons, without `.svg`). A project that is not here shows its first tool's. */
+export const AREA_ICONS: Record<Area, string> = {
+  ai: 'sparkles',
+  ml: 'scikitlearn',
+  backend: 'nestjs',
+  code: 'python',
+  tools: 'git',
+};
+export const PROJECT_ICONS: Record<string, string> = {
+  'crispness-model': 'scikitlearn',
+  'agent-harness': 'bot',
+  'snake-pixelart': 'gamepad-2',
+  heim: 'linux-tux',
+  // the colour logo is a filled square: its silhouette would lose the letters
+  portfolio: 'typescript-mono',
 };
 
 /** What an agent costs when the orchestrator routes a task to it. */
