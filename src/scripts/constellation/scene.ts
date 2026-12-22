@@ -1,11 +1,22 @@
 // The hero's universe (three.js), ported from docs/mockups/i-universe.html.
 // Three levels: the universe (one galaxy per section around the name), a galaxy (its arms and
 // star systems) and a star system (what orbits it). Universe → galaxy is a warp jump; galaxy →
-// system is a gravity well. The orchestrator's run sends light along the filaments to
+// system is a dive through its stars (dive.ts). The orchestrator's run sends light along the filaments to
 // every galaxy. The HTML labels are the navigation; the panels hold the content.
 import * as THREE from 'three';
 import type { SectionId } from '../../components/types';
 import type { Arm } from '../../data/constellation';
+import {
+  CLIMB,
+  DIVE,
+  type Dive,
+  diveLook,
+  divePose,
+  diveTo,
+  growAt,
+  SYSTEM_K,
+  waveAt,
+} from './dive';
 import { createGalaxyHead, type GalaxyHead } from './galaxy-head';
 import {
   fitAt,
@@ -57,6 +68,7 @@ import {
 import { pageFor, parseHash, type Route, routeOfLink, sameRoute, toHash } from './route';
 import { planRun, type RunEvent, scheduleRun } from './run';
 import { createSpace } from './space';
+import { createTrails, TRAIL, type Trails } from './trails';
 
 export type Config = {
   sections: SectionId[];
@@ -129,45 +141,48 @@ const QUIET_N = 24;
 /** A spiral galaxy; `uGlyph` 1 draws code stars as glyphs from any distance. `uSpin` turns it as
  * one piece. Next to a label (`uQuiet`: centre and half size, in px) its stars dim, so none competes
  * with it. The small galaxies of the universe are the same ones: `uMin` keeps their stars at that
- * many px or more, and `uCore` dims the core, which is their name's. */
+ * many px or more, and `uCore` dims the core, which is their name's.
+ * A dive to a system (dive.ts) goes through it: `uTrip` keeps its dust fine up close and what is far
+ * dim, `uGrow` undoes the size the world takes, and a wave (`uWave`: its front, from `uFocus`) lifts
+ * and changes the glyphs it crosses and leaves them lime (`uLime`). */
 const GALAXY_VS = `
   attribute float aArm, aU, aGlyph, aPhase, aSize, aCode;
   attribute vec3 aJit;
-  uniform float uTime, uR, uArms, uThick, uReveal, uSwirl, uLit, uHi, uPx, uPulse, uNear, uFar, uGlyph;
+  uniform float uTime, uR, uArms, uThick, uReveal, uLit, uHi, uPx, uPulse, uNear, uFar, uGlyph;
   uniform float uArmSel, uArmDim, uWind, uSpin, uZoom, uShow, uMin, uCore;
+  uniform float uGrow, uFade, uTrip, uWave, uLime;
   uniform vec2 uRes;
   uniform vec4 uQuiet[${QUIET_N}];
   uniform vec3 uFocus;
-  varying float vA, vNear, vHot, vRed, vGlyph;
+  varying float vA, vNear, vHot, vGlyph;
   void main(){
     float u = aU;
     float th = aArm * 6.28318 / uArms + u * uWind + uTime * uSpin;
     float r = uR * (.05 + .95 * u);
     vec3 p = vec3(cos(th) * r, 0., sin(th) * r);
     p += aJit * vec3(uR * (.03 + .13 * u), uR * uThick * (1. - .85 * u), uR * (.03 + .13 * u));
-    vRed = 0.;
-    if (uSwirl > 0.) {
-      vec3 v = p - uFocus;
-      float d = length(v.xz);
-      float a = uSwirl * 6. / (1. + d / (uR * .25));
-      float c = cos(a), s = sin(a);
-      v.xz = mat2(c, -s, s, c) * v.xz;
-      v *= 1. - uSwirl * .985;
-      p = uFocus + v;
-      vRed = smoothstep(.05, .7, uSwirl) * smoothstep(uR * .15, uR * .9, d);
+    float wave = 0., lime = 0.;
+    if (uLime > 0.) {
+      float d = length(p.xz - uFocus.xz), band = uWave * .13 + .15;
+      wave = smoothstep(band, 0., abs(d - uWave)) * uLime;
+      lime = smoothstep(uWave, uWave - band, d) * uLime;
+      p.y += wave * uWave * .16;
     }
     vec4 mv = modelViewMatrix * vec4(p, 1.);
-    float dist = max(-mv.z, .1) / uZoom;
+    float dist = max(-mv.z / uGrow, .1) / uZoom;
     float rev = smoothstep(u - .06, u + .02, uReveal * 1.08);
     float tw = .72 + .28 * sin(uTime * 1.3 + aPhase);
     // an open category lights its arm and dims the others (uArmDim 0 → 1)
     float on = 1. - step(.5, abs(aArm - uArmSel));
     float pulse = uPulse * mix(1., on, uArmDim) * smoothstep(.035, 0., abs(fract(uTime * .2 + aArm * .37) - u));
+    pulse *= 1. - .85 * uTrip;
     vNear = aCode * max(uGlyph, smoothstep(uNear * 2., uNear, dist));
-    gl_PointSize = clamp(aSize * uPx * (300. / dist) * (1. + vNear * 2.4) * (1. + pulse * .8), uMin * uPx * (1. + vNear * 3.), 72. * uPx);
-    vA = uShow * mix(uCore, 1., smoothstep(0., .2, u)) * rev * tw * mix(.4, 1., uLit) * (1. - uSwirl * .55) * (1. + uHi * .5) * clamp(1.5 - dist / uFar, .08, 1.);
+    gl_PointSize = clamp(aSize * uPx * (300. / dist) * (1. + vNear * 2.4) * (1. + pulse * .8), uMin * uPx * (1. + vNear * 3.), mix(72., mix(9., 58., vNear), uTrip) * uPx);
+    vA = uFade * uShow * mix(uCore, 1., smoothstep(0., .2, u)) * rev * tw * mix(.4, 1., uLit) * (1. + uHi * .5) * clamp(1.5 - dist / uFar, .08, 1.);
     vA *= mix(1., mix(.25, 1.5, on), uArmDim);
-    vHot = pulse; vGlyph = aGlyph;
+    vA *= mix(1., (mix(.6, 1.15, lime) + wave * 1.5) * mix(1., .62, smoothstep(10., 40., dist)), uTrip);
+    vHot = max(pulse, max(wave, lime * .62));
+    vGlyph = wave > .05 ? mod(aGlyph + floor(uWave * .45 + aPhase * 3.), ${GLYPHS.length}.) : aGlyph;
     gl_Position = projectionMatrix * mv;
     vec2 px = (gl_Position.xy / gl_Position.w * .5 + .5) * uRes;
     for (int i = 0; i < ${QUIET_N}; i++) {
@@ -177,29 +192,29 @@ const GALAXY_VS = `
   }`;
 const GALAXY_FS = `
   ${FRAG_COMMON}
-  uniform vec3 uCold, uAcc, uSig, uRed; uniform float uHi;
-  varying float vA, vNear, vHot, vRed, vGlyph;
+  uniform vec3 uCold, uAcc, uSig; uniform float uHi;
+  varying float vA, vNear, vHot, vGlyph;
   void main(){
     float a = mix(dotA(gl_PointCoord), glyphA(vGlyph, gl_PointCoord) * .8, vNear) * vA;
     if (a < .01) discard;
     vec3 col = mix(uCold, uAcc, uHi);
     col = mix(col, uAcc, vNear * step(.8, fract(vGlyph * .37)) * .85);
     col = mix(col, uSig, vHot);
-    col = mix(col, uRed, vRed);
     gl_FragColor = vec4(col, a);
   }`;
 
 /** Plain sprites: the background field, the binary ring, bullets, a system's belt and planets.
- * `uZoom`: how much the lens magnifies (a system's porthole narrows it), 1 at the usual one. */
+ * `uZoom`: how much the lens magnifies (a system's porthole narrows it), 1 at the usual one.
+ * `uGrow`: its group's own size (a system is small inside its galaxy). */
 const SPRITE_VS = `
   attribute float aGlyph, aSize, aCode, aPhase, aCol;
-  uniform float uTime, uPx, uFar, uAlpha, uWarp, uZoom;
+  uniform float uTime, uPx, uFar, uAlpha, uWarp, uZoom, uGrow;
   varying float vA, vNear, vGlyph, vCol;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position, 1.);
     float dist = max(-mv.z, .1) / uZoom;
     vNear = aCode;
-    gl_PointSize = min(aSize * uPx * (300. / dist), 90. * uPx);
+    gl_PointSize = min(aSize * uGrow * uPx * (300. / dist), 90. * uPx);
     vA = uAlpha * (.78 + .22 * sin(uTime * 1.1 + aPhase)) * clamp(1.5 - dist / uFar, .1, 1.) * (1. - uWarp * .6);
     vGlyph = aGlyph; vCol = aCol;
     gl_Position = projectionMatrix * mv;
@@ -306,7 +321,6 @@ const sm = (a: number, b: number, t: number) => {
 };
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
-const easeBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 const lerp = THREE.MathUtils.lerp;
 /** The closed porthole's badge: its centre from the porthole's left edge, and its outer orbit's
  * radius (px). The porthole's title moves right to make room (global.css, .rport). */
@@ -337,8 +351,6 @@ const LEAN = 0.2;
  * height, wide enough for the near arm to come forward. It leans like a system does. */
 const HEAD_PH = 1.24;
 const HEAD_FOV = 30;
-/** The gravity well's length (s), galaxy to system. */
-const WELL = 1.9;
 
 function glyphAtlas(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -398,6 +410,8 @@ type Detail = {
   /** It always does (`categorised` in the config): its chips are also laid out by `columnOf`. */
   always: boolean;
   cats: (GalaxyCategory & { pos: THREE.Vector3 })[];
+  /** Its stars' trails, once a dive has gone through it. */
+  trails?: Trails;
   /** The galaxy of its window's head, once it has opened. */
   head?: GalaxyHead;
 };
@@ -438,7 +452,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     uCold: { value: new THREE.Color('#d6dfeb') },
     uAcc: { value: new THREE.Color(css('--accent') || '#c8f051') },
     uSig: { value: new THREE.Color(css('--signal') || '#e6ff2e') },
-    uRed: { value: new THREE.Color(css('--bad') || '#ff6b6b') },
   };
   const materials: THREE.Material[] = [];
   const mat = (
@@ -479,6 +492,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       mat(SPRITE_VS, SPRITE_FS, {
         uFar: { value: uniforms.far ?? 1e4 },
         uAlpha: { value: uniforms.alpha ?? 1 },
+        uGrow: { value: 1 },
       }),
     );
   const glyphOf = (g: string) => Math.max(0, GLYPHS.indexOf(g));
@@ -522,8 +536,12 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         uMin: { value: o.min ?? 0 },
         uCore: { value: o.core ?? 1 },
         uReveal: { value: 1 },
-        uSwirl: { value: 0 },
         uFocus: { value: new THREE.Vector3() },
+        uGrow: { value: 1 },
+        uFade: { value: 1 },
+        uTrip: { value: 0 },
+        uWave: { value: 0 },
+        uLime: { value: 0 },
         uShow: { value: 1 },
         uLit: { value: 1 },
         uHi: { value: 0 },
@@ -922,7 +940,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     halo.scale.setScalar(SUN_R * 4);
     sun.add(ball, halo, skin);
   }
-  function buildSystem(i: number, sys: GalaxySystem) {
+  /** `th`: the azimuth the dive arrives from, which the system faces. */
+  function buildSystem(i: number, sys: GalaxySystem, th: number) {
     clearSystem();
     const D = detail(i);
     const orbit = orbitFor(
@@ -934,7 +953,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     );
     const rnd = rng(sys.label.length * 31 + i);
     // the orbits lean on screen as the porthole sees them: a turn about the line of sight
-    sysTh = rig.th;
+    sysTh = th;
     systemGroup.quaternion.setFromAxisAngle(
       new THREE.Vector3(Math.cos(sysTh), 0, Math.sin(sysTh)),
       -LEAN,
@@ -1060,6 +1079,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     vp: 0,
     ox: 0,
     oy: 0,
+    /** Its bank (radians), only during a dive. */
+    roll: 0,
   };
   const goal = { r: 0, ox: 0, oy: 0, fov: GAL_FOV };
   const galView = () =>
@@ -1176,6 +1197,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       t.z + rig.r * s * Math.sin(rig.th),
     );
     camera.lookAt(t);
+    if (rig.roll) camera.rotateZ(rig.roll);
     const tan = lensTan();
     shared.uZoom.value = TAN / tan;
     shared.uUnit.value = (H * shared.uPx.value) / (2 * tan);
@@ -1243,7 +1265,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   let anim: Anim | null = null;
   let shown: 0 | 1 | 2 = 0;
   let stash = { th: rig.th, ph: rig.ph, r: home.view.r };
-  let r0 = 0;
+  /** The trip that led to the open system; leaving it goes back the same way. */
+  let dive: Dive | null = null;
+  /** How far a galaxy's names have stepped aside for a dive. */
+  let diveNames = 0;
   /** What the reader window opens on is at the screen's centre: a system always, a galaxy while
    * its window is open (otherwise it is beside its panel). */
   let centred = false;
@@ -1294,20 +1319,99 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     camera.fov = p < 0.5 ? lerp(GAL_FOV, FOV, p / 0.5) : GAL_FOV;
     flash.style.opacity = String(Math.max(0, 1 - Math.abs(p - 0.5) / 0.07) * 0.85);
   };
-  /** Galaxy ⇄ system, the gravity well: the galaxy spirals into the system, which blooms. */
-  const swirlF = (i: number, F: THREE.Vector3, from: number) => (p: number) => {
+  /** The star a dive goes to while it is only a point: its sun takes over once it is larger. */
+  const beacon = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: glow,
+      color: shared.uSig.value,
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      sizeAttenuation: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  beacon.visible = false;
+  scene.add(beacon);
+  const eye = new THREE.Vector3();
+  const eyeAt = new THREE.Vector3();
+  const eyeM = new THREE.Matrix4();
+  const eyeQ = new THREE.Quaternion();
+  const eyeRoll = new THREE.Quaternion();
+  const views = { now: new THREE.Matrix4(), was: new THREE.Matrix4() };
+  /** The galaxy as the camera sees it at `p` of a dive, in the galaxy's own units. */
+  function diveView(d: Dive, p: number, out: THREE.Matrix4) {
+    const { look, th, ph, r, roll } = divePose(d, p);
+    eyeAt.set(...look);
+    const s = Math.sin(ph);
+    eye.set(s * Math.cos(th), Math.cos(ph), s * Math.sin(th)).multiplyScalar(r);
+    eye.add(eyeAt);
+    eyeQ.setFromRotationMatrix(eyeM.lookAt(eye, eyeAt, UP));
+    eyeQ.multiply(eyeRoll.setFromAxisAngle(face.z.set(0, 0, 1), roll));
+    out.compose(eye, eyeQ, face.x.set(1, 1, 1)).invert();
+  }
+  /** Galaxy ⇄ system, the dive (dive.ts): the galaxy holds still and the camera goes through it.
+   * `back`: `p` runs down to 0, so the trails point the other way. */
+  const diveF = (i: number, arm: number, d: Dive, back = false) => {
     const D = detail(i);
-    set(D.pts, 'uSwirl', ease(sm(0, 0.72, p)));
+    D.trails ??= createTrails(D.pts, mat);
+    const { lines, tick } = D.trails;
+    const F = new THREE.Vector3(...d.star);
+    const ago = (back ? -1 : 1) * (TRAIL / (back ? CLIMB : DIVE));
+    galaxyGroup.add(lines);
+    beacon.position.copy(F);
     (uni(D.pts).uFocus as THREE.IUniform).value.copy(F);
-    rig.target.lerpVectors(ORIGIN, F, ease(sm(0, 0.8, p)));
-    rig.r = from + (sysView() - from) * ease(p);
-    camera.fov = lerp(GAL_FOV, FOV, ease(p));
-    systemGroup.position.copy(F);
-    systemGroup.scale.setScalar(Math.max(0.001, easeBack(sm(0.48, 1, p))));
-    systemGroup.visible = p > 0.45;
-    D.pts.visible = p < 0.999;
-    show(p > 0.6 ? 2 : 1);
+    return (p: number) => {
+      const at = divePose(d, p);
+      const look = diveLook(p);
+      // the world grows round the star, and the camera steps back as much
+      const grow = growAt(p);
+      rig.target
+        .set(...at.look)
+        .sub(F)
+        .multiplyScalar(grow)
+        .add(F);
+      rig.r = at.r * grow;
+      rig.th = at.th;
+      rig.ph = at.ph;
+      rig.roll = at.roll;
+      camera.fov = lerp(GAL_FOV, FOV, at.lens);
+      galaxyGroup.scale.setScalar(grow);
+      galaxyGroup.position.copy(F).multiplyScalar(1 - grow);
+      set(D.pts, 'uGrow', grow);
+      set(D.pts, 'uFade', look.galaxy);
+      set(D.pts, 'uTrip', look.trip);
+      set(D.pts, 'uLime', look.lime);
+      set(D.pts, 'uWave', waveAt(p, at.r));
+      D.pts.visible = look.galaxy > 0;
+      diveNames = look.names;
+      diveView(d, p, views.now);
+      diveView(d, p - ago, views.was);
+      tick({ alpha: look.trail, time: galTime, arm, ...views });
+      const size = SYSTEM_K * grow;
+      systemGroup.position.copy(F);
+      systemGroup.scale.setScalar(size);
+      systemGroup.visible = p > 0.02;
+      if (belt) set(belt, 'uGrow', size);
+      const sunPx = (SUN_R * size * H) / (rig.r * 2 * lensTan());
+      const lit = look.names * (1 - sm(9, 34, sunPx));
+      beacon.visible = lit > 0;
+      beacon.material.opacity = lit;
+      beacon.scale.setScalar(0.03 * lerp(0.6, 1, lit) * (lensTan() / TAN));
+      show(p > 0.6 ? 2 : 1);
+    };
   };
+  /** A dive is over: the galaxy is as its own level expects it (hidden, if it led to a system). */
+  function endDive(i: number) {
+    const D = detail(i);
+    rig.roll = 0;
+    beacon.visible = false;
+    D.trails?.lines.removeFromParent();
+    galaxyGroup.scale.setScalar(1);
+    galaxyGroup.position.set(0, 0, 0);
+    for (const k of ['uGrow', 'uFade']) set(D.pts, k, 1);
+    for (const k of ['uTrip', 'uLime', 'uWave']) set(D.pts, k, 0);
+  }
 
   function openPanel(el: HTMLElement) {
     el.hidden = false;
@@ -1342,7 +1446,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     galaxyGroup.clear();
     galaxyGroup.add(D.pts);
     D.pts.visible = true;
-    set(D.pts, 'uSwirl', 0);
     for (const s of D.systems) place3(s, s.pos, D);
     state = { lv: 1, sec: i, sys: null, arm: -1 };
     // the window is not open yet; the camera settles where the galaxy rests during the jump
@@ -1369,16 +1472,21 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     const page = pageFor(route, config.hrefs, config.base, config.projects);
     if (page) reader.prefetch(page.url);
     const done = then ?? (() => read(route, 'push'));
-    buildSystem(i, sys);
     closePanel(panels[i] as HTMLElement);
     // from its window's head: back to the galaxy's own lens, and as far away as keeps its size
     if (camera.fov !== GAL_FOV) {
       rig.r *= lensTan() / Math.tan((GAL_FOV * Math.PI) / 360);
       camera.fov = GAL_FOV;
-      // the well turns the level's own galaxy: two at once would halve the frames of the dive
+      // the dive goes through the level's own galaxy: two at once would halve its frames
       head.mix = 0;
     }
-    r0 = rig.r;
+    const trip = diveTo(
+      sys.pos.toArray(),
+      { th: rig.th, ph: rig.ph, r: rig.r },
+      { ph: PORT_PH, r: sysView() * SYSTEM_K },
+    );
+    dive = trip;
+    buildSystem(i, sys, trip.to.th);
     state = { lv: 2, sec: i, sys, arm: state.arm };
     centred = true;
     aim();
@@ -1391,16 +1499,17 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       opened = true;
       done();
     };
-    const swirl = swirlF(i, sys.pos.clone(), r0);
+    const go = diveF(i, sys.a, trip);
     play(
       (p) => {
-        swirl(p);
-        if (p >= 1 - RIDE_DELAY / 1000 / WELL) open();
+        go(p);
+        if (p >= 1 - RIDE_DELAY / 1000 / DIVE) open();
       },
-      WELL,
+      DIVE,
       0,
       1,
       () => {
+        endDive(i);
         (panels[i] as HTMLElement).hidden = true;
         aim();
         open();
@@ -1449,41 +1558,37 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   }
   function back(then?: () => void) {
     if (anim) return;
-    if (state.lv === 2) {
+    if (state.lv === 2 && dive) {
       const { sec: i, sys } = state;
       centred = false;
       state = { lv: 1, sec: i, sys: null, arm: state.arm };
       aim();
       buildLayer(1);
-      const swirl = swirlF(i, (sys as GalaxySystem & { pos: THREE.Vector3 }).pos.clone(), r0);
+      const go = diveF(i, sys?.a ?? 0, dive, true);
       // the window's porthole saw the system through its own lens, as small as a badge once read:
-      // the climb starts from that size, rather than cut to the well's
+      // the climb starts from that size, rather than cut to the dive's
       const seen = { fov: camera.fov, size: rig.r * lensTan() };
       play(
         (p) => {
-          swirl(p);
-          const w = ease(sm(0.6, 1, p));
+          go(p);
+          const w = ease(sm(0.72, 1, p));
           if (!w) return;
           const size = Math.exp(lerp(Math.log(rig.r * lensTan()), Math.log(seen.size), w));
           camera.fov = lerp(camera.fov, seen.fov, w);
           rig.r = size / lensTan();
         },
-        1.5,
+        CLIMB,
         1,
         0,
         () => {
+          endDive(i);
           systemGroup.visible = false;
           aim();
           openPanel(panels[i] as HTMLElement);
           // a category's only system was entered from its category's chip
           if (sys && onlyOf(detail(i), sys.a))
             focusChip(tags.find((t) => t.kind === 'cat' && t.c?.a === sys.a));
-          else {
-            const btn = [...layer.querySelectorAll<HTMLElement>('[data-sys]')].find(
-              (b) => b.dataset.sys === sys?.label,
-            );
-            btn?.focus({ preventScroll: true });
-          }
+          else focusChip(tags.find((t) => t.kind === 'sys' && t.s?.label === sys?.label));
           then?.();
         },
       );
@@ -2522,7 +2627,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     else head.mix += ((port ? 1 : 0) - head.mix) * (reduce ? 1 : 1 - 0.004 ** raw);
     if (Math.abs((port ? 1 : 0) - head.mix) < 0.004) head.mix = port ? 1 : 0;
     set(D.pts, 'uShow', 1 - head.mix);
-    // covered, it is not drawn (in a system's window, the well has put it away itself)
+    // covered, it is not drawn (in a system's window, the dive has put it away itself)
     if (head.mix > 0 || (state.lv === 1 && !anim)) D.pts.visible = head.mix < 1;
     galaxyGroup.quaternion.setFromAxisAngle(
       tmp.set(Math.cos(rig.th), 0, Math.sin(rig.th)),
@@ -2690,7 +2795,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       if (state.lv === 1 && !reduce) galTime += dt;
     }
     const k = reduce ? 1 : 1 - (port ? 0.0004 : 0.03) ** dt;
-    // the jumps and the well set their own lens
+    // the jumps and the dive set their own lens
     if (!anim) camera.fov += (goal.fov - camera.fov) * k;
     rig.ox += (goal.ox - rig.ox) * k;
     rig.oy += (goal.oy - rig.oy) * k;
@@ -2772,8 +2877,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         for (const c of D.cats) place3(c, c.pos, D);
       }
       const reveal = get(D.pts, 'uReveal');
-      const swirl = get(D.pts, 'uSwirl');
-      const fade = 1 - Math.min(1, swirl * 3);
+      const fade = 1 - diveNames;
       const spread: { t: Tag; x: number; y: number }[] = [];
       const heads: typeof spread = [];
       const loose: typeof spread = [];
@@ -2941,6 +3045,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       for (const m of materials) m.dispose();
       for (const D of details.values()) D.head?.dispose();
       for (const t of logoMaps.values()) t.dispose();
+      for (const D of details.values()) D.trails?.lines.geometry.dispose();
+      beacon.material.dispose();
       glow.dispose();
       renderer.dispose();
       atlas.dispose();

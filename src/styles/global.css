@@ -547,7 +547,7 @@ body.home {
   opacity: 0 !important;
   pointer-events: none !important;
 }
-/* during a warp or a gravity well nothing but the scene: the name leaves at once, back on landing */
+/* during a warp or a dive nothing but the scene: the name leaves at once, back on landing */
 .hero.is-moving :is(.core, .core-name, .hint) {
   opacity: 0 !important;
   pointer-events: none !important;

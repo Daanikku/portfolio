@@ -1,3 +1,17 @@
+# El viaje de la galaxia al sistema — decisión (2026-12-22)
+
+**Elegido:** propuesta 1B, "Inmersión con onda" (`ab-system-travel.html`). Reemplaza el pozo gravitacional.
+
+- La galaxia se queda quieta y viaja la cámara: cae en picada sobre una estrella del brazo, que crece hasta ser el sol del sistema. Antes la galaxia se encogía hacia la estrella y el sistema brotaba en el sitio.
+- Ida 1.1 s (antes 1.9) y vuelta 0.85 s (antes 1.5), por el mismo camino.
+- Una onda sale de la estrella: levanta los símbolos, los cambia y los deja en lima. Al volver, se recoge hasta la estrella.
+- Las estrellas dejan una estela según lo que se mueven en pantalla. El tinte rojo desaparece.
+- El sistema llega de frente a como lo ve su mirilla, así que la ventana se abre sin corregir el ángulo.
+- Con movimiento reducido no hay viaje: se ve el final al instante.
+- Descartadas: 1 (sin efecto), 1A (lente), 2 (vuelo rasante), 3 (honda) y 4 (traza).
+
+---
+
 # La portada que se puede girar — decisión (2026-12-21)
 
 **Elegido:** propuesta 1, "Diorama" (`y-home-space.html`), con órbita libre, vista previa solo al señalar y el salto de siempre (`z-home-diorama.html`). El diseño completo está en `docs/superpowers/specs/2026-12-21-home-orbit-design.md`.
@@ -64,7 +78,7 @@
 **Elegido:** `i-universe.html`. Reemplaza el hero de "Inicio v2"; tokens, fuentes y dock no cambian.
 
 - Tres niveles: universo (una galaxia por sección alrededor del nombre), galaxia (brazos = grupos, sistemas = elementos, más el panel de la sección) y sistema (lo que orbita, visto solo a través de su ventana). La ventana tiene una única salida, `← back`, que siempre deja en la galaxia; la vista previa del sistema (`#p-system`) y el botón `close` se quitaron el 2026-12-22.
-- Universo → galaxia: salto warp (estelas, destello lima). Galaxia → sistema: pozo gravitacional (la galaxia cae en espiral). Esc sube un nivel.
+- Universo → galaxia: salto warp (estelas, destello lima). Galaxia → sistema: pozo gravitacional (la galaxia cae en espiral; cambió después: ver arriba). Esc sube un nivel.
 - Universo de código: casi todo son glifos, poco polvo. Anillo binario alrededor del nombre, filamentos punteados y cuerdas entre galaxias.
 - El nombre va en el centro en dos líneas, sin símbolo. (La tarjeta con nombre, rol y rutas se quitó el 2026-12-21.)
 - Cada sección tiene su viñeta: about `@`, experience `Δ`, projects `</>`, stack `{}`, writing `//`, contact `→`.
