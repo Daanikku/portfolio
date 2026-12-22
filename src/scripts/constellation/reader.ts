@@ -19,8 +19,17 @@ export type ReaderView = {
   nodes?: Node[];
   /** Its head is a porthole onto the system or galaxy, under this kicker; `mark`: a galaxy's
    * bullet, its badge once reading has closed the porthole. A `system` is seen close up, and
-   * its `logo` is a small mark by the kicker that becomes the badge. */
-  port?: { kicker: string; mark?: string; system?: boolean; logo?: HTMLElement | null };
+   * its `logo` is a small mark by the kicker that becomes the badge. `title`: a shorter name than
+   * the window's, whose other half is under it (`org`, `years`). */
+  port?: {
+    kicker: string;
+    mark?: string;
+    system?: boolean;
+    logo?: HTMLElement | null;
+    title?: string;
+    org?: string;
+    years?: string;
+  };
 };
 
 /** The porthole while a system's window is open: where it is, how far reading has closed it
@@ -195,15 +204,48 @@ export function createReader(
     dialog.style.setProperty('--k', v.toFixed(3));
     cut();
   }
-  /** A long name steps down in size until it leaves its system's sun clear. */
+  const titleEl = portEl.querySelector('[data-port-title]') as HTMLElement;
+  const orgEl = portEl.querySelector('[data-port-org]') as HTMLElement;
+  /** A system's name always reads whole (docs/mockups/dd-long-titles.html, B): on one line if
+   * that keeps it big, on two otherwise, as big as they fit beside its sun (under it on a phone).
+   * `--ts`: its size, `--tc`: its size on one line in the closed head, `--ph`: its org's height,
+   * `--th`: the height of both, over which the logo sits. */
   function fitTitle() {
-    dialog.style.removeProperty('--ts');
-    if (!dialog.classList.contains('sys') || k > 0) return;
-    const title = portEl.querySelector('[data-port-title]') as HTMLElement;
-    const size = Number.parseFloat(getComputedStyle(title).fontSize);
-    const fit = title.clientWidth / title.scrollWidth;
-    if (fit < 1) dialog.style.setProperty('--ts', `${Math.max(26, Math.floor(size * fit))}px`);
+    const css = dialog.style;
+    for (const p of ['--ts', '--tc', '--ph', '--th']) css.removeProperty(p);
+    if (!dialog.open || !dialog.classList.contains('sys')) return;
+    // measured open, however far reading has closed it
+    css.setProperty('--k', '0');
+    const phone = portEl.clientWidth < 640;
+    const max = Number.parseFloat(getComputedStyle(titleEl).fontSize);
+    const width = titleEl.clientWidth;
+    const pad = Number.parseFloat(getComputedStyle(portEl).paddingRight);
+    titleEl.style.whiteSpace = 'nowrap';
+    const text = document.createRange();
+    text.selectNodeContents(titleEl);
+    /** The name's width on one line, in ems. */
+    const ems = text.getBoundingClientRect().width / max || 1;
+    titleEl.style.whiteSpace = '';
+    // 1px of slack, so rounding never breaks a line that fits
+    let size = Math.min(max, Math.floor((width - 1) / ems));
+    if (size < max * 0.8) {
+      const room = portEl.clientHeight * (phone ? 0.27 : 0.47);
+      size = Math.min(max, Math.floor((2 * width) / ems));
+      for (; size > 18; size--) {
+        css.setProperty('--ts', `${size}px`);
+        const h = titleEl.offsetHeight;
+        if (titleEl.scrollWidth <= width && h < size * 2.5 && h <= room) break;
+      }
+    }
+    css.setProperty('--ts', `${size}px`);
+    const closed = Math.floor((portEl.clientWidth - 2 * pad - 53) / ems);
+    css.setProperty('--tc', `${Math.max(14, Math.min(28, closed))}px`);
+    css.setProperty('--ph', `${orgEl.scrollHeight}px`);
+    css.setProperty('--th', `${titleEl.offsetHeight + orgEl.offsetHeight}px`);
+    css.setProperty('--k', k.toFixed(3));
   }
+  // a name measured before its font came in is measured again
+  document.fonts.addEventListener('loadingdone', fitTitle);
   new ResizeObserver(() => {
     cut();
     fitTitle();
@@ -253,7 +295,12 @@ export function createReader(
     portEl.hidden = !view.port;
     if (view.port) {
       (portEl.querySelector('[data-port-kicker]') as HTMLElement).textContent = view.port.kicker;
-      (portEl.querySelector('[data-port-title]') as HTMLElement).textContent = view.title;
+      titleEl.textContent = view.port.title ?? view.title;
+      const org = document.createElement('b');
+      org.textContent = view.port.org ?? '';
+      // the years stay on one line
+      const years = (view.port.years ?? '').replaceAll(' ', '\u00a0');
+      orgEl.replaceChildren(...(view.port.org ? [org, ` · ${years}`] : []));
       (portEl.querySelector('[data-port-mark]') as HTMLElement).textContent = view.port.mark ?? '';
       const logo = portEl.querySelector('[data-port-logo]') as HTMLElement;
       logo.replaceChildren(...(view.port.logo ? [view.port.logo] : []));

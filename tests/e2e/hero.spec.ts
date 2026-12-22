@@ -715,6 +715,44 @@ for (const [name, only] of [
   });
 }
 
+for (const [width, height] of [
+  [1094, 937],
+  [390, 844],
+  [320, 568],
+] as const) {
+  test(`a long name reads whole in its window's head at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const label = 'Semi Junior de ingeniería de software · Home Power Colombia';
+    await page.goto(`/es/#experience/${encodeURIComponent(label)}`);
+    const reader = page.locator('dialog[data-reader]');
+    await expect(reader).toBeVisible({ timeout: 15_000 });
+    const title = reader.locator('[data-port-title]');
+    await expect(title).toHaveText('Semi Junior de ingeniería de software');
+    await expect(reader.locator('[data-port-org]')).toHaveText(
+      'Home Power Colombia · sep 2026 — hoy',
+    );
+    await expect(reader.locator('[data-port-kicker]')).toHaveText('experiencia · trabajo', {
+      ignoreCase: true,
+    });
+    // open and closed by reading, nothing of it is cut
+    const cut = () =>
+      reader.locator('[data-reader-port]').evaluate((port) => {
+        const box = port.getBoundingClientRect();
+        return [...port.querySelectorAll('[data-port-title], [data-port-org]')].some((el) => {
+          const r = el.getBoundingClientRect();
+          const wide = el.scrollWidth > el.clientWidth;
+          return r.height > 0 && (wide || r.top < box.top || r.bottom > box.bottom);
+        });
+      });
+    expect(await cut()).toBe(false);
+    // too short a text to scroll everywhere: the head is closed by hand
+    await reader.evaluate((d) => d.style.setProperty('--k', '1'));
+    await expect(reader.locator('[data-port-org]')).toHaveCSS('height', '0px');
+    expect(await cut()).toBe(false);
+  });
+}
+
 test("a link to a category's only system climbs back to the categories", async ({ page }) => {
   await page.goto(`/es/#experience/${encodeURIComponent(DEGREE)}`);
   await expect(page.locator('dialog[data-reader]')).toBeVisible({ timeout: 15_000 });
