@@ -3,6 +3,10 @@ import { expect, test } from '@playwright/test';
 // Runs against a preview built with PUBLIC_INCLUDE_DRAFTS=true (see playwright.config.ts),
 // so the sample (draft) entries render.
 
+// The about, projects and project URLs open their window when they can (text-pages.spec.ts).
+// This flag, which a failed scene leaves, keeps them on their text; the home does not read it.
+test.beforeEach(({ page }) => page.addInitScript(() => sessionStorage.setItem('no-gl', '1')));
+
 test('/ redirects to /en/', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/en\/$/);
@@ -45,7 +49,7 @@ test.describe('without JavaScript', () => {
     await page.goto('/en/');
     await page.locator('header nav a', { hasText: 'experience' }).click();
     await expect(page).toHaveURL(/\/en\/about\/#experience$/);
-    await expect(page.locator('h2#experience')).toBeInViewport();
+    await expect(page.locator('section#experience')).toBeInViewport();
   });
 });
 
@@ -53,7 +57,7 @@ test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
   test('every step is shown complete right after load', async ({ page }) => {
-    await page.goto('/en/projects/');
+    await page.goto('/fr/');
     const steps = page.locator('[data-step]');
     expect(await steps.count()).toBeGreaterThan(0);
     for (const step of await steps.all()) await expect(step).toBeVisible();
@@ -64,7 +68,7 @@ test.describe('reduced motion', () => {
     for (const [text, full] of typed) expect(text).toBe(full);
   });
 
-  for (const path of ['/en/projects/', '/en/projects/crispness-model/']) {
+  for (const path of ['/fr/', '/en/projects/crispness-model/']) {
     test(`every banner row on ${path} is visible right after load`, async ({ page }) => {
       await page.goto(path);
       const rows = page.locator('.bn .r');
@@ -77,22 +81,10 @@ test.describe('reduced motion', () => {
   }
 });
 
-// /projects/ is the list that used to sit under the home hero: a tool call, a banner, the rows.
-const LIST = 'main [data-session]';
-
-test('the banner prints after its tool call, row by row', async ({ page }) => {
-  await page.goto('/en/projects/');
-  await expect(page.locator(`${LIST} .tool`)).toBeVisible();
-  await expect(page.locator(`${LIST} .bn .r`).first()).toBeHidden();
-  await expect(page.locator(`${LIST} .bn .r`).last()).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator(`${LIST} .index li`).last()).toBeVisible({ timeout: 10_000 });
-});
-
-test('list rows appear only after the banner has printed', async ({ page }) => {
-  await page.goto('/en/projects/');
-  await expect(page.locator(`${LIST} .bn .r`).first()).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator(`${LIST} .index li`).first()).toBeHidden();
-  await expect(page.locator(`${LIST} .index li`).first()).toBeVisible({ timeout: 10_000 });
+test('a banner in a session prints once it is in view', async ({ page }) => {
+  await page.goto('/fr/');
+  await page.locator('footer.site').scrollIntoViewIfNeeded();
+  await expect(page.locator('footer.site .bn .r').last()).toBeVisible({ timeout: 10_000 });
 });
 
 test('an EN-only project renders under /es/ with the untranslated notice', async ({ page }) => {
@@ -102,28 +94,16 @@ test('an EN-only project renders under /es/ with the untranslated notice', async
 });
 
 test('the language switch points at the same page in the other locale', async ({ page }) => {
-  await page.goto('/en/projects/test-fixture/');
-  await expect(page.locator('header a[hreflang="es"]')).toHaveAttribute(
-    'href',
-    '/es/projects/test-fixture/',
-  );
+  await page.goto('/en/');
+  await expect(page.locator('header a[hreflang="es"]')).toHaveAttribute('href', '/es/');
 });
 
 test('the case study has the evidence sections', async ({ page }) => {
   await page.goto('/en/projects/crispness-model/');
-  // headings are session steps: they print once their section scrolls into view
   for (const name of ['Models', 'Results']) {
     const h = page.getByRole('heading', { name, exact: true });
     await h.scrollIntoViewIfNeeded();
     await expect(h).toBeVisible({ timeout: 10_000 });
-  }
-});
-
-test('headings stay in the accessibility tree before their section prints', async ({ page }) => {
-  await page.goto('/en/projects/crispness-model/');
-  const tree = await page.locator('main').ariaSnapshot();
-  for (const name of ['Data', 'Models', 'Results']) {
-    expect(tree).toContain(`heading "${name}"`);
   }
 });
 
@@ -177,32 +157,6 @@ test('the site is dark only: no theme toggle, no stored theme', async ({ page })
   );
 });
 
-test.describe('seo in the drafts build', () => {
-  test('sitemap still excludes draft entries', async ({ request }) => {
-    const xml = await (await request.get('/sitemap-0.xml')).text();
-    expect(xml).toContain('/en/</loc>');
-    expect(xml).toContain('/en/projects/crispness-model/</loc>');
-    expect(xml).not.toContain('test-fixture');
-  });
-
-  test('an untranslated page points its canonical at the original', async ({ page }) => {
-    await page.goto('/es/projects/test-fixture/');
-    await expect(page.locator('link[rel=canonical]')).toHaveAttribute(
-      'href',
-      /^https?:\/\/[^/]+\/en\/projects\/test-fixture\/$/,
-    );
-  });
-
-  test('a case study has its own og:image', async ({ page, request }) => {
-    await page.goto('/en/projects/crispness-model/');
-    const og = await page.locator('meta[property="og:image"]').getAttribute('content');
-    const path = new URL(og ?? '').pathname;
-    expect(path).toBe('/og/en/projects/crispness-model.png');
-    const res = await request.get(path);
-    expect(res.headers()['content-type']).toContain('image/png');
-  });
-});
-
 // ---------- experience by kind ----------
 for (const [path, names] of [
   ['/en/about/', ['work experience', 'education', 'certifications']],
@@ -210,7 +164,7 @@ for (const [path, names] of [
 ] as const) {
   test(`${path} groups the experience by kind`, async ({ page }) => {
     await page.goto(path);
-    await expect(page.locator('h2#experience')).toBeAttached();
+    await expect(page.locator('section#experience')).toBeAttached();
     await expect(page.locator('h3.kind-h')).toHaveText([...names]);
     await expect(page.locator('h3.kind-h + .roles')).toHaveCount(3);
     await expect(page.locator('h3.kind-h + .roles').last().locator('details')).toHaveCount(3);
@@ -251,20 +205,8 @@ test('archivo is gone', async ({ page }) => {
   expect(await page.locator('link[href*="archivo"]').count()).toBe(0);
 });
 
-for (const width of [375, 900]) {
-  test(`section banners use the full section width at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/en/projects/');
-    const [banner, head] = await page.evaluate(() => [
-      document.querySelector('.sec-head h1')?.getBoundingClientRect().width ?? 0,
-      document.querySelector('.sec-head')?.getBoundingClientRect().width ?? 0,
-    ]);
-    expect(banner).toBeGreaterThan(head * 0.9);
-  });
-}
-
 test('the block characters come from the self-hosted JetBrains Mono', async ({ page }) => {
-  await page.goto('/en/projects/');
+  await page.goto('/fr/');
   await page.evaluate(() => document.fonts.ready);
   const faces = await page.evaluate(() =>
     [...document.fonts]
@@ -327,15 +269,17 @@ test('the name sits at the horizontal centre of the home', async ({ page }) => {
 });
 
 test('banner lines leave room for descenders before the next line', async ({ page }) => {
-  // the long sample title wraps to two banner lines
-  await page.goto('/en/projects/test-fixture/');
+  // the footer's banner has two lines
+  await page.goto('/fr/');
   const [first, second] = await page
     .evaluate(() =>
-      [...document.querySelectorAll('main h1 .bw')].map((w) => w.getBoundingClientRect()),
+      [...document.querySelectorAll('footer.site .bw')].map((w) => w.getBoundingClientRect()),
     )
     .then((r) => [r.find((b) => b.top === Math.min(...r.map((x) => x.top))), r.at(-1)]);
   const lineHeight = await page.evaluate(() =>
-    Number.parseFloat(getComputedStyle(document.querySelector('main h1 .r') as Element).lineHeight),
+    Number.parseFloat(
+      getComputedStyle(document.querySelector('footer.site .r') as Element).lineHeight,
+    ),
   );
   // boxes snap to Chromium's 1/64px layout unit, so a fractional row height can land a hair short
   expect((second?.top ?? 0) - (first?.bottom ?? 0)).toBeGreaterThanOrEqual(lineHeight - 1 / 64);

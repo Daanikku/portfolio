@@ -1,38 +1,17 @@
 import { OGImageRoute } from 'astro-og-canvas';
 import { locales, t } from '../../i18n';
-import { getProjects } from '../../lib/content';
 import { site } from '../../site';
 
-// One 1200×630 PNG per page and locale, at the path `ogImagePath()` gives BaseLayout:
-// `/og/en.png`, `/og/es/projects/<key>.png`, …
+// One 1200×630 PNG per locale, for its home (BaseLayout): `/og/en.png`, `/og/es.png`.
 type Card = { title: string; description: string; kicker: string };
 const pages: Record<string, Card> = {};
 
 for (const locale of locales) {
-  const kicker = `${site.handle}@portfolio:~/${locale}`;
   pages[locale] = {
     title: t(locale, 'meta.title'),
     description: t(locale, 'meta.description'),
-    kicker,
+    kicker: `${site.handle}@portfolio:~/${locale}`,
   };
-  pages[`${locale}/about`] = {
-    title: `${t(locale, 'about.title')} — ${site.name}`,
-    description: t(locale, 'meta.description'),
-    kicker: `${kicker}/about`,
-  };
-  pages[`${locale}/projects`] = {
-    title: t(locale, 'projects.title'),
-    description: t(locale, 'projects.lede'),
-    kicker: `${kicker}/projects`,
-  };
-  for (const item of await getProjects(locale)) {
-    const { title, summary } = item.entry.data;
-    pages[`${locale}/projects/${item.key}`] = {
-      title,
-      description: summary,
-      kicker: `${kicker}/projects/${item.key}`,
-    };
-  }
 }
 
 // Tokens from docs/mockups/DECISION.md ("Inicio v2").

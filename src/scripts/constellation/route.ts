@@ -57,7 +57,7 @@ export function routeOfLink(
   return null;
 }
 
-/** A standalone page that holds a route's full text, and the anchor inside it. */
+/** The text page that holds a route's text, and the section of it that is the route's. */
 export type Page = { url: string; anchor?: string };
 
 /**
@@ -82,4 +82,47 @@ export function pageFor(
   if (!href?.startsWith('/')) return null;
   const [url = href, anchor] = href.split('#');
   return anchor ? { url, anchor } : { url };
+}
+
+/** The window a text page opens, as addresses: `to`, unless its anchor or `?tool=` names another. */
+export type WindowMap = {
+  to: string;
+  anchors?: Record<string, string>;
+  tools?: Record<string, string>;
+};
+
+/**
+ * Where a text page (TextLayout.astro) sends whoever can see the universe. It is worked out at
+ * build time: the script that reads it runs before first paint and can import nothing.
+ */
+export function windowMap(
+  page: 'about' | 'projects' | { project: string },
+  base: string,
+  tools: readonly { id: string; label: string }[],
+): WindowMap {
+  const at = (r: Route) => base + toHash(r);
+  if (page === 'about')
+    return {
+      to: at({ sec: 'about' }),
+      anchors: { '#experience': at({ sec: 'experience' }), '#stack': at({ sec: 'stack' }) },
+    };
+  if (page === 'projects')
+    return {
+      to: at({ sec: 'projects' }),
+      tools: Object.fromEntries(tools.map((t) => [t.id, at({ sec: 'stack', sys: t.label })])),
+    };
+  return { to: at({ sec: 'projects', sys: page.project }) };
+}
+
+/** The other way round: the text to read when a route's window cannot open (no WebGL). */
+export function textUrlFor(
+  r: Route,
+  hrefs: Record<SectionId, string>,
+  base: string,
+  projects: readonly string[],
+): string | null {
+  const page = pageFor(r, hrefs, base, projects);
+  if (page) return page.anchor ? `${page.url}#${page.anchor}` : page.url;
+  const href = hrefs[r.sec];
+  return href?.startsWith('/') ? href : null;
 }

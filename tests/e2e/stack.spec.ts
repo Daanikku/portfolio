@@ -3,21 +3,8 @@ import { expect, test } from '@playwright/test';
 // Tool chips link the stack to the projects that use it (src/scripts/tool-filter.ts).
 // crispness-model (python, scikit-learn…) and agent-harness (typescript, mcp…) both render.
 
-test('?tool= dims the projects that do not use the tool, and the chip clears it', async ({
-  page,
-}) => {
-  await page.goto('/en/projects/?tool=scikit-learn');
-  const bar = page.locator('[data-tool-filter]');
-  await expect(bar).toBeVisible();
-  await expect(bar).toContainText('scikit-learn');
-  const rows = page.locator('.index li');
-  await expect(rows.filter({ hasText: 'Crispness Model' })).not.toHaveClass(/\boff\b/);
-  await expect(rows.filter({ hasText: 'Snake Pixel Art' })).toHaveClass(/\boff\b/);
-  await bar.locator('a').click();
-  await expect(bar).toBeHidden();
-  await expect(page.locator('.index li.off')).toHaveCount(0);
-  expect(new URL(page.url()).search).toBe('');
-});
+// Without this flag the pages would open their window (text-pages.spec.ts).
+test.beforeEach(({ page }) => page.addInitScript(() => sessionStorage.setItem('no-gl', '1')));
 
 test('a project row opens its summary and tools on hover', async ({ page }) => {
   await page.goto('/en/projects/');
@@ -64,7 +51,7 @@ test.describe('without JS', () => {
       '/en/projects/?tool=scikit-learn',
     );
     await page.goto('/en/projects/?tool=scikit-learn');
-    await expect(page.locator('[data-tool-filter]')).toBeHidden();
-    await expect(page.locator('.index li.off')).toHaveCount(0);
+    await expect(page.locator('.index > li').first()).toBeVisible();
+    await expect(page.locator('.index > li', { hasText: 'Snake Pixel Art' })).toBeVisible();
   });
 });

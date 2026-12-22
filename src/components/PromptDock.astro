@@ -3,6 +3,7 @@
 // so without JS the header nav is the only navigation and nothing is covered.
 import { type Locale, localizePath, t, type UIKey } from '../i18n';
 import type { LocalizedEntry } from '../lib/content';
+import { type Route, toHash } from '../scripts/constellation/route';
 import { cvPath, site } from '../site';
 
 type Props = {
@@ -13,22 +14,26 @@ type Props = {
 const { locale, projects, alternates } = Astro.props;
 
 const other: Locale = locale === 'en' ? 'es' : 'en';
-type Cmd = { cmd: string; desc: string; href?: string; action?: string };
-const nav = (cmd: string, key: UIKey, path: string): Cmd => ({
+/** `route`: the window the command travels to; `href`, its text, is for whoever has no WebGL. */
+type Cmd = { cmd: string; desc: string; href?: string; route?: string; action?: string };
+const home = localizePath('/', locale);
+const nav = (cmd: string, key: UIKey, path: string, route?: Route): Cmd => ({
   cmd,
   desc: t(locale, key),
   href: localizePath(path, locale),
+  route: route && home + toHash(route),
 });
 const commands: Cmd[] = [
   { cmd: '/help', desc: t(locale, 'dock.cmd.help'), action: 'help' },
   nav('/home', 'dock.cmd.home', '/'),
-  nav('/work', 'dock.cmd.work', '/projects'),
+  nav('/work', 'dock.cmd.work', '/projects', { sec: 'projects' }),
   ...projects.map((p) => ({
     cmd: `/${p.key}`,
     desc: p.entry.data.title,
     href: localizePath(`/projects/${p.key}`, locale),
+    route: home + toHash({ sec: 'projects', sys: p.key }),
   })),
-  nav('/about', 'dock.cmd.about', '/about'),
+  nav('/about', 'dock.cmd.about', '/about', { sec: 'about' }),
   { cmd: '/cv', desc: t(locale, 'dock.cmd.cv'), href: cvPath(locale) },
   {
     cmd: '/lang',
@@ -41,7 +46,7 @@ const commands: Cmd[] = [
 const config = {
   commands,
   email: site.email,
-  home: localizePath('/', locale),
+  home,
   text: {
     phase2: t(locale, 'dock.phase2'),
     copied: t(locale, 'dock.copied'),

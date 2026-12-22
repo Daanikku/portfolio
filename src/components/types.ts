@@ -1,6 +1,3 @@
-/** `result` is optional: leave it out when the section's lede already says it. */
-export type ToolCall = { name: string; args?: string; result?: string };
-
 export type TraceSpan = {
   name: string;
   depth: 1 | 2 | 3;

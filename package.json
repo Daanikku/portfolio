@@ -20,7 +20,6 @@
   },
   "dependencies": {
     "@astrojs/mdx": "^8.2.0",
-    "@astrojs/sitemap": "^3.7.8",
     "@tailwindcss/vite": "^4.3.5",
     "@vercel/analytics": "^2.0.1",
     "astro": "^7.5.1",

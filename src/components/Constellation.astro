@@ -361,3 +361,19 @@ const config = {
   const root = document.querySelector<HTMLElement>('[data-constellation]');
   if (root) bootConstellation(root);
 </script>
+
+<script is:inline>
+  // The script above never ran (it did not load): show the plain links, and send whoever came
+  // from a text page (TextLayout.astro) back to it.
+  addEventListener('load', () => {
+    if (document.querySelector('[data-constellation]').dataset.boot) return;
+    document.documentElement.classList.add('no-gl');
+    for (const a of document.querySelectorAll('header.bar a[data-page]'))
+      a.setAttribute('href', a.dataset.page);
+    try {
+      sessionStorage.setItem('no-gl', '1');
+      const text = sessionStorage.getItem(`text:${location.pathname}${location.hash}`);
+      if (text) location.replace(text);
+    } catch {}
+  });
+</script>

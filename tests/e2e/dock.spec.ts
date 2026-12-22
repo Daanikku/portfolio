@@ -39,16 +39,27 @@ test('typing / opens the command listbox; arrows move the active option; Enter r
   const active = await box.getAttribute('aria-activedescendant');
   await expect(page.locator(`#${active}`)).toContainText('/about');
   await box.press('Enter');
-  await expect(page).toHaveURL(/\/en\/about\/$/);
+  await expect(page).toHaveURL(/\/en\/#about$/, { timeout: 15_000 });
 });
 
+const opened = (page: import('@playwright/test').Page) =>
+  expect(page.locator('dialog[data-reader]')).toBeVisible({ timeout: 15_000 });
+
 for (const locale of ['en', 'es'] as const) {
-  test(`/about + Enter on /${locale}/ goes to /${locale}/about/`, async ({ page }) => {
+  test(`/about + Enter on /${locale}/ travels to its window, without a page load`, async ({
+    page,
+  }) => {
     await page.goto(`/${locale}/`);
+    await expect(page.locator('.hero')).toHaveAttribute('data-ready', 'true', { timeout: 10_000 });
+    await page.evaluate(() => {
+      (window as unknown as { stay: number }).stay = 1;
+    });
     const box = input(page);
     await box.fill('/about');
     await box.press('Enter');
-    await expect(page).toHaveURL(new RegExp(`/${locale}/about/$`));
+    await expect(page).toHaveURL(new RegExp(`/${locale}/#about$`), { timeout: 15_000 });
+    await opened(page);
+    expect(await page.evaluate(() => (window as unknown as { stay?: number }).stay)).toBe(1);
   });
 }
 
@@ -57,15 +68,28 @@ test('/<project-slug> opens the case study', async ({ page }) => {
   const box = input(page);
   await box.fill('/crispness-model');
   await box.press('Enter');
-  await expect(page).toHaveURL(/\/es\/projects\/crispness-model\/$/);
+  await expect(page).toHaveURL(/\/es\/#projects\/crispness-model$/, { timeout: 15_000 });
+  await opened(page);
+});
+
+test('without WebGL a command goes to the text', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto('/en/');
+  await expect(page.locator('html.no-gl')).toBeAttached();
+  const box = input(page);
+  await box.fill('/about');
+  await box.press('Enter');
+  await expect(page).toHaveURL(/\/en\/about\/$/);
 });
 
 test('/lang switches to the same page in the other locale', async ({ page }) => {
-  await page.goto('/en/about/');
+  await page.goto('/en/');
   const box = input(page);
   await box.fill('/lang');
   await box.press('Enter');
-  await expect(page).toHaveURL(/\/es\/about\/$/);
+  await expect(page).toHaveURL(/\/es\/$/);
 });
 
 test('free text gets the no-answers-yet reply in the polite live region', async ({ page }) => {
@@ -115,7 +139,7 @@ test.describe('mobile', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test('the dock does not cover the last line of the footer', async ({ page }) => {
-    await page.goto('/en/about/');
+    await page.goto('/fr/');
     await expect(page.locator('[data-dock]')).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.waitForTimeout(300);

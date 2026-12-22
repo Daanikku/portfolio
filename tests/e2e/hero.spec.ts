@@ -1056,36 +1056,43 @@ test.describe('reader window', () => {
     await expect(hero).toHaveAttribute('data-land', 'panel');
   });
 
-  test('a section that opens at its anchor opens with its porthole open', async ({ page }) => {
-    await page.goto('/en/#experience');
+  for (const [sec, other] of [
+    ['experience', 'stack'],
+    ['stack', 'experience'],
+  ] as const) {
+    test(`the ${sec} window holds its own section alone, from the top`, async ({ page }) => {
+      await page.goto(`/en/#${sec}`);
+      const reader = page.locator('dialog[data-reader]');
+      const body = reader.locator('[data-reader-body]');
+      const port = reader.locator('[data-reader-port]');
+      const alone = async () => {
+        await expect(reader).toBeVisible({ timeout: 10000 });
+        await expect(body.locator(`#r-${sec}`)).toBeAttached();
+        await expect(body.locator(`#r-${other}, h1, .prose-plain`)).toHaveCount(0);
+        expect(await body.evaluate((b) => b.scrollTop)).toBe(0);
+        await expect.poll(async () => (await port.boundingBox())?.height ?? 0).toBeGreaterThan(150);
+      };
+      await alone();
+      // reading on closes the porthole
+      await body.evaluate((b) => b.scrollBy(0, 400));
+      await expect.poll(async () => (await port.boundingBox())?.height ?? 0).toBeLessThan(100);
+      // opened a second time, it is the same
+      await page.keyboard.press('Escape');
+      await expect(reader).toBeHidden();
+      await page.locator(`#p-${sec} a.go`).click();
+      await alone();
+    });
+  }
+
+  test('a window has no way to a full page, not even when its text fails to load', async ({
+    page,
+  }) => {
+    await page.route('**/en/projects/', (r) => r.abort());
+    await page.goto('/en/#projects');
     const reader = page.locator('dialog[data-reader]');
     await expect(reader).toBeVisible({ timeout: 10000 });
-    await expect(reader.locator('#r-experience')).toBeAttached();
-    await expect(reader.locator('[data-port-title]')).toHaveText('Experience');
-    const port = reader.locator('[data-reader-port]');
-    await expect.poll(async () => (await port.boundingBox())?.height ?? 0).toBeGreaterThan(150);
-    // the anchor sits at the top of the text, under the porthole
-    const off = await reader
-      .locator('#r-experience')
-      .evaluate(
-        (el) =>
-          el.getBoundingClientRect().top -
-          (el.closest('[data-reader-body]') as HTMLElement).getBoundingClientRect().top,
-      );
-    expect(off).toBeGreaterThanOrEqual(0);
-    expect(off).toBeLessThan(80);
-    // and reading on from there closes it
-    await reader.locator('[data-reader-body]').evaluate((b) => b.scrollBy(0, 400));
-    await expect.poll(async () => (await port.boundingBox())?.height ?? 0).toBeLessThan(100);
-    // opened a second time, it is at its anchor again
-    await page.keyboard.press('Escape');
-    await expect(reader).toBeHidden();
-    await page.locator('#p-experience a.go').click();
-    await expect(reader).toBeVisible();
-    await expect(reader.locator('#r-experience')).toBeAttached();
-    await expect
-      .poll(() => reader.locator('[data-reader-body]').evaluate((b) => b.scrollTop))
-      .toBeGreaterThan(100);
+    await expect(reader.locator('.rstatus')).toHaveText(/could not load/i);
+    await expect(reader.locator('[data-reader-page], .rstatus a')).toHaveCount(0);
   });
 
   test("a section's head names each arm, lights the one pointed at and holds still", async ({
@@ -1223,8 +1230,8 @@ test.describe('reader window', () => {
     await expect(reader.locator('[data-port-mark]')).toHaveCSS('opacity', '1');
   });
 
-  test('from a standalone page the header goes to the universe', async ({ page }) => {
-    await page.goto('/en/projects/');
+  test('from the 404 the header goes to the universe', async ({ page }) => {
+    await page.goto('/fr/');
     const about = page.locator('header nav a', { hasText: '/about' });
     await expect(about).toHaveAttribute('href', '/en/#about');
     await about.click();
@@ -1394,14 +1401,12 @@ test.describe('resilience', () => {
 
   test('section steps name the constellation they light', async ({ page }) => {
     const ids = ['about', 'experience', 'projects', 'stack', 'contact'];
-    for (const path of ['/en/projects/', '/en/about/', '/en/projects/crispness-model/']) {
-      await page.goto(path);
-      const nodes = await page
-        .locator('[data-node]')
-        .evaluateAll((els) => els.map((el) => el.getAttribute('data-node')));
-      expect(nodes.length).toBeGreaterThan(0);
-      for (const node of nodes) expect(ids).toContain(node);
-    }
+    await page.goto('/fr/');
+    const nodes = await page
+      .locator('[data-node]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-node')));
+    expect(nodes.length).toBeGreaterThan(0);
+    for (const node of nodes) expect(ids).toContain(node);
   });
 });
 

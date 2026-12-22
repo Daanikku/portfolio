@@ -1184,13 +1184,9 @@ body.home {
   padding: 8px 0 56px;
   outline: none;
 }
-/* a page's own top spacing makes room for the site header; the window has none */
-.reader .rbody .page-top {
+/* the window's own top spacing, whatever the text has at its own address */
+.reader .rbody :is(.page-top, .text-part) {
   padding-top: 18px;
-}
-.reader .rbody section.block {
-  padding-bottom: 0;
-  border-bottom: 0;
 }
 .reader .rbody .sec-head {
   margin-top: 0;
@@ -1199,9 +1195,6 @@ body.home {
   padding: 32px var(--pad);
   color: var(--muted);
   font: var(--fs-sm) / 1.6 var(--font-mono);
-}
-.reader .rstatus a {
-  color: var(--accent);
 }
 /* A system's window (.port): its head is a porthole onto the live system, which the scene frames
    in it (docs/mockups/k-system-landing.html, C). The backdrop would dim the porthole too, so the
@@ -1385,6 +1378,7 @@ body.home {
 /* the porthole carries the name: the text's own title stays for screen readers only */
 .reader.port .rbody .case-head h1,
 .reader.port .rbody .sec-head h1.repeat,
+.reader.port .rbody .text-part > h2,
 .reader.port .rsys > .k:first-child,
 .reader.port .rsys h2 {
   position: absolute;
@@ -1598,9 +1592,6 @@ body.home {
     border: 0;
     border-radius: 0;
   }
-  .reader [data-reader-page] {
-    display: none;
-  }
 }
 @media (max-width: 1023px) {
   .js .hint:not(.home-view) {
@@ -1687,9 +1678,6 @@ body.home {
 /* the hero banner also scales with the viewport height so the copy never slides under the header */
 .banner.s-hero {
   --cell: clamp(5px, min(0.72vw, (100svh - 420px) / 42), 10px);
-}
-.banner.s-page {
-  --cell: clamp(4px, 0.54vw, 8px);
 }
 .banner.s-case {
   --cell: clamp(4px, 0.4vw, 5px);
@@ -1800,10 +1788,6 @@ body.home {
 }
 
 /* ---------- sections ---------- */
-section.block {
-  padding-block: clamp(56px, 8svh, 96px);
-  border-bottom: 1px solid var(--border);
-}
 main > .page-top {
   padding-top: clamp(var(--header-space, 84px), 10svh, 110px);
 }
@@ -1886,18 +1870,6 @@ main > .page-top {
 .chip:active {
   transform: translateY(1px);
 }
-.filter {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 18px;
-  font-size: var(--fs-xs);
-  color: var(--dim);
-}
-.filter[hidden] {
-  display: none;
-}
-
 /* ---------- logos: a real mark on a quiet tile (Logo.astro); initials until it's in ---------- */
 .logo {
   --s: 32px;
@@ -2095,6 +2067,35 @@ main > .page-top {
   font: 400 var(--fs-sm) / 1.6 var(--font-sans);
 }
 
+/* ---------- a window's text at its own address (TextLayout.astro) ---------- */
+.text-home {
+  display: block;
+  padding-top: 24px;
+  font: 400 var(--fs-sm) / 1.4 var(--font-mono);
+  color: var(--accent);
+}
+.text-page {
+  padding-bottom: 72px;
+}
+.text-page main > .page-top {
+  padding-top: 24px;
+}
+.text-page h1 {
+  font: 700 clamp(32px, 6vw, 56px) / 1 var(--display);
+  font-stretch: 75%;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.text-page .sec-head {
+  flex-wrap: wrap;
+}
+.text-page .text-part {
+  margin-top: 56px;
+}
+.text-page .text-part > h2 {
+  margin-bottom: 14px;
+}
+
 /* ---------- project index ---------- */
 .index {
   list-style: none;
@@ -2140,9 +2141,6 @@ main > .page-top {
   transition:
     opacity 0.3s,
     background 0.3s;
-}
-.index li.off {
-  opacity: 0.18;
 }
 /* the row's detail: collapsed until hover or focus (always open on touch screens) */
 .index .x {
@@ -2190,41 +2188,6 @@ main > .page-top {
 }
 .index > li:hover > a .arrow {
   transform: translateX(6px);
-}
-.peek {
-  position: fixed;
-  z-index: 8;
-  pointer-events: none;
-  width: 300px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  padding: 14px;
-  opacity: 0;
-  transform: translate(24px, -50%) scale(0.96);
-  transition:
-    opacity 0.2s,
-    transform 0.2s;
-  font-size: var(--fs-xs);
-  left: 0;
-  top: 0;
-}
-.peek.on {
-  opacity: 1;
-  transform: translate(24px, -50%) scale(1);
-}
-.peek .hd {
-  color: var(--muted);
-  margin-bottom: 10px;
-  display: flex;
-  justify-content: space-between;
-}
-.peek .span {
-  height: 12px;
-  margin: 5px 0;
-  background: var(--grey);
-}
-.peek .span.a {
-  background: var(--accent-fill);
 }
 .empty {
   color: var(--muted);
@@ -2539,12 +2502,6 @@ main > .page-top {
 .prose-plain p {
   margin: 0 0 1.1em;
 }
-.cols {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(28px, 3vw, 48px);
-  margin-top: 36px;
-}
 .list {
   list-style: none;
   margin: 0;
@@ -2655,8 +2612,7 @@ footer.site .row2 a:hover {
   .index .m {
     grid-column: 2;
   }
-  .case,
-  .cols {
+  .case {
     grid-template-columns: minmax(0, 1fr);
   }
   .wf {
@@ -2839,7 +2795,7 @@ body:not(.home) .dock {
   }
 }
 
-/* The home reader groups all three topics. The standalone page carries the full CV. The section's
+/* The home reader groups all three topics. The text page (/about/) carries the full CV. The section's
    window and its topics' share one head and one start line: the columns under it hold the three
    summaries and, with a topic open, shrink to the names that switch between them
    (docs/mockups/bb-about-nav.html, C). */

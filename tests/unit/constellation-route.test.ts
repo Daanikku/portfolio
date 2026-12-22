@@ -3,9 +3,12 @@ import type { SectionId } from '../../src/components/types';
 import {
   pageFor,
   parseHash,
+  type Route,
   routeOfLink,
   sameRoute,
+  textUrlFor,
   toHash,
+  windowMap,
 } from '../../src/scripts/constellation/route';
 
 const HREFS: Record<SectionId, string> = {
@@ -77,7 +80,7 @@ describe('routeOfLink', () => {
 });
 
 describe('pageFor', () => {
-  it('maps sections to their standalone page and anchor', () => {
+  it('maps sections to their text page and anchor', () => {
     expect(pageFor({ sec: 'about' }, HREFS, '/en/', PROJECTS)).toBeNull();
     expect(pageFor({ sec: 'stack' }, HREFS, '/en/', PROJECTS)).toEqual({
       url: '/en/about/',
@@ -98,5 +101,33 @@ describe('pageFor', () => {
     expect(pageFor({ sec: 'contact' }, HREFS, '/en/', PROJECTS)).toBeNull();
     expect(pageFor({ sec: 'stack', sys: 'python' }, HREFS, '/en/', PROJECTS)).toBeNull();
     expect(pageFor({ sec: 'projects', sys: 'best RMSE 0.12' }, HREFS, '/en/', PROJECTS)).toBeNull();
+  });
+});
+
+describe('windowMap', () => {
+  const tools = [{ id: 'cs', label: 'c#' }];
+
+  it('sends each text page to its window', () => {
+    expect(windowMap('about', '/en/', tools)).toEqual({
+      to: '/en/#about',
+      anchors: { '#experience': '/en/#experience', '#stack': '/en/#stack' },
+    });
+    expect(windowMap('projects', '/en/', tools)).toEqual({
+      to: '/en/#projects',
+      tools: { cs: '/en/#stack/c%23' },
+    });
+    expect(windowMap({ project: 'heim' }, '/es/', tools)).toEqual({ to: '/es/#projects/heim' });
+  });
+});
+
+describe('textUrlFor', () => {
+  const at = (r: Route) => textUrlFor(r, HREFS, '/en/', PROJECTS);
+
+  it('gives the text behind a route', () => {
+    expect(at({ sec: 'about', sys: 'my profile' })).toBe('/en/about/');
+    expect(at({ sec: 'experience' })).toBe('/en/about/#experience');
+    expect(at({ sec: 'stack', sys: 'python' })).toBe('/en/about/#stack');
+    expect(at({ sec: 'projects', sys: 'heim' })).toBe('/en/projects/heim/');
+    expect(at({ sec: 'contact' })).toBeNull();
   });
 });

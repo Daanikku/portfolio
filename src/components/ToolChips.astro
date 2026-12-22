@@ -1,7 +1,7 @@
 ---
-// A row of tool chips, each with the tool's logo. Each chip is a link to the projects that use
-// the tool (`/projects?tool=<id>`), so it works without JS; src/scripts/tool-filter.ts adds the
-// hover highlight across the page. `tiles`: a grid of bigger logo tiles (the about page).
+// A row of tool chips, each with the tool's logo. Each chip links to the tool's window
+// (`/projects?tool=<id>`, see `windowMap` in route.ts; the project list without WebGL);
+// src/scripts/tool-filter.ts adds the hover highlight across the page. `tiles`: a grid of bigger logo tiles (the about page).
 import { toolIcon } from '../data/stack';
 import { type Locale, localizePath } from '../i18n';
 import Logo from './Logo.astro';

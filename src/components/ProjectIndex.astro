@@ -1,5 +1,4 @@
 ---
-import type { CollectionEntry } from 'astro:content';
 import { toolId } from '../data/stack';
 import { type Locale, localizePath, t } from '../i18n';
 import type { LocalizedEntry } from '../lib/content';
@@ -9,20 +8,18 @@ type Props = { locale: Locale; projects: LocalizedEntry<'projects'>[] };
 const { locale, projects } = Astro.props;
 
 const chips = (stack: string[]) => stack.map((v) => ({ id: toolId(v), label: v }));
-const peekData = (data: CollectionEntry<'projects'>['data']) =>
-  data.trace ? JSON.stringify(data.trace) : undefined;
 ---
 
 {
   projects.length === 0 ? (
-    <p class="empty" data-step>
+    <p class="empty">
       {t(locale, 'projects.empty')}
     </p>
   ) : (
     <ul class="index">
       {projects.map(({ entry, key, locale: entryLocale }, i) => (
-        <li data-step data-tools={entry.data.stack.map(toolId).join(' ')}>
-          <a href={localizePath(`/projects/${key}`, locale)} data-peek={peekData(entry.data)}>
+        <li data-tools={entry.data.stack.map(toolId).join(' ')}>
+          <a href={localizePath(`/projects/${key}`, locale)}>
             <span class="n">{String(i + 1).padStart(3, '0')}</span>
             <span class="t" lang={entryLocale}>
               {entry.data.title}
@@ -57,11 +54,3 @@ const peekData = (data: CollectionEntry<'projects'>['data']) =>
     </ul>
   )
 }
-<div class="peek" aria-hidden="true" data-peek-card>
-  <div class="hd"><span data-peek-label></span><span data-peek-ms></span></div>
-  <div data-peek-spans></div>
-</div>
-
-<script>
-  import '../scripts/peek';
-</script>
