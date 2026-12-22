@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 // The home hero: a universe of galaxies around the name (docs/mockups/i-universe.html).
 
@@ -752,6 +752,70 @@ for (const [width, height] of [
     expect(await cut()).toBe(false);
   });
 }
+
+// Hinted letters do not scale evenly, so a name that fits at one size may not at another: these
+// two are the ones that broke where their size was worked out from their width at the biggest.
+/** How many lines the name takes in the window's head, and how far its top is under the head's. */
+const nameIn = (reader: Locator) =>
+  reader.locator('[data-port-title]').evaluate((title) => {
+    const { top, height } = title.getBoundingClientRect();
+    const port = (title.parentElement as HTMLElement).getBoundingClientRect();
+    const line = Number.parseFloat(getComputedStyle(title).lineHeight);
+    return { lines: Math.round(height / line), inside: top >= port.top };
+  });
+
+test('reading closes a long name onto one line of the head', async ({ page }) => {
+  await page.setViewportSize({ width: 428, height: 480 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const label = 'Software engineering semi junior · Home Power Colombia';
+  await page.goto(`/en/#experience/${encodeURIComponent(label)}`);
+  const reader = page.locator('dialog[data-reader]');
+  await expect(reader).toBeVisible({ timeout: 15_000 });
+  await reader.locator('[data-reader-body]').evaluate((b) => b.scrollBy(0, 400));
+  await expect(reader.locator('[data-reader-port]')).toHaveCSS('height', '64px');
+  expect(await nameIn(reader)).toEqual({ lines: 1, inside: true });
+});
+
+test('a name sized for one line stays on it in a narrow head', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`/en/#experience/${encodeURIComponent('Google AI Essentials · Google')}`);
+  const reader = page.locator('dialog[data-reader]');
+  await expect(reader).toBeVisible({ timeout: 15_000 });
+  expect(await nameIn(reader)).toEqual({ lines: 1, inside: true });
+});
+
+test('a name on one line stays on it while reading closes the head', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`/es/#about/${encodeURIComponent('objetivos profesionales')}`);
+  const reader = page.locator('dialog[data-reader]');
+  await expect(reader).toBeVisible({ timeout: 15_000 });
+  expect(await nameIn(reader)).toEqual({ lines: 1, inside: true });
+  // most of the way: the head closes over 200px of reading
+  await reader.locator('[data-reader-body]').evaluate((b) => b.scrollBy(0, 170));
+  await expect(reader).toHaveCSS('--k', '0.850');
+  expect(await nameIn(reader)).toEqual({ lines: 1, inside: true });
+});
+
+test('a name on two lines is never cut on its way to one', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const label = 'Semi Junior de ingeniería de software · Home Power Colombia';
+  await page.goto(`/es/#experience/${encodeURIComponent(label)}`);
+  const reader = page.locator('dialog[data-reader]');
+  await expect(reader).toBeVisible({ timeout: 15_000 });
+  expect((await nameIn(reader)).lines).toBe(2);
+  // closed by hand, a step at a time: the text is too short to scroll all the way
+  const cut = await reader.evaluate((d) => {
+    const top = (sel: string) => (d.querySelector(sel) as HTMLElement).getBoundingClientRect().top;
+    return Array.from({ length: 51 }, (_, i) => i * 2).filter((k) => {
+      d.style.setProperty('--k', String(k / 100));
+      return top('[data-port-title]') < top('[data-reader-port]');
+    });
+  });
+  expect(cut).toEqual([]);
+});
 
 test("a link to a category's only system climbs back to the categories", async ({ page }) => {
   await page.goto(`/es/#experience/${encodeURIComponent(DEGREE)}`);

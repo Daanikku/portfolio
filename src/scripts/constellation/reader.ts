@@ -213,6 +213,7 @@ export function createReader(
   function fitTitle() {
     const css = dialog.style;
     for (const p of ['--ts', '--tc', '--ph', '--th']) css.removeProperty(p);
+    titleEl.style.whiteSpace = '';
     if (!dialog.open || !dialog.classList.contains('sys')) return;
     // measured open, however far reading has closed it
     css.setProperty('--k', '0');
@@ -223,11 +224,23 @@ export function createReader(
     titleEl.style.whiteSpace = 'nowrap';
     const text = document.createRange();
     text.selectNodeContents(titleEl);
+    const widthAt = (px: number) => {
+      css.setProperty('--ts', `${px}px`);
+      return text.getBoundingClientRect().width;
+    };
     /** The name's width on one line, in ems. */
-    const ems = text.getBoundingClientRect().width / max || 1;
-    titleEl.style.whiteSpace = '';
+    const ems = widthAt(max) / max || 1;
+    /** The biggest size up to `top` at which the name takes one line of `room` px. It is measured,
+     * not worked out from `ems`: hinted letters do not scale evenly. */
+    const onOneLine = (top: number, room: number) => {
+      let px = Math.min(top, Math.floor(room / ems));
+      while (px > 14 && widthAt(px) > room) px--;
+      return px;
+    };
     // 1px of slack, so rounding never breaks a line that fits
-    let size = Math.min(max, Math.floor((width - 1) / ems));
+    let size = onOneLine(max, width - 1);
+    const closed = onOneLine(28, portEl.clientWidth - 2 * pad - 53);
+    titleEl.style.whiteSpace = '';
     if (size < max * 0.8) {
       const room = portEl.clientHeight * (phone ? 0.27 : 0.47);
       size = Math.min(max, Math.floor((2 * width) / ems));
@@ -238,8 +251,9 @@ export function createReader(
       }
     }
     css.setProperty('--ts', `${size}px`);
-    const closed = Math.floor((portEl.clientWidth - 2 * pad - 53) / ems);
-    css.setProperty('--tc', `${Math.max(14, Math.min(28, closed))}px`);
+    // on one line it stays on it while the head closes, whatever its letters round to on the way
+    if (titleEl.offsetHeight < size * 1.5) titleEl.style.whiteSpace = 'nowrap';
+    css.setProperty('--tc', `${Math.max(14, closed)}px`);
     css.setProperty('--ph', `${orgEl.scrollHeight}px`);
     css.setProperty('--th', `${titleEl.offsetHeight + orgEl.offsetHeight}px`);
     css.setProperty('--k', k.toFixed(3));

@@ -1349,15 +1349,18 @@ body.home {
 }
 .reader.sys .rport .pt {
   /* a long name takes two lines, never an ellipsis (reader.ts, fitTitle) */
-  max-width: calc(50% + var(--k, 0) * 50%);
+  /* --kt: it reaches its closed size a little before the head does, so two lines are one by the
+     time there is no height for both */
+  --kt: min(1, var(--k, 0) * 1.15);
+  max-width: calc(50% + var(--kt) * 50%);
   overflow: visible;
   white-space: normal;
   text-wrap: balance;
   font-size: calc(
     var(--ts, clamp(40px, 6.4vw, 72px)) *
-    (1 - var(--k, 0)) +
+    (1 - var(--kt)) +
     var(--tc, 28px) *
-    var(--k, 0)
+    var(--kt)
   );
   line-height: 1.04;
 }
