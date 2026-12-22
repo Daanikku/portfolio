@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AB · El viaje de la galaxia al sistema</title>
+<!-- Throwaway sketch: four ways to travel from a galaxy to a system and back, next to today's. The site's own scene, not production code. -->
+<style>
+@font-face{font-family:"JetBrains Mono";src:font(jetbrains-mono-latin.woff2) format("woff2");font-weight:100 800}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#07080b;color:#9aa3b0;font:12px/1.5 "JetBrains Mono",ui-monospace,monospace}
+body{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr)}
+.strip{background:#15181f;padding:6px 12px}
+.row{display:flex;gap:4px;align-items:center;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+button,select{font:inherit;color:inherit;background:none;border:0;height:32px;padding:0 11px;flex:none;cursor:pointer}
+button:hover,select:hover{color:#e9edf2}
+button[aria-pressed=true]{background:#e9edf2;color:#07080b}
+:focus-visible{outline:2px solid #c8f051;outline-offset:-2px}
+.gap{margin-left:auto}
+.edge{border:1px solid #3a4150}
+.main{background:#c8f051;color:#0a0b0e}.main:hover{color:#0a0b0e;background:#e6ff2e}
+select option{background:#15181f}
+p{margin:4px 11px 2px;min-height:18px}
+iframe{width:100%;height:100%;border:0;display:block}
+@media(max-width:767px){p{min-height:54px}.gap{margin-left:0}}
+</style>
+</head>
+<body>
+<div class="strip">
+  <div class="row" role="group" aria-label="Bocetos">
+    <button data-kind="0">0 · Hoy</button>
+    <button data-kind="1">1 · Inmersión</button>
+    <button data-kind="5">1A · Lente</button>
+    <button data-kind="6">1B · Onda</button>
+    <button data-kind="2">2 · Vuelo rasante</button>
+    <button data-kind="3">3 · Honda</button>
+    <button data-kind="4">4 · Traza</button>
+    <button class="main gap" data-play>Viajar / volver (R)</button>
+    <select class="edge" data-sys aria-label="Sistema de destino"></select>
+    <button class="edge" data-slow aria-pressed="false">Lento 0.3× (L)</button>
+  </div>
+  <p data-note></p>
+</div>
+<iframe title="El sitio con la transición elegida"></iframe>
+<script>
+const SITE = /* site */;
+const NOTES = [
+  'Ida 1.9 s, vuelta 1.5 s. La cámara casi no se mueve: es la galaxia la que se encoge.',
+  'Ida 1.1 s, vuelta 0.85 s. Caes en picada sobre una estrella del brazo, que crece hasta ser el sol del sistema.',
+  'Ida 1.35 s, vuelta 1.0 s. La cámara baja al disco, se inclina y recorre el brazo entre sus símbolos.',
+  'Ida 1.5 s, vuelta 0.9 s. Caes hacia el núcleo, lo rodeas y su gravedad te lanza al sistema. La vuelta es directa.',
+  'Ida 1.4 s, vuelta 1.0 s. Un pulso lima sale del núcleo por el brazo; la cámara lo acompaña hasta el sistema.',
+  'La Inmersión, con una lente: el espacio se curva alrededor de la estrella, se abre un anillo lima y lo atraviesas.',
+  'La Inmersión, con una onda: la estrella responde a tu clic y su onda levanta, enciende y cambia los símbolos.',
+];
+const q = new URLSearchParams(location.search);
+const $ = (s) => document.querySelector(s);
+const frame = $('iframe');
+window.abState = { kind: Number(q.get('v') ?? 1), speed: 1 };
+const ab = () => frame.contentWindow.ab;
+function setKind(n) {
+  abState.kind = n; if (ab()) ab().kind = n;
+  $('[data-note]').textContent = NOTES[n];
+  for (const b of document.querySelectorAll('[data-kind]')) b.setAttribute('aria-pressed', String(Number(b.dataset.kind) === n));
+}
+function setSlow(on) { abState.speed = on ? 0.3 : 1; if (ab()) ab().speed = abState.speed; $('[data-slow]').setAttribute('aria-pressed', String(on)); }
+const wait = (ok) => new Promise((r) => { const t = setInterval(() => { if (ok()) { clearInterval(t); r(); } }, 60); });
+let busy = false;
+/** To the system if the galaxy is in view, back to it if the window is open. */
+async function play() {
+  if (busy) return; busy = true;
+  try {
+    const a = ab();
+    if (a.level() === 2) a.leave();
+    else {
+      if (a.level() === 0) { a.enter('projects'); await wait(() => a.level() === 1); fill(); }
+      if (a.level() === 1) a.go($('[data-sys]').value);
+    }
+  } finally { busy = false; }
+}
+function fill() {
+  const names = ab().systems(), s = $('[data-sys]');
+  if (s.dataset.for === names.join()) return;
+  s.dataset.for = names.join();
+  s.replaceChildren(...names.map((n) => new Option(n)));
+}
+/** Picking a sketch plays it: from the galaxy at once, from a window after going back. */
+async function pick(n) {
+  if (busy) return;
+  if (ab().level() === 2) { ab().leave(); await wait(() => ab().level() === 1); }
+  setKind(n); play();
+}
+for (const b of document.querySelectorAll('[data-kind]')) b.addEventListener('click', () => pick(Number(b.dataset.kind)));
+$('[data-play]').addEventListener('click', play);
+$('[data-slow]').addEventListener('click', () => setSlow(abState.speed === 1));
+window.abKey = (e) => {
+  if (e.target?.matches?.('input,textarea,select') || e.metaKey || e.ctrlKey) return;
+  if (/^[0-4]$/.test(e.key)) pick(Number(e.key));
+  if (/^[ab]$/i.test(e.key)) pick(e.key.toLowerCase() === 'a' ? 5 : 6);
+  if (e.key.toLowerCase() === 'r') play();
+  if (e.key.toLowerCase() === 'l') setSlow(abState.speed === 1);
+};
+addEventListener('keydown', abKey);
+setKind(abState.kind);
+frame.srcdoc = SITE;
+(async () => {
+  await wait(() => ab()?.level?.() === 0);
+  if (!q.has('home')) { ab().enter('projects'); await wait(() => ab().level() === 1); }
+  setInterval(() => { try { if (ab().level() === 1) fill(); } catch {} }, 400);
+  document.documentElement.dataset.ready = 'true';
+})();
+</script>
+</body>
+</html>

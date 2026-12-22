@@ -514,6 +514,46 @@ test('Back during a flight between About systems ends in the galaxy, without a w
   await expect(page).toHaveURL(/\/en\/$/);
 });
 
+test('on a phone a flight between About systems shows its names whole and no panel', async ({
+  page,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/es/#about/mi%20enfoque');
+  const reader = page.locator('dialog[data-reader]');
+  const cols = reader.locator('.about-cols');
+  await expect(cols).toBeVisible({ timeout: 10000 });
+  await expect(reader).not.toHaveClass(/\bunfolding\b/);
+  // measured on every frame of the flight, from inside the page
+  await page.evaluate(() => {
+    const seen = { names: 0, cut: 0, panel: 0 };
+    Object.assign(window, { seen });
+    const panel = document.querySelector('#p-about') as HTMLElement;
+    const look = () => {
+      for (const el of document.querySelectorAll<HTMLElement>('.layer .passed')) {
+        if (Number(el.style.opacity) < 0.05) continue;
+        const { left, right } = el.getBoundingClientRect();
+        seen.names++;
+        if (left < 0 || right > innerWidth) seen.cut++;
+      }
+      if (!panel.hidden && panel.getBoundingClientRect().top < innerHeight - 1) seen.panel++;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  for (const topic of ['objetivos profesionales', 'mi perfil']) {
+    await cols.getByRole('link', { name: topic }).click();
+    await expect(reader.locator('[data-port-title]')).toHaveText(topic, { timeout: 15000 });
+    await expect(reader).toBeVisible({ timeout: 15000 });
+    await expect(reader).not.toHaveClass(/\bunfolding\b/);
+  }
+  const seen = await page.evaluate(
+    () => (window as unknown as { seen: Record<'names' | 'cut' | 'panel', number> }).seen,
+  );
+  expect(seen.names).toBeGreaterThan(0);
+  expect(seen).toMatchObject({ cut: 0, panel: 0 });
+});
+
 test('with reduced motion the About columns change the text and the window stays', async ({
   page,
 }) => {
