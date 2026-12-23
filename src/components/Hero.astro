@@ -7,7 +7,7 @@ type Props = { locale: Locale };
 const { locale } = Astro.props;
 ---
 
-<section class="hero" aria-labelledby="hero-h" data-hero>
-  <h1 id="hero-h" class="sr">{t(locale, 'hero.h1')}</h1>
+<section class="hero" aria-labelledby="hero-h">
+  <h1 id="hero-h" class="sr-only">{t(locale, 'hero.h1')}</h1>
   <Constellation locale={locale} />
 </section>

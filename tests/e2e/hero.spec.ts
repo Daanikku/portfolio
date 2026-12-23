@@ -1500,16 +1500,6 @@ test.describe('resilience', () => {
         .toBe(true);
     });
   }
-
-  test('section steps name the constellation they light', async ({ page }) => {
-    const ids = ['about', 'experience', 'projects', 'stack', 'contact'];
-    await page.goto('/fr/');
-    const nodes = await page
-      .locator('[data-node]')
-      .evaluateAll((els) => els.map((el) => el.getAttribute('data-node')));
-    expect(nodes.length).toBeGreaterThan(0);
-    for (const node of nodes) expect(ids).toContain(node);
-  });
 });
 
 test('the name is the centre: the largest type in the hero, and it reruns the intro', async ({

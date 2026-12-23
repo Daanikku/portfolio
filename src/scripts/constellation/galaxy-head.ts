@@ -95,7 +95,6 @@ export type GalaxyHead = {
   tick(show: number, k: number, time: number, arm: number, hot: number): void;
   /** The porthole on the canvas (px, from its bottom left). */
   frame(left: number, bottom: number, right: number, top: number): void;
-  dispose(): void;
 };
 
 export function createGalaxyHead(o: {
@@ -183,11 +182,5 @@ export function createGalaxyHead(o: {
       for (const { halo, opacity } of halos) halo.material.opacity = opacity * show * (1 - k * 0.8);
     },
     frame: (left, bottom, right, top) => own.uFrame.value.set(left, bottom, right, top),
-    dispose() {
-      map.dispose();
-      for (const { halo } of halos) halo.material.dispose();
-      stars.geometry.dispose();
-      spines.geometry.dispose();
-    },
   };
 }

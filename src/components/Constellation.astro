@@ -7,13 +7,12 @@ import { about, KINDS, orgIcon, type RoleKind, rolesByKind, splitRole } from '..
 import {
   ABOUT_TOPICS,
   AREA_ICONS,
-  ARMS,
   AROUND_MAX,
   type Arm,
   type Around,
   CATEGORISED,
+  CONTACT_ARMS,
   PROJECT_ICONS,
-  RESULTS,
   SECTIONS,
 } from '../data/constellation';
 import { AREAS, iconSrc, TOOLS, toolIcon, toolId, toolsIn } from '../data/stack';
@@ -41,7 +40,7 @@ const kinds = rolesByKind(copy.experience).map(({ kind, roles }) => ({
 }));
 const toolsOf = (stack: string[]) => stack.map(toolId);
 
-// the galaxies' arms: the site's own data where it has it, the sample arms otherwise
+// the galaxies' arms, from the site's own data
 const topics = ABOUT_TOPICS.map(({ label, icon, summary }) => ({
   label: t(locale, `hero.about.${label}`),
   icon,
@@ -52,28 +51,26 @@ const hasHarness = all.some(({ key }) => key === 'agent-harness');
 const galaxies: Record<SectionId, Arm[]> = {
   about: topics.map(({ label }) => ({ name: label, items: [{ label }] })),
   experience: kinds.map((g) => ({ name: g.name, items: g.roles.map(([label]) => ({ label })) })),
-  projects: all.length
-    ? all.map(({ key, entry }) => ({
-        name: key,
-        items: [
-          { label: key, id: key },
-          ...(entry.data.metric
-            ? [{ label: `${entry.data.metric.label} ${entry.data.metric.value}` }]
-            : []),
-        ],
-      }))
-    : ARMS.projects,
+  projects: all.map(({ key, entry }) => ({
+    name: key,
+    items: [
+      { label: key, id: key },
+      ...(entry.data.metric
+        ? [{ label: `${entry.data.metric.label} ${entry.data.metric.value}` }]
+        : []),
+    ],
+  })),
   stack: AREAS.map((a) => ({
     name: t(locale, `area.${a}`),
     items: toolsIn(a).map((t) => ({ label: t.label, id: t.id })),
   })),
-  contact: ARMS.contact.map((arm, i) => ({
+  contact: CONTACT_ARMS.map((arm, i) => ({
     ...arm,
     name: t(locale, i === 0 ? 'hero.arm.direct' : 'hero.arm.profiles'),
   })),
 };
 /** What stands round each galaxy on the home while it is pointed at. */
-const projectIcon = (key: string, stack: string[] = []) =>
+const projectIcon = (key: string, stack: string[]) =>
   PROJECT_ICONS[key] ? iconSrc(PROJECT_ICONS[key]) : stack.map(toolIcon).find(Boolean);
 const around: Record<SectionId, Around[]> = {
   about: topics.map(({ label, icon }) => ({ label, icon: iconSrc(icon) })),
@@ -81,19 +78,11 @@ const around: Record<SectionId, Around[]> = {
   experience: kinds.flatMap(({ name, roles: [latest] }) =>
     latest ? [{ label: name, icon: orgIcon(latest[3]), mark: latest[3].mark }] : [],
   ),
-  projects: all.length
-    ? all.map(({ key, entry }) => ({
-        label: key,
-        icon: projectIcon(key, entry.data.stack),
-        mark: key.slice(0, 2),
-      }))
-    : ARMS.projects.flatMap((arm) =>
-        arm.items.map(({ label }) => ({
-          label,
-          icon: projectIcon(label),
-          mark: label.slice(0, 2),
-        })),
-      ),
+  projects: all.map(({ key, entry }) => ({
+    label: key,
+    icon: projectIcon(key, entry.data.stack),
+    mark: key.slice(0, 2),
+  })),
   stack: AREAS.map((a) => ({ label: t(locale, `area.${a}`), icon: iconSrc(AREA_ICONS[a]) })),
   contact: [
     { label: t(locale, 'cta.email'), icon: iconSrc('mail') },
@@ -123,7 +112,6 @@ const config = {
   names: SECTIONS.map((s) => t(locale, `hero.sec.${s.id}`)),
   heads,
   aboutRole: `${t(locale, 'hero.about.software')} · ${t(locale, 'hero.about.applied')}`,
-  results: RESULTS,
   galaxies,
   categorised: CATEGORISED,
   uses: Object.fromEntries(all.map((p) => [p.key, toolsOf(p.entry.data.stack)])),

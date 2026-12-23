@@ -12,30 +12,6 @@
     "markUrl": "https://aws.amazon.com/"
   },
   {
-    "file": "bash.svg",
-    "icon": "logos:bash-icon",
-    "name": "Bash",
-    "kind": "colour",
-    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
-    "author": "Gil Barbara",
-    "licence": "CC0-1.0",
-    "url": "https://github.com/gilbarbara/logos",
-    "trademark": true,
-    "markUrl": "https://www.gnu.org/software/bash/"
-  },
-  {
-    "file": "c-sharp.svg",
-    "icon": "logos:c-sharp",
-    "name": "C Sharp",
-    "kind": "colour",
-    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
-    "author": "Gil Barbara",
-    "licence": "CC0-1.0",
-    "url": "https://github.com/gilbarbara/logos",
-    "trademark": true,
-    "markUrl": "https://csharp.net/"
-  },
-  {
     "file": "git.svg",
     "icon": "logos:git-icon",
     "name": "Git",
@@ -82,18 +58,6 @@
     "url": "https://github.com/gilbarbara/logos",
     "trademark": true,
     "markUrl": "https://en.wikipedia.org/wiki/Tux_(mascot)"
-  },
-  {
-    "file": "matplotlib-icon.svg",
-    "icon": "logos:matplotlib-icon",
-    "name": "Matplotlib",
-    "kind": "colour",
-    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
-    "author": "Gil Barbara",
-    "licence": "CC0-1.0",
-    "url": "https://github.com/gilbarbara/logos",
-    "trademark": true,
-    "markUrl": "https://matplotlib.org/"
   },
   {
     "file": "mcp.svg",
@@ -178,18 +142,6 @@
     "url": "https://github.com/simple-icons/simple-icons",
     "trademark": true,
     "colour": "one-colour fallback in the brand hex"
-  },
-  {
-    "file": "typescript.svg",
-    "icon": "logos:typescript-icon",
-    "name": "Typescript",
-    "kind": "colour",
-    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
-    "author": "Gil Barbara",
-    "licence": "CC0-1.0",
-    "url": "https://github.com/gilbarbara/logos",
-    "trademark": true,
-    "markUrl": "https://www.typescriptlang.org/"
   },
   {
     "file": "bot.svg",
@@ -283,17 +235,6 @@
     "trademark": false
   },
   {
-    "file": "graduation-cap.svg",
-    "icon": "ui:graduation-cap",
-    "name": "Graduation Cap",
-    "kind": "line",
-    "source": "lucide-static@0.460.0",
-    "author": "Lucide Contributors",
-    "licence": "ISC",
-    "url": "https://github.com/lucide-icons/lucide",
-    "trademark": false
-  },
-  {
     "file": "network.svg",
     "icon": "ui:network",
     "name": "Network",
@@ -315,7 +256,7 @@
     "url": "https://github.com/gilbarbara/logos",
     "trademark": true,
     "markUrl": "https://csharp.net/",
-    "derived": "c-sharp.svg: one colour, its white details cut out as holes"
+    "derived": "the colour icon in one colour, its white details cut out as holes"
   },
   {
     "file": "matplotlib-mono.svg",
@@ -328,7 +269,7 @@
     "url": "https://github.com/gilbarbara/logos",
     "trademark": true,
     "markUrl": "https://matplotlib.org/",
-    "derived": "matplotlib-icon.svg: one colour, its white details cut out as holes"
+    "derived": "the colour icon in one colour, its white details cut out as holes"
   },
   {
     "file": "bash-mono.svg",

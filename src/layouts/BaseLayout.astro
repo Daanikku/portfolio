@@ -1,6 +1,7 @@
 ---
 import Analytics from '@vercel/analytics/astro';
 import Footer from '../components/Footer.astro';
+import HeadAssets from '../components/HeadAssets.astro';
 import Header from '../components/Header.astro';
 import PromptDock from '../components/PromptDock.astro';
 import { type Locale, locales, switchLocalePath, t } from '../i18n';
@@ -42,8 +43,6 @@ const analytics = import.meta.env.PROD && !!process.env.VERCEL;
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" href="/favicon.ico" sizes="32x32" />
     {
       locales.map(
         (l) => alternates[l] && <link rel="alternate" hreflang={l} href={abs(alternates[l])} />,
@@ -72,21 +71,7 @@ const analytics = import.meta.env.PROD && !!process.env.VERCEL;
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
     <slot name="head" />
-    <link
-      rel="preload"
-      href="/fonts/jetbrains-mono-latin.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    <link
-      rel="preload"
-      href="/fonts/instrument-sans-latin.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    <meta name="theme-color" content="#07080b" />
+    <HeadAssets />
     <script is:inline>
       // JS flag; runs before first paint.
       document.documentElement.classList.add('js');

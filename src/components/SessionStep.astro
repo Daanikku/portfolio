@@ -1,11 +1,9 @@
 ---
-import type { SectionId } from './types';
-
-type Props = { prompt: string; node?: SectionId };
-const { prompt, node } = Astro.props;
+type Props = { prompt: string };
+const { prompt } = Astro.props;
 ---
 
-<div class="user" data-step data-node={node}>
+<div class="user" data-step>
   <span data-type data-text={prompt}>{prompt}</span>
 </div>
 

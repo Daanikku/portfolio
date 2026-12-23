@@ -2,6 +2,7 @@
 // The galaxy holds still and the camera dives into it, onto a star that turns out to be the
 // system's sun; a wave leaves that star and turns the glyphs it crosses lime. Pure: no DOM, no three.
 import type { Vec } from './layout';
+import { clamp01, ease, lerp, smooth } from './math';
 
 /** Its length (s), in and back out. */
 export const DIVE = 1.1;
@@ -19,15 +20,8 @@ export type Dive = { star: Vec; from: Orbiting; to: Orbiting };
 /** The camera on the way. `lens`: 0 for the galaxy's own, 1 for the system's. */
 export type DivePose = Orbiting & { look: Vec; roll: number; lens: number };
 
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const smooth = (a: number, b: number, t: number) => {
-  const x = clamp01((t - a) / (b - a));
-  return x * x * (3 - 2 * x);
-};
-const cubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 /** Soft at both ends and brisk between, already moving within a tenth of a second. */
-const cruise = (p: number) => lerp(smooth(0, 1, p), cubic(p), 0.35);
+const cruise = (p: number) => lerp(smooth(0, 1, p), ease(p), 0.35);
 
 /** `end`: how the camera sees the system once there (its polar angle and distance). */
 export function diveTo(star: Vec, from: Orbiting, end: { ph: number; r: number }): Dive {
@@ -116,7 +110,7 @@ export function flightPose(f: Flight, p: number) {
   // between two systems it crosses while the camera is high, so both stars are in sight; with only
   // one, that star stays in the frame, narrow as it may be (like `divePose`)
   const near = 1 - Math.exp(size - high.size) * (1 - smooth(0, 0.6, depth));
-  const along = both ? cubic(smooth(0.16, 0.84, t)) : f.into ? near : 1 - near;
+  const along = both ? ease(smooth(0.16, 0.84, t)) : f.into ? near : 1 - near;
   return {
     depth,
     leaving,

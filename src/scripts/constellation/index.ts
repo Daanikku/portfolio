@@ -1,6 +1,5 @@
 // Boots the hero constellation after first paint. three.js and the scene load in their own
 // chunk; without WebGL (or if loading fails) <html> gets `no-gl` and the nav stays a list.
-import type { SectionId } from '../../components/types';
 import { parseHash, textUrlFor } from './route';
 import type { Config, Constellation } from './scene';
 
@@ -50,9 +49,6 @@ export function bootConstellation(root: HTMLElement): void {
       fail();
       return;
     }
-    document.addEventListener('agent:fire', (e) =>
-      scene.fire((e as CustomEvent<SectionId>).detail),
-    );
     document.addEventListener('orchestrator:run', () => scene.run());
   });
 }

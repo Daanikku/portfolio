@@ -5,6 +5,7 @@ import { type Locale, locales, localizePath, t } from '../../../i18n';
 import TextLayout from '../../../layouts/TextLayout.astro';
 import { getProjects } from '../../../lib/content';
 import { windowMap } from '../../../scripts/constellation/route';
+import { site } from '../../../site';
 
 export function getStaticPaths() {
   return locales.map((locale) => ({ params: { locale } }));
@@ -15,7 +16,7 @@ const projects = await getProjects(locale);
 ---
 
 <TextLayout
-  title={`${t(locale, 'projects.title')} — Daniel Cardona`}
+  title={`${t(locale, 'projects.title')} — ${site.name}`}
   description={t(locale, 'projects.lede')}
   locale={locale}
   map={windowMap('projects', localizePath('/', locale), TOOLS)}

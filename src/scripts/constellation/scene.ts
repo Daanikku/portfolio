@@ -63,6 +63,7 @@ import {
   systemsOf,
   type Vec,
 } from './layout';
+import { ease, smooth as sm, TAU } from './math';
 import { createPreview } from './preview';
 import {
   createReader,
@@ -88,7 +89,6 @@ export type Config = {
   heads: Record<SectionId, string>;
   /** The kicker of the about window's head, where there is room for it. */
   aboutRole: string;
-  results: Record<SectionId, { tok: number; ms: number }>;
   galaxies: Record<SectionId, Arm[]>;
   /** The galaxies that always show their arms as categories, however few systems they hold. */
   categorised: SectionId[];
@@ -118,11 +118,7 @@ export type Config = {
   };
 };
 
-export type Constellation = {
-  run(): void;
-  fire(id: SectionId): void;
-  destroy(): void;
-};
+export type Constellation = { run(): void };
 
 const ATLAS_N = 8;
 const ATLAS_CELL = 128;
@@ -137,7 +133,6 @@ const ROLL = [0.1, -0.14, 0.12, -0.08, 0.07];
 const LIFT = [0, 0.05, -0.08, 0.04, -0.03];
 const DET_R = 45;
 const SEG = 48;
-const TAU = Math.PI * 2;
 
 // ================================================================ shaders
 const FRAG_COMMON = `
@@ -327,11 +322,6 @@ const LINE_VS = `void main(){ gl_Position = projectionMatrix * modelViewMatrix *
 const LINE_FS = `uniform float uAlpha; uniform vec3 uCol; void main(){ gl_FragColor = vec4(uCol, uAlpha); }`;
 
 // ================================================================ helpers
-const sm = (a: number, b: number, t: number) => {
-  const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
-  return x * x * (3 - 2 * x);
-};
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const lerp = THREE.MathUtils.lerp;
 /** The closed porthole's badge: its centre from the porthole's left edge, and its outer orbit's
@@ -363,6 +353,16 @@ const LEAN = 0.2;
  * height, wide enough for the near arm to come forward. It leans like a system does. */
 const HEAD_PH = 1.24;
 const HEAD_FOV = 30;
+
+/** `fn`, the first time only: a window opens just before its trip lands, or on landing. */
+const once = (fn: () => void) => {
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    fn();
+  };
+};
 
 function glyphAtlas(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -446,7 +446,13 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   // ---------------------------------------------------------------- renderer
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.setClearColor(new THREE.Color(css('--bg') || '#07080b'), 1);
+  const colors = {
+    bg: css('--bg') || '#07080b',
+    fg: css('--fg') || '#e9edf2',
+    accent: css('--accent') || '#c8f051',
+    signal: css('--signal') || '#e6ff2e',
+  };
+  renderer.setClearColor(new THREE.Color(colors.bg), 1);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 3000);
   const atlas = glyphAtlas();
@@ -462,16 +468,15 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     uRes: { value: new THREE.Vector2(1, 1) },
     uQuiet: { value: Array.from({ length: QUIET_N }, () => new THREE.Vector4()) },
     uCold: { value: new THREE.Color('#d6dfeb') },
-    uAcc: { value: new THREE.Color(css('--accent') || '#c8f051') },
-    uSig: { value: new THREE.Color(css('--signal') || '#e6ff2e') },
+    uAcc: { value: new THREE.Color(colors.accent) },
+    uSig: { value: new THREE.Color(colors.signal) },
   };
-  const materials: THREE.Material[] = [];
   const mat = (
     vertexShader: string,
     fragmentShader: string,
     uniforms: Record<string, THREE.IUniform>,
-  ) => {
-    const m = new THREE.ShaderMaterial({
+  ) =>
+    new THREE.ShaderMaterial({
       uniforms: { ...shared, ...uniforms },
       vertexShader,
       fragmentShader,
@@ -479,9 +484,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    materials.push(m);
-    return m;
-  };
   const lineMat = (alpha: number) =>
     mat(LINE_VS, LINE_FS, { uAlpha: { value: alpha }, uCol: { value: shared.uAcc.value } });
   const sprite = (
@@ -797,7 +799,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       small,
       glyph: FRAG_COMMON,
       quiet: QUIET_N,
-      colors: { accent: css('--accent') || '#c8f051', signal: css('--signal') || '#e6ff2e' },
+      colors,
       mat,
     });
     return D.head;
@@ -842,10 +844,9 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     logoMaps.set(key, tex);
     const paint = (mark: HTMLCanvasElement) => {
       const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
-      const bg = css('--bg') || '#07080b';
       const patch = ctx.createRadialGradient(N / 2, N / 2, N * 0.34, N / 2, N / 2, N / 2);
-      patch.addColorStop(0, bg);
-      patch.addColorStop(1, `${bg}00`);
+      patch.addColorStop(0, colors.bg);
+      patch.addColorStop(1, `${colors.bg}00`);
       ctx.fillStyle = patch;
       ctx.fillRect(0, 0, N, N);
       ctx.drawImage(mark, 0, 0);
@@ -862,7 +863,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
         ctx.drawImage(img, (N - iw * k) / 2, (N - ih * k) / 2, iw * k, ih * k);
         if (mono.has(label)) {
           ctx.globalCompositeOperation = 'source-in';
-          ctx.fillStyle = css('--accent') || '#c8f051';
+          ctx.fillStyle = colors.accent;
           ctx.fillRect(0, 0, N, N);
         }
         paint(mark);
@@ -872,7 +873,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       const font = '600 104px "JetBrains Mono"';
       const write = () => {
         ctx.font = `${font}, monospace`;
-        ctx.fillStyle = css('--fg') || '#e9edf2';
+        ctx.fillStyle = colors.fg;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(letters, N / 2, N / 2 + 6);
@@ -908,10 +909,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       if (o instanceof THREE.Sprite) o.material.dispose();
       else if (o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Mesh) {
         o.geometry.dispose();
-        const m = o.material as THREE.Material;
-        m.dispose();
-        const at = materials.indexOf(m);
-        if (at >= 0) materials.splice(at, 1);
+        (o.material as THREE.Material).dispose();
       }
     });
     group.clear();
@@ -1248,9 +1246,8 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     if (el) sizeRo.observe(el);
   }
 
-  const ac = new AbortController();
   const on = <E extends Event>(el: EventTarget, type: string, fn: (e: E) => void) =>
-    el.addEventListener(type, fn as EventListener, { signal: ac.signal });
+    el.addEventListener(type, fn as EventListener);
   const touched = () => {
     hero.dataset.touched = 'true';
   };
@@ -1498,7 +1495,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     const route: Route = { sec: ids[i] as SectionId, sys: sys.label };
     const page = pageFor(route, config.hrefs, config.base, config.projects);
     if (page) reader.prefetch(page.url);
-    const done = then ?? (() => read(route, 'push'));
     closePanel(panels[i] as HTMLElement);
     // from its window's head: back to the galaxy's own lens, and as far away as keeps its size
     if (camera.fov !== GAL_FOV) {
@@ -1520,12 +1516,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     buildLayer(2);
     // The window opens just before the system comes to rest: its line is drawn through the
     // system as it lands, and the system then rides up into the porthole (framePort).
-    let opened = false;
-    const open = () => {
-      if (opened) return;
-      opened = true;
-      done();
-    };
+    const open = once(then ?? (() => read(route, 'push')));
     const go = diveF(i, sys.a, trip);
     play(
       (p) => {
@@ -2042,12 +2033,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
       then();
       return;
     }
-    let opened = false;
-    const open = () => {
-      if (opened) return;
-      opened = true;
-      then();
-    };
+    const open = once(then);
     const land = () => {
       gliding = false;
       open();
@@ -2207,13 +2193,10 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
 
     const secs = from && to ? FLIGHT : FLIGHT_SHORT;
     const { tick } = trailsOf(D);
-    let opened = false;
-    const open = () => {
-      if (opened) return;
-      opened = true;
+    const open = once(() => {
       // the URL moved on during the flight (Back, another link): no window here
       if (sameRoute(parseHash(location.hash), r)) openWindow(r);
-    };
+    });
     play(
       (p) => {
         const at = flightPose(flight, p);
@@ -2561,16 +2544,14 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   let clock = 0;
   let cancel = () => {};
   function handle(e: RunEvent) {
-    if (e.kind === 'plan') return;
     const i = e.kind === 'done' ? -1 : ids.indexOf(e.id);
     if (e.kind === 'dispatch') {
-      if (!reduce) jobs.push({ i, start: clock, dur: config.results[e.id].ms / 1000, done: false });
+      if (!reduce) jobs.push({ i, start: clock, dur: e.ms / 1000, done: false });
     } else if (e.kind === 'return') {
       litGoal[i] = 1;
       labels[i]?.setAttribute('data-done', '');
       const job = jobs.find((j) => j.i === i && !j.done);
       if (job) job.done = true;
-      document.dispatchEvent(new CustomEvent('agent:tokens', { detail: e.tok }));
     } else root.dataset.state = 'done';
   }
   function run() {
@@ -2590,13 +2571,6 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   on(core, 'focus', () => (coreHot = 1));
   on(core, 'blur', () => (coreHot = 0));
   on(core, 'click', () => run());
-  /** One packet to a galaxy, lighting it (section steps elsewhere on the page). */
-  function fire(id: SectionId) {
-    const i = ids.indexOf(id);
-    if (i < 0) return;
-    if (reduce) litGoal[i] = 1;
-    else jobs.push({ i, start: clock, dur: 0.8, done: false });
-  }
   function tickRun(dt: number) {
     clock += dt;
     const pk = get(filaments, 'uPk') as unknown as number[];
@@ -3263,24 +3237,5 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   on(window, 'hashchange', fromHash);
   fromHash();
 
-  return {
-    run,
-    fire,
-    destroy() {
-      cancel();
-      ac.abort();
-      io.disconnect();
-      ro.disconnect();
-      sizeRo.disconnect();
-      cancelAnimationFrame(raf);
-      for (const m of materials) m.dispose();
-      for (const D of details.values()) D.head?.dispose();
-      for (const t of logoMaps.values()) t.dispose();
-      for (const D of details.values()) D.trails?.lines.geometry.dispose();
-      beacon.material.dispose();
-      glow.dispose();
-      renderer.dispose();
-      atlas.dispose();
-    },
-  };
+  return { run };
 }

@@ -2,9 +2,8 @@
 // the universe shows: a sheet of dust on the plane they share, glyphs over and under it that slide
 // past, and other galaxies far off.
 import * as THREE from 'three';
-import { GLYPHS, rng } from './layout';
-
-const TAU = Math.PI * 2;
+import { GLYPHS, gaussian, rng } from './layout';
+import { TAU } from './math';
 
 export type SpaceKit = {
   /** A phone gets half of everything. */
@@ -24,7 +23,7 @@ export function createSpace({ small, sprite, galaxy }: SpaceKit): THREE.Group {
   const space = new THREE.Group();
   const share = small ? 0.5 : 1;
   const rnd = rng(17);
-  const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+  const gauss = gaussian(rnd);
   const glyph = () => Math.floor(rnd() * GLYPHS.length);
 
   const cloud = (

@@ -16,16 +16,10 @@ function mark(id: string | null) {
   document.dispatchEvent(new CustomEvent('tool:hover', { detail: id }));
 }
 
-function bindChips() {
-  for (const chip of document.querySelectorAll<HTMLElement>('[data-tool]')) {
-    if (chip.dataset.bound) continue;
-    chip.dataset.bound = 'true';
-    const id = chip.dataset.tool ?? null;
-    chip.addEventListener('pointerenter', () => mark(id));
-    chip.addEventListener('focus', () => mark(id));
-    chip.addEventListener('pointerleave', () => mark(null));
-    chip.addEventListener('blur', () => mark(null));
-  }
+for (const chip of document.querySelectorAll<HTMLElement>('[data-tool]')) {
+  const id = chip.dataset.tool ?? null;
+  chip.addEventListener('pointerenter', () => mark(id));
+  chip.addEventListener('focus', () => mark(id));
+  chip.addEventListener('pointerleave', () => mark(null));
+  chip.addEventListener('blur', () => mark(null));
 }
-
-bindChips();

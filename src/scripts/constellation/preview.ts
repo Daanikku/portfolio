@@ -3,13 +3,12 @@
 // elements are in the page (Constellation.astro), inside their galaxy's label.
 import { type Placed, type Point, ringAt, type Screen, type Size, type Sky, TILE } from './home';
 import type { Box } from './layout';
+import { clamp01, ease } from './math';
 
 /** How long they take to come out and to go back (s), and how much of it the last one waits. */
 const OUT = 0.38;
 const IN = 0.22;
 const STAGGER = 0.35;
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 type Element = { el: HTMLElement; size: Size; key: number; x: number; y: number; none: boolean };
 

@@ -1,25 +1,24 @@
 // The orchestrator's run as a pure timeline (ms from the start), ported from the mockup:
-// plan at 380, dispatch with a 260 ms stagger from 700, each agent returns after its latency,
-// done 900 ms after the last return.
+// dispatch with a 260 ms stagger from 700, each agent returns after its latency, done 900 ms
+// after the last return.
 import type { SectionId } from '../../components/types';
-import { RESULTS } from '../../data/constellation';
+import { LATENCY } from '../../data/constellation';
 
 export type RunEvent =
-  | { at: number; kind: 'plan'; route: SectionId[] }
-  | { at: number; kind: 'dispatch'; id: SectionId }
-  | { at: number; kind: 'return'; id: SectionId; tok: number; ms: number }
-  | { at: number; kind: 'done'; agents: number; tok: number; ms: number };
+  | { at: number; kind: 'dispatch'; id: SectionId; ms: number }
+  | { at: number; kind: 'return'; id: SectionId }
+  | { at: number; kind: 'done' };
 
 export function planRun(route: readonly SectionId[]): RunEvent[] {
-  const events: RunEvent[] = [{ at: 380, kind: 'plan', route: [...route] }];
-  route.forEach((id, k) => {
+  const events: RunEvent[] = route.flatMap((id, k) => {
     const at = 700 + k * 260;
-    const { tok, ms } = RESULTS[id];
-    events.push({ at, kind: 'dispatch', id }, { at: at + ms, kind: 'return', id, tok, ms });
+    const ms = LATENCY[id];
+    return [
+      { at, kind: 'dispatch', id, ms },
+      { at: at + ms, kind: 'return', id },
+    ];
   });
-  const last = Math.max(...events.filter((e) => e.kind === 'return').map((e) => e.at));
-  const tok = route.reduce((sum, id) => sum + RESULTS[id].tok, 0);
-  events.push({ at: last + 900, kind: 'done', agents: route.length, tok, ms: last + 900 });
+  events.push({ at: Math.max(...events.map((e) => e.at)) + 900, kind: 'done' });
   // stable sort keeps dispatch before return when they share a time
   return events.sort((a, b) => a.at - b.at);
 }
