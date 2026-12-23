@@ -1379,6 +1379,108 @@ test.describe('reader window', () => {
     await expect(page.locator('.hero')).toHaveAttribute('data-lv', '1');
     await expect(page.locator('.layer .sys[data-sys="agent-harness"]')).toBeFocused();
   });
+
+  // With reduced motion the next window opens in the task that closed the last one, whose `close`
+  // event comes after it.
+  test.describe('late close', () => {
+    const heim = 'a[href="/en/projects/heim/"]';
+    const toHeim = (page: Page) =>
+      page.evaluate(() => {
+        location.hash = '#projects/heim';
+      });
+    /** Holds a project's text back until the function it returns is called. */
+    async function holdText(page: Page, key: string) {
+      let release = () => {};
+      const held = new Promise<void>((done) => {
+        release = done;
+      });
+      await page.route(`**/en/projects/${key}/`, async (route) => {
+        await held;
+        await route.continue();
+      });
+      return release;
+    }
+
+    test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
+
+    for (const entry of ['link', 'hash'] as const)
+      for (const way of ['Esc', 'back'] as const)
+        test(`a project opened by ${entry} shows its text, and ${way} leaves it`, async ({
+          page,
+        }) => {
+          const release = await holdText(page, 'heim');
+          await page.goto('/en/#projects');
+          const reader = page.locator('dialog[data-reader]');
+          const hero = page.locator('.hero');
+          const link = reader.locator(heim).first();
+          await expect(link).toBeVisible({ timeout: 10000 });
+          if (entry === 'link') await link.click();
+          else await toHeim(page);
+          await expect(reader.locator('[data-port-title]')).toHaveText('heim');
+          await expect(reader.locator('.rstatus')).toBeVisible();
+          release();
+          await expect(reader.locator('[data-reader-body] h1')).toHaveText('heim');
+          await expect(page.locator('html')).toHaveClass(/\breading\b/);
+          await expect(hero).toHaveAttribute('data-land', 'centre');
+          if (way === 'Esc') await page.keyboard.press('Escape');
+          else await reader.locator('[data-reader-back]').click();
+          await expect(reader).toBeHidden();
+          await expect(page).toHaveURL(/\/en\/$/);
+          await expect(hero).toHaveAttribute('data-lv', '1');
+          await expect(hero).toHaveAttribute('data-land', 'panel');
+          await expect(page.locator('.layer .sys[data-sys="heim"]')).toBeFocused();
+        });
+
+    for (const left of ['closed', 'gone to another project'] as const)
+      test(`the text of an abandoned window, ${left}, is not shown`, async ({ page }) => {
+        const release = await holdText(page, 'heim');
+        await page.goto('/en/#projects');
+        const reader = page.locator('dialog[data-reader]');
+        const h1 = reader.locator('[data-reader-body] h1');
+        await expect(reader.locator(heim).first()).toBeVisible({ timeout: 10000 });
+        await toHeim(page);
+        await expect(reader.locator('[data-port-title]')).toHaveText('heim');
+        await expect(reader.locator('.rstatus')).toBeVisible();
+        const another = async () => {
+          await expect(h1).toHaveText(/agent harness/i);
+          await expect(page).toHaveURL(/#projects\/agent-harness$/);
+        };
+        if (left === 'closed') {
+          await page.keyboard.press('Escape');
+          await expect(reader).toBeHidden();
+        } else {
+          await page.evaluate(() => {
+            location.hash = '#projects/agent-harness';
+          });
+          await another();
+        }
+        const answer = page.waitForResponse('**/en/projects/heim/');
+        release();
+        await (await answer).finished();
+        await page.waitForTimeout(300);
+        if (left === 'closed') {
+          await expect(reader).toBeHidden();
+          await expect(h1).toHaveCount(0);
+        } else await another();
+      });
+
+    test("the browser's Back from a project shows the projects window again", async ({ page }) => {
+      await page.goto('/en/#projects');
+      const reader = page.locator('dialog[data-reader]');
+      const hero = page.locator('.hero');
+      await expect(reader.locator(heim).first()).toBeVisible({ timeout: 10000 });
+      await toHeim(page);
+      await expect(reader.locator('[data-port-title]')).toHaveText('heim');
+      await page.goBack();
+      await expect(reader.locator('[data-port-title]')).toHaveText('Projects');
+      await expect(reader.locator(heim).first()).toBeVisible();
+      await expect(hero).toHaveAttribute('data-land', 'centre');
+      await page.keyboard.press('Escape');
+      await expect(reader).toBeHidden();
+      await expect(page).toHaveURL(/\/en\/$/);
+      await expect(page.locator('#p-projects a.go')).toBeFocused();
+    });
+  });
 });
 
 test.describe('resilience', () => {
