@@ -377,6 +377,9 @@ export function createReader(
   }
 
   dialog.addEventListener('close', () => {
+    // it comes a task after dialog.close(): with reduced motion nothing plays in between, and the
+    // next window is open by then. What this clears would be that one's
+    if (dialog.open) return;
     clearTimeout(foldTimer);
     clearTimeout(unfoldTimer);
     dialog.classList.remove('folding', 'unfolding');
