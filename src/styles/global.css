@@ -307,7 +307,7 @@ body.home {
     0 0 14px var(--bg),
     0 0 6px var(--bg);
   pointer-events: auto;
-  /* a drag that starts on a name turns the universe (scene.ts) */
+  /* a drag that starts on a name turns the universe (input.ts) */
   touch-action: pan-y;
   -webkit-user-select: none; /* Safari only knows this one */
   user-select: none;
@@ -550,7 +550,7 @@ body.home {
   white-space: nowrap;
   will-change: transform;
 }
-/* the name of a system that a flight passes over (scene.ts, `fly`), and of the one it goes to */
+/* the name of a system that a flight passes over (flight.ts), and of the one it goes to */
 .layer .passed {
   color: var(--fg);
   font: 500 var(--fs-sm) / 1.2 var(--font-mono);
@@ -672,7 +672,7 @@ body.home {
   text-align: center;
   color: var(--accent);
 }
-/* a planet is its logo (scene.ts); its name shows while it is pointed at */
+/* a planet is its logo (system.ts); its name shows while it is pointed at */
 .layer .planet {
   padding: 5px 9px;
   font: 12px / 1 var(--font-mono);
@@ -1204,7 +1204,7 @@ body.home {
   border-bottom: 1px solid var(--border);
 }
 /* a section's head: its galaxy fills it, darker under the name so it reads; a star and a name on
-   each arm (docs/mockups/w-galaxy-heads.html, 5; placed by scene.ts, tickHead) */
+   each arm (docs/mockups/w-galaxy-heads.html, 5; placed by section-head.ts) */
 .reader .rport::before {
   content: "";
   position: absolute;
@@ -1262,7 +1262,7 @@ body.home {
 .reader .parm.on span {
   color: var(--accent);
 }
-/* a galaxy's badge: its bullet, where a system's badge sits (scene.ts, BADGE_X) */
+/* a galaxy's badge: its bullet, where a system's badge sits (port.ts, BADGE_X) */
 .reader .rport .pm {
   position: absolute;
   left: 40px;
@@ -1294,7 +1294,7 @@ body.home {
 }
 /* A system's porthole is taller and its sun close up at the right end, with the name on the left
    (docs/mockups/r-system-head.html, B). Its logo is a small mark on the kicker's line; closing the
-   porthole takes it to the badge, inside its orbits (scene.ts, BADGE_X). */
+   porthole takes it to the badge, inside its orbits (port.ts, BADGE_X). */
 .reader.port.sys {
   --ls: 20px;
 }

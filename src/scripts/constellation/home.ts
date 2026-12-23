@@ -3,7 +3,7 @@
 // is worked out from the free sky of the screen, so it can be checked from every angle.
 import type { SectionId } from '../../components/types';
 import { type Box, PLACES, type RestView, restingPlace, type Vec } from './layout';
-import { lerp, smooth, TAU } from './math';
+import { clamp, lerp, smooth, TAU, tanOf } from './math';
 
 export type Screen = { w: number; h: number };
 export type Sky = { top: number; bottom: number };
@@ -12,9 +12,6 @@ export type Point = { x: number; y: number };
 /** The home's compositions: a landscape screen, one with little height (a laptop's window), an
  * upright one, one as narrow as a small phone, and a phone on its side. */
 export type Shape = 'wide' | 'short' | 'tall' | 'slim' | 'low';
-
-const tanOf = (deg: number) => Math.tan((deg * Math.PI) / 360);
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
 /** The home's lens (degrees): the one a galaxy is seen through. `PLACES` was laid out with
  * `PLACE_LENS`, from `PLACE_R`. */

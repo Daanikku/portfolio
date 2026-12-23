@@ -1,7 +1,8 @@
 // Boots the hero constellation after first paint. three.js and the scene load in their own
 // chunk; without WebGL (or if loading fails) <html> gets `no-gl` and the nav stays a list.
+import type { Config } from './config';
 import { parseHash, textUrlFor } from './route';
-import type { Config, Constellation } from './scene';
+import type { Constellation } from './scene';
 
 function webgl(): boolean {
   try {

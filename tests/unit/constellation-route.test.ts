@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SectionId } from '../../src/components/types';
 import {
+  nextStep,
   pageFor,
   parseHash,
   type Route,
@@ -129,5 +130,33 @@ describe('textUrlFor', () => {
     expect(at({ sec: 'stack', sys: 'python' })).toBe('/en/about/#stack');
     expect(at({ sec: 'projects', sys: 'heim' })).toBe('/en/projects/heim/');
     expect(at({ sec: 'contact' })).toBeNull();
+  });
+});
+
+describe('nextStep', () => {
+  const home = { sec: -1, arm: -1 };
+  const galaxy = { sec: 2, arm: -1 };
+  const system = { sec: 2, sys: 'llms', arm: 1 };
+
+  it('goes into a galaxy, its category and the system, one at a time', () => {
+    expect(nextStep(home, system)).toBe('galaxy');
+    expect(nextStep(galaxy, system)).toBe('category');
+    expect(nextStep({ ...galaxy, arm: 1 }, system)).toBe('system');
+    expect(nextStep(system, system)).toBe('there');
+  });
+  it('goes straight to a system without a category to open', () => {
+    expect(nextStep(galaxy, { sec: 2, sys: 'llms', arm: -1 })).toBe('system');
+  });
+  it('closes what is open on the way to anywhere else', () => {
+    expect(nextStep({ ...galaxy, arm: 0 }, system)).toBe('back');
+    expect(nextStep({ ...galaxy, arm: 0 }, { ...system, arm: -1 })).toBe('back');
+    expect(nextStep({ sec: 2, sys: 'mcp', arm: 1 }, system)).toBe('back');
+    expect(nextStep(system, galaxy)).toBe('back');
+    expect(nextStep(system, { sec: 0, arm: -1 })).toBe('back');
+    expect(nextStep({ ...galaxy, arm: 0 }, { sec: 0, arm: -1 })).toBe('back');
+  });
+  it('is there once in the galaxy, whatever category it shows', () => {
+    expect(nextStep(galaxy, galaxy)).toBe('there');
+    expect(nextStep({ ...galaxy, arm: 3 }, galaxy)).toBe('there');
   });
 });

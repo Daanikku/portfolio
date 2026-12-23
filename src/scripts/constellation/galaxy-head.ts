@@ -1,8 +1,9 @@
 // The galaxy in the head of a section's window (docs/mockups/w-galaxy-heads.html, 5): glyphs that
 // read one by one, lit by the core in the sun's three tones, and a line of light along each arm.
 // It lies over the level's own galaxy (same spiral, same turn), which fades into it as the
-// window opens (scene.ts, `tickHead`).
+// window opens (section-head.ts).
 import * as THREE from 'three';
+import { FRAG_COMMON, geo, type Kit, QUIET_N } from './kit';
 import { ARM_SPIN, headSpines, headStars } from './layout';
 
 /** The three tones of a system's sun: hot next to the core, the accent, and cold further out. */
@@ -17,11 +18,11 @@ const TRIM = 0.62;
 /** `uArm`: the arm pointed at, `uHot` how much (0 to 1). The glyphs behind a name give way to it
  * (`uQuiet`: centre and half size, in px), and so do those far out of the porthole (`uFrame`: its
  * left, bottom, right and top, in px): its window's text is not read over them. */
-const starVs = (quiet: number) => `
+const STAR_VS = `
   attribute float aGlyph, aSeed, aU, aArm, aOff, aCell;
   uniform float uTime, uUnit, uShow, uArm, uHot, uR;
   uniform vec2 uRes;
-  uniform vec4 uQuiet[${quiet}], uFrame;
+  uniform vec4 uQuiet[${QUIET_N}], uFrame;
   varying float vA, vL, vGlyph;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position, 1.);
@@ -38,15 +39,15 @@ const starVs = (quiet: number) => `
     vec2 px = (gl_Position.xy / gl_Position.w * .5 + .5) * uRes;
     vec2 out2 = max(max(uFrame.xy - px, px - uFrame.zw), 0.);
     vA *= 1. - smoothstep(0., (uFrame.w - uFrame.y) * .5, length(out2));
-    for (int i = 0; i < ${quiet}; i++) {
+    for (int i = 0; i < ${QUIET_N}; i++) {
       if (uQuiet[i].z <= 0.) break; // the names come first in the list
       vA *= mix(.06, 1., smoothstep(.75, 1.25, length((px - uQuiet[i].xy) / uQuiet[i].zw)));
     }
     // unseen, it is not drawn: a big glyph costs its whole square
     if (vA < .01) gl_Position = vec4(2., 2., 2., 1.);
   }`;
-const starFs = (glyph: string) => `
-  ${glyph}${RAMP}
+const STAR_FS = `
+  ${FRAG_COMMON}${RAMP}
   varying float vA, vL, vGlyph;
   void main(){
     float a = glyphA(vGlyph, .5 + (gl_PointCoord - .5) * ${TRIM}) * vA;
@@ -66,8 +67,6 @@ const SPINE_FS = `
     tail = max(tail, uHot * (1. - step(.5, abs(vArm - uArm))) * .9);
     gl_FragColor = vec4(mix(uCold, uAcc, tail), (.2 + tail * .75) * uShow * smoothstep(1.05, .7, vU));
   }`;
-
-type Uniforms = Record<string, THREE.IUniform>;
 
 /** The core's light: bright in the middle, long to fade. */
 function light(): THREE.CanvasTexture {
@@ -97,19 +96,10 @@ export type GalaxyHead = {
   frame(left: number, bottom: number, right: number, top: number): void;
 };
 
-export function createGalaxyHead(o: {
-  arms: number;
-  R: number;
-  seed: number;
-  /** A phone draws fewer stars. */
-  small: boolean;
-  /** The scene's shader for a glyph of the atlas, and how many labels `uQuiet` holds. */
-  glyph: string;
-  quiet: number;
-  colors: { accent: string; signal: string };
-  /** The scene's material: its shared uniforms, plus these. */
-  mat(vs: string, fs: string, u: Uniforms): THREE.ShaderMaterial;
-}): GalaxyHead {
+export function createGalaxyHead(
+  { small, colors, mat }: Pick<Kit, 'small' | 'colors' | 'mat'>,
+  o: { arms: number; R: number; seed: number },
+): GalaxyHead {
   // the shaders write these straight to the screen: sRGB values, so they match the page's
   const raw = (c: string) => ({ value: new THREE.Color(c).convertLinearToSRGB() });
   const own = {
@@ -119,16 +109,10 @@ export function createGalaxyHead(o: {
     uR: { value: o.R },
     uFrame: { value: new THREE.Vector4(-1e4, -1e4, 1e4, 1e4) },
     uCold: raw('#9aa3b0'),
-    uAcc: raw(o.colors.accent),
-    uSig: raw(o.colors.signal),
+    uAcc: raw(colors.accent),
+    uSig: raw(colors.signal),
   };
-  const geo = (attrs: Record<string, [number[], number]>) => {
-    const g = new THREE.BufferGeometry();
-    for (const [name, [values, size]] of Object.entries(attrs))
-      g.setAttribute(name, new THREE.Float32BufferAttribute(values, size));
-    return g;
-  };
-  const f = headStars({ arms: o.arms, n: o.small ? 2600 : 3900, R: o.R, seed: o.seed });
+  const f = headStars({ arms: o.arms, n: small ? 2600 : 3900, R: o.R, seed: o.seed });
   const stars = new THREE.Points(
     geo({
       position: [f.position, 3],
@@ -139,14 +123,14 @@ export function createGalaxyHead(o: {
       aOff: [f.off, 1],
       aCell: [f.cell, 1],
     }),
-    o.mat(starVs(o.quiet), starFs(o.glyph), own),
+    mat(STAR_VS, STAR_FS, own),
   );
   // not additive like the rest of the scene: where two glyphs overlap, both still read
   stars.material.blending = THREE.NormalBlending;
   const s = headSpines(o.arms, o.R);
   const spines = new THREE.LineSegments(
     geo({ position: [s.position, 3], aU: [s.u, 1], aArm: [s.arm, 1] }),
-    o.mat(SPINE_VS, SPINE_FS, own),
+    mat(SPINE_VS, SPINE_FS, own),
   );
   const disc = new THREE.Group();
   disc.add(spines, stars);
@@ -154,8 +138,8 @@ export function createGalaxyHead(o: {
   group.add(disc);
   const map = light();
   const halos = [
-    { color: o.colors.accent, w: 67, h: 37, opacity: 0.2 },
-    { color: o.colors.signal, w: 24, h: 13.5, opacity: 0.55 },
+    { color: colors.accent, w: 67, h: 37, opacity: 0.2 },
+    { color: colors.signal, w: 24, h: 13.5, opacity: 0.55 },
   ].map(({ color, w, h, opacity }) => {
     const halo = new THREE.Sprite(
       new THREE.SpriteMaterial({

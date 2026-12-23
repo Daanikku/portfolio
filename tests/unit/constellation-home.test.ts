@@ -99,7 +99,7 @@ const SCREENS: Case[] = [
 ];
 const name = (c: Case) => `${c.w}×${c.h}`;
 const homeOf = ({ w, h, top, bottom, window }: Case) => {
-  // as scene.ts looks down: the middle of the free sky, or the dock's half on a wide screen
+  // as screen.ts looks down: the middle of the free sky, or the dock's half on a wide screen
   const oy = w < h || h > window ? (h - top - bottom) / 2 + (w < 600 ? 24 : 0) : 0;
   return settleHome(ids, { w, h }, { top, bottom }, oy);
 };

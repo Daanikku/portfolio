@@ -304,7 +304,7 @@ const config = {
   </div>
   <template data-about-reader>
     <article class="about-summary" data-overview={t(locale, 'about.overview')}>
-      {/* the three summaries are the way between the topics: with one open (scene.ts, `aboutView`)
+      {/* the three summaries are the way between the topics: with one open (views.ts)
          its columns shrink to their names (docs/mockups/bb-about-nav.html, C) */}
       <nav class="about-cols" aria-label={t(locale, 'about.title')}>
         {topics.map(({ label, icon, text }) => (
