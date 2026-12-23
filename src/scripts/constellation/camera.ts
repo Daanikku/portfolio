@@ -78,12 +78,14 @@ export function createView(screen: HeroScreen, shared: Kit['shared']) {
       camera.updateMatrixWorld();
       right.setFromMatrixColumn(camera.matrixWorld, 0);
     },
-    /** Puts an element on a point of the world, and hides it out of sight. */
+    /** Places an element, hides it out of sight and returns its screen coordinates for layout. */
     put(el: HTMLElement, p: THREE.Vector3, extra: string) {
-      const { x, y, behind } = project(p);
+      const at = project(p);
+      const { x, y, behind } = at;
       const out = behind || x < -80 || x > screen.w + 80 || y < -40 || y > screen.h + 40;
       el.style.visibility = out ? 'hidden' : '';
       el.style.transform = `translate(${x}px, ${y}px) ${extra}`;
+      return at;
     },
   };
 }

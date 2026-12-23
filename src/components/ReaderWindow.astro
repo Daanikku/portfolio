@@ -6,6 +6,7 @@
 // a trace span: a lime line drawn across, which parts into the window (global.css, .reader).
 // A system's window has a porthole for a head, through which its system stays in view.
 import { type Locale, t } from '../i18n';
+import type { ReaderCopy } from '../scripts/constellation/reader';
 
 type Props = { locale: Locale };
 const { locale } = Astro.props;
@@ -14,7 +15,7 @@ const copy = {
   loading: t(locale, 'reader.loading'),
   error: t(locale, 'reader.error'),
   orbit: t(locale, 'hero.orbit'),
-};
+} satisfies ReaderCopy;
 ---
 
 <dialog class="reader" data-reader data-copy={JSON.stringify(copy)}>

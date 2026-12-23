@@ -121,6 +121,9 @@ test.describe('mobile', () => {
 
   for (const path of [
     '/en/',
+    '/es/',
+    '/es/about/',
+    '/fr/',
     '/en/projects/crispness-model/',
     '/es/projects/crispness-model/',
     // long title + wide code block (draft fixture), and its ES fallback
@@ -172,23 +175,6 @@ for (const [path, names] of [
 }
 
 // ---------- ascii banner headlines ----------
-for (const path of [
-  '/en/',
-  '/es/',
-  '/es/about/',
-  '/en/projects/test-fixture/',
-  '/es/projects/crispness-model/',
-  '/fr/',
-]) {
-  test(`${path} has no horizontal overflow at 375px`, async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto(path);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      375,
-    );
-  });
-}
-
 test('banner headings expose plain text names', async ({ page }) => {
   await page.goto('/en/projects/crispness-model/');
   // MDX smartypants turns ' into ’

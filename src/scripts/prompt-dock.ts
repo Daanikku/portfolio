@@ -1,7 +1,7 @@
 // Prompt dock: a combobox of slash commands and a polite reply line. Ported from docs/mockups/e-trace-session.html.
 // The dock ships `hidden`; this script reveals it, so without JS it never shows.
 
-type Cmd = {
+export type Cmd = {
   cmd: string;
   desc: string;
   href?: string;
@@ -9,7 +9,7 @@ type Cmd = {
   route?: string;
   action?: 'help' | 'email' | 'graph';
 };
-type Config = {
+export type DockConfig = {
   commands: Cmd[];
   email: string;
   home: string;
@@ -21,15 +21,17 @@ export function filterCommands(commands: Cmd[], query: string): Cmd[] {
   const q = query.trim().toLowerCase();
   if (!q.startsWith('/')) return [];
   const bare = q.slice(1);
-  const prefix = commands.filter((c) => c.cmd.startsWith(q));
-  const rest = commands.filter(
-    (c) => !prefix.includes(c) && (c.cmd.includes(bare) || c.desc.toLowerCase().includes(bare)),
-  );
+  const prefix: Cmd[] = [];
+  const rest: Cmd[] = [];
+  for (const c of commands) {
+    if (c.cmd.startsWith(q)) prefix.push(c);
+    else if (c.cmd.includes(bare) || c.desc.toLowerCase().includes(bare)) rest.push(c);
+  }
   return [...prefix, ...rest];
 }
 
 function init(dock: HTMLElement) {
-  const config = JSON.parse(dock.dataset.config ?? '{}') as Config;
+  const config = JSON.parse(dock.dataset.config ?? '{}') as DockConfig;
   const form = dock.querySelector<HTMLFormElement>('[data-dock-form]');
   const input = dock.querySelector<HTMLInputElement>('[role="combobox"]');
   const list = dock.querySelector<HTMLUListElement>('[role="listbox"]');

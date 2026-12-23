@@ -195,7 +195,7 @@ export function createUniverse(
     pieces(SEG, i);
   });
   for (const _ of chords) pieces(CHORD_SEG, 6);
-  const linePts = new THREE.Float32BufferAttribute(new Float32Array(along.length * 3), 3);
+  const linePts = new THREE.Float32BufferAttribute(along.length * 3, 3);
   const filaments = new THREE.LineSegments(
     geo({ aT: [along, 1], aG: [owner, 1] }),
     kit.mat(FIL_VS, FIL_FS, {

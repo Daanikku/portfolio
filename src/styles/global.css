@@ -150,8 +150,7 @@ header.bar nav {
   gap: 26px;
   flex-wrap: wrap;
 }
-header.bar a,
-header.bar button {
+header.bar a {
   position: relative;
 }
 header.bar a::after {
@@ -1752,13 +1751,10 @@ body.home {
   overflow-wrap: anywhere;
 }
 .tool-head .dot {
-  color: var(--accent);
+  color: var(--bad);
 }
 .tool-head b {
   font-weight: 700;
-}
-.tool-head span {
-  color: var(--muted);
 }
 .tool-out {
   color: var(--muted);
@@ -1800,33 +1796,18 @@ main > .page-top {
   gap: 16px;
   margin: 24px 0 30px;
 }
-.sec-head > div {
-  flex: 1;
-  min-width: 0;
-  /* the banner is a size container: it must get the full width, not shrink to its content */
-  align-self: stretch;
-}
 .sec-head p {
   font: 400 var(--fs-md) / 1.55 var(--font-mono);
   color: var(--muted);
   max-width: 38ch;
   margin: 0;
 }
-.sec-head .label {
-  display: block;
-  margin-bottom: 14px;
-}
-/* kicker: meta level, one per block; the number (when there is one) carries the accent */
+/* kicker: meta level, one per block */
 .label {
   font: 400 var(--fs-xs) / 1.4 var(--font-mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--dim);
-}
-.label b {
-  font-weight: 400;
-  color: var(--accent);
-  margin-right: 10px;
 }
 .label a {
   margin-left: 14px;
@@ -2031,9 +2012,12 @@ main > .page-top {
   display: block;
   margin: 28px 0 12px;
 }
-.list.roles li {
+.list {
+  border-top: 1px solid var(--border);
+}
+.list li {
   display: block;
-  padding: 0;
+  border-bottom: 1px solid var(--border);
 }
 .roles summary {
   display: flex;
@@ -2348,23 +2332,6 @@ main > .page-top {
 }
 .prose-plain p {
   margin: 0 0 1.1em;
-}
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--border);
-}
-.list li {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-}
-.list li span:last-child {
-  color: var(--dim);
-  text-align: right;
 }
 
 /* ---------- footer ---------- */

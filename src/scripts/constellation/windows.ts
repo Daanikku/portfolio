@@ -231,6 +231,9 @@ export function createWindows(
     get isOpen() {
       return reader.isOpen;
     },
+    get hasPort() {
+      return reader.hasPort;
+    },
     get port() {
       return reader.port;
     },

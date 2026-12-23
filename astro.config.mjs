@@ -10,6 +10,7 @@ export default defineConfig({
   i18n: {
     locales: ['en', 'es'],
     defaultLocale: 'en',
-    routing: { prefixDefaultLocale: true, redirectToDefaultLocale: true },
+    // src/pages/index.astro owns the redirect from / to /en/.
+    routing: { prefixDefaultLocale: true },
   },
 });

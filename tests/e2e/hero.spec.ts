@@ -1108,8 +1108,8 @@ test.describe('reader window', () => {
     await expect(reader).toBeVisible({ timeout: 10000 });
     await expect(reader.locator('.rbar button')).toHaveText(['← back']);
     await expect(page.locator('#p-system')).toHaveCount(0);
-    // as soon as it opens, while the system is still landing
-    await reader.locator('[data-reader-back]').click({ force: true });
+    // Activate it during landing. The bar moves under the pointer as the window unfolds.
+    await reader.locator('[data-reader-back]').press('Enter');
     await expect(reader).toBeHidden();
     await expect(hero).toHaveAttribute('data-lv', '1');
     await expect(page.locator('#p-about')).toBeVisible();

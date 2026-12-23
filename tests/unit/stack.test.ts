@@ -33,6 +33,9 @@ describe('stack', () => {
     expect(toolId('sklearn')).toBe('scikit-learn');
     expect(toolId('C#')).toBe('csharp');
     expect(toolId('Python')).toBe('python');
+    expect(toolIcon('  SKLEARN ')).toBe('/icons/scikitlearn.svg');
+    expect(toolId('  C#Script  ')).toBe('c#script');
+    expect(toolId('constructor')).toBe('constructor');
   });
 
   it('resolves every project stack value to a listed tool', () => {

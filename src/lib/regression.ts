@@ -12,17 +12,18 @@ export function rmse(points: Point[], f: Model): number {
 /** Least squares by the normal equations, on a centred and scaled x so they stay well posed. */
 export function polynomial(points: Point[], degree: number): Model {
   const xs = points.map(([x]) => x);
-  const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
-  const half = (Math.max(...xs) - Math.min(...xs)) / 2;
-  const basis = (x: number) =>
-    Array.from({ length: degree + 1 }, (_, i) => ((x - mid) / half) ** i);
+  const ys = points.map(([, y]) => y);
+  const min = Math.min(...xs);
+  const max = Math.max(...xs);
+  const mid = (min + max) / 2;
+  const half = (max - min) / 2;
+  const scale = (x: number) => (x - mid) / half;
+  const scaled = xs.map(scale);
+  // Each column of X is one power of the scaled temperatures, shared by all dot products.
+  const columns = Array.from({ length: degree + 1 }, (_, i) => scaled.map((x) => x ** i));
+  const dot = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + v * (b[i] ?? 0), 0);
   // the augmented matrix [XᵀX | Xᵀy], reduced to the identity
-  const rows = basis(0).map((_, i) => [
-    ...basis(0).map((_, j) =>
-      points.reduce((s, [x]) => s + (basis(x)[i] ?? 0) * (basis(x)[j] ?? 0), 0),
-    ),
-    points.reduce((s, [x, y]) => s + y * (basis(x)[i] ?? 0), 0),
-  ]);
+  const rows = columns.map((col) => [...columns.map((other) => dot(col, other)), dot(ys, col)]);
   rows.forEach((pivot, i) => {
     const p = pivot[i] ?? 1;
     for (let j = 0; j < pivot.length; j++) pivot[j] = (pivot[j] ?? 0) / p;
@@ -33,7 +34,10 @@ export function polynomial(points: Point[], degree: number): Model {
     }
   });
   const coef = rows.map((r) => r.at(-1) ?? 0);
-  return (x) => basis(x).reduce((s, b, i) => s + b * (coef[i] ?? 0), 0);
+  return (x) => {
+    const z = scale(x);
+    return coef.reduce((sum, c, i) => sum + z ** i * c, 0);
+  };
 }
 
 /** A CART regression tree: each split is the one that leaves the least squared error. */

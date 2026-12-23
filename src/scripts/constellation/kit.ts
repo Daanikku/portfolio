@@ -93,7 +93,7 @@ function glowMap(): THREE.CanvasTexture {
 export function geo(attrs: Record<string, [ArrayLike<number>, number]>): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   for (const [k, [arr, n]] of Object.entries(attrs))
-    g.setAttribute(k, new THREE.Float32BufferAttribute(Array.from(arr), n));
+    g.setAttribute(k, new THREE.Float32BufferAttribute(arr, n));
   return g;
 }
 

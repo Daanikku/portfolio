@@ -179,10 +179,11 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
   let t0 = performance.now();
   // the reader window holds the universe still behind it (one dimmed frame, no GPU work), but
   // a system's window keeps its system alive in the porthole
-  const running = () => visible && onScreen && (!windows.isOpen || !!windows.port);
+  const running = () => visible && onScreen && (!windows.isOpen || windows.hasPort);
   function wake() {
-    hero.dataset.running = String(running());
-    if (running() && !raf) {
+    const active = running();
+    hero.dataset.running = String(active);
+    if (active && !raf) {
       t0 = performance.now();
       raf = requestAnimationFrame(frame);
     }
@@ -286,7 +287,7 @@ export function startConstellation(root: HTMLElement, config: Config): Constella
     // the home's have room round them already; on a phone, a disc has none to spare
     const home = trips.shown === 0;
     const [padX, padY] = !home ? [16, 13] : screen.w < 600 ? [0, -4] : [9, 7];
-    const inHead = head.mix > 0.5 && !!windows.port;
+    const inHead = head.mix > 0.5 && windows.hasPort;
     const boxes: readonly Box[] = home ? names.boxes : inHead ? head.boxes : tags.boxes;
     const px = shared.uPx.value;
     shared.uQuiet.value.forEach((q, i) => {

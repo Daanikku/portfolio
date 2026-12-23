@@ -283,10 +283,10 @@ export function createTags(
       const listed: Chip[] = [];
       const loose: Chip[] = [];
       /** Pins a chip's star to `p`; it is still to be laid out. */
-      const pin = (t: Tag, p: THREE.Vector3): Chip => {
-        put(t.el, p, `translate(-${PIN}px, -50%)`);
-        return { t, ...project(p) };
-      };
+      const pin = (t: Tag, p: THREE.Vector3): Chip => ({
+        t,
+        ...put(t.el, p, `translate(-${PIN}px, -50%)`),
+      });
 
       /** Puts a tag in its place and says how much of it shows (0 to 1). */
       const stand = (t: Exclude<Tag, { kind: 'planet' }>): number => {
@@ -297,10 +297,9 @@ export function createTags(
         }
         if (t.kind === 'arm') {
           tmp.set(...spiral(t.a, D.count, 1.08, DET_R, f.time));
-          put(t.el, tmp, 'translate(-50%, -50%)');
+          const at = put(t.el, tmp, 'translate(-50%, -50%)');
           t.w ||= t.el.offsetWidth;
           // an arm's name stays beside its tip and in sight, and gives way to the chips
-          const at = project(tmp);
           const y = clamp(at.y, stage.y + 8, stage.y + stage.h - 8);
           loose.push({ t, x: at.x - t.w / 2 + PIN, y });
           return sm(0.8, 1, reveal);

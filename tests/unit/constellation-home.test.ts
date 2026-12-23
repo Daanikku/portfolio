@@ -253,6 +253,24 @@ describe('ringAt', () => {
     });
   });
 
+  it('keeps a nearby alternative after the obstacle that forced it disappears', () => {
+    const ring = {
+      centre: { x: 100, y: 100 },
+      tips: [{ x: 180, y: 100 }],
+      sizes: [[TILE, TILE] as Size],
+      screen: { w: 260, h: 200 },
+      sky: { top: 0, bottom: 200 },
+      keys: [-1],
+    };
+    const walls = [{ x: 180, y: 77, w: 1, h: 1 }];
+    const [moved] = ringAt({ ...ring, walls });
+    const [best] = ringAt({ ...ring, walls: [] });
+    expect(moved?.none).toBe(false);
+    expect(moved?.key).not.toBe(best?.key);
+    const [kept] = ringAt({ ...ring, walls: [], keys: [moved?.key ?? -1] });
+    expect(kept?.key).toBe(moved?.key);
+  });
+
   it('says so when there is no room', () => {
     const at = ringAt({
       centre: { x: 50, y: 50 },

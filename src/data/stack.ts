@@ -34,20 +34,21 @@ export const TOOLS: Tool[] = [
 ];
 
 /** Values a project's `stack` may use that name a listed tool another way. */
-const ALIAS: [RegExp, string][] = [
-  [/^sklearn$/, 'scikit-learn'],
-  [/^c#$/, 'csharp'],
-];
+const ALIAS = new Map([
+  ['sklearn', 'scikit-learn'],
+  ['c#', 'csharp'],
+]);
 
 /** The tool id for a value from a project's `stack` (unknown values pass through). */
 export function toolId(value: string): string {
   const v = value.trim().toLowerCase();
-  return ALIAS.find(([re]) => re.test(v))?.[1] ?? v;
+  return ALIAS.get(v) ?? v;
 }
 
 /** A tool's icon URL, or undefined for a stack value that names no listed tool. */
 export function toolIcon(value: string): string | undefined {
-  const t = TOOLS.find((x) => x.id === toolId(value));
+  const id = toolId(value);
+  const t = TOOLS.find((x) => x.id === id);
   return t && iconSrc(t.icon);
 }
 
