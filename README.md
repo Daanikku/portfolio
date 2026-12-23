@@ -21,6 +21,7 @@ Inside a galaxy, each star system is one item: a project, a skill, a job. Pick a
 - **Readable without the scene.** The content is plain HTML, so it works without JavaScript or WebGL. Animations respect `prefers-reduced-motion`.
 - **Two languages.** Everything is available in English and Spanish.
 - **Checked on every pull request.** Biome, type checks, Vitest unit tests and Playwright browser tests all have to pass.
+- **Published on merge.** [AWS Amplify](https://aws.amazon.com/amplify/) builds `main` and serves the static files.
 
 ## Run it locally
 
