@@ -3,20 +3,20 @@ import { SECTIONS } from '../../src/data/constellation';
 import { planRun, type RunEvent, scheduleRun } from '../../src/scripts/constellation/run';
 
 describe('planRun', () => {
-  it('plans, dispatches with a 260 ms stagger and returns after each agent latency', () => {
+  it('dispatches with a 260 ms stagger and returns after each agent latency', () => {
     expect(planRun(['projects', 'stack'])).toEqual([
-      { at: 380, kind: 'plan', route: ['projects', 'stack'] },
-      { at: 700, kind: 'dispatch', id: 'projects' },
-      { at: 960, kind: 'dispatch', id: 'stack' },
-      { at: 1500, kind: 'return', id: 'stack', tok: 264, ms: 540 },
-      { at: 1630, kind: 'return', id: 'projects', tok: 488, ms: 930 },
-      { at: 2530, kind: 'done', agents: 2, tok: 752, ms: 2530 },
+      { at: 700, kind: 'dispatch', id: 'projects', ms: 930 },
+      { at: 960, kind: 'dispatch', id: 'stack', ms: 540 },
+      { at: 1500, kind: 'return', id: 'stack' },
+      { at: 1630, kind: 'return', id: 'projects' },
+      { at: 2530, kind: 'done' },
     ]);
   });
 
   it('routes the intro to all five agents', () => {
-    const done = planRun(SECTIONS.map((s) => s.id)).at(-1);
-    expect(done).toMatchObject({ kind: 'done', agents: 5, tok: 1455 });
+    const events = planRun(SECTIONS.map((s) => s.id));
+    expect(events.filter((e) => e.kind === 'return')).toHaveLength(5);
+    expect(events.at(-1)?.kind).toBe('done');
   });
 });
 
@@ -38,6 +38,6 @@ describe('scheduleRun', () => {
     vi.advanceTimersByTime(800);
     cancel();
     vi.advanceTimersByTime(5000);
-    expect(seen).toEqual(['plan', 'dispatch']);
+    expect(seen).toEqual(['dispatch']);
   });
 });

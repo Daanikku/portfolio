@@ -4,6 +4,7 @@ import { type Locale, localizePath, t } from '../i18n';
 import TextLayout from '../layouts/TextLayout.astro';
 import type { LocalizedEntry } from '../lib/content';
 import { windowMap } from '../scripts/constellation/route';
+import { site } from '../site';
 import ToolChips from './ToolChips.astro';
 import UntranslatedNotice from './UntranslatedNotice.astro';
 
@@ -15,7 +16,7 @@ const tools = data.stack.map((v) => ({ id: toolId(v), label: v }));
 ---
 
 <TextLayout
-  title={`${data.title} — Daniel Cardona`}
+  title={`${data.title} — ${site.name}`}
   description={data.summary}
   locale={locale}
   map={windowMap({ project: item.key }, localizePath('/', locale), TOOLS)}

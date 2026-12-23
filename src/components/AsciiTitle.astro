@@ -11,7 +11,6 @@ type Props = {
   id?: string;
   lines?: string[];
   size: 'hero' | 'case';
-  muted?: number[];
   accent?: number[];
   decorative?: boolean;
   class?: string;
@@ -22,7 +21,6 @@ const {
   id,
   lines = [text],
   size,
-  muted = [],
   accent = [],
   decorative = false,
   class: cls,
@@ -38,8 +36,6 @@ const banner = lines.map((line) => {
   return ws;
 });
 const cols = Math.max(1, ...words.map((w) => w[0]?.length ?? 0));
-const lineClass = (n: number) =>
-  ['ln', muted.includes(n) && 'muted', accent.includes(n) && 'accent'].filter(Boolean).join(' ');
 ---
 
 <Tag id={id} class:list={['banner', `s-${size}`, cls]} aria-hidden={decorative ? 'true' : undefined}>
@@ -47,7 +43,7 @@ const lineClass = (n: number) =>
   <span class="bn" aria-hidden="true" data-print style={`--cols:${cols}`}>
     {
       banner.map((ws, n) => (
-        <span class={lineClass(n)}>
+        <span class:list={['ln', accent.includes(n) && 'accent']}>
           {/* spans, not <pre>: a <pre> inside <p>/<h2> is invalid and the parser breaks the <p> */}
           {ws.map((rows) => (
             <span class="bw">

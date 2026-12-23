@@ -11,7 +11,7 @@ const VS = `
   uniform mat4 uNow, uWas;
   varying float vA, vEnd, vSel;
   void main(){
-    // the place GALAXY_VS (scene.ts) gives the star
+    // the place GALAXY_VS (stars.ts) gives the star
     float th = aArm * 6.28318 / uArms + aU * uWind + uTime * uSpin;
     float r = uR * (.05 + .95 * aU);
     vec3 p = vec3(cos(th) * r, 0., sin(th) * r);

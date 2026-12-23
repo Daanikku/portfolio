@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { contrast } from '../../src/lib/contrast';
 
 // Colour tokens from docs/mockups/DECISION.md ("Inicio v2"): dark only, AA text, no violet.
 const css = readFileSync('src/styles/global.css', 'utf8');
@@ -9,14 +10,6 @@ const t: Record<string, string> = Object.fromEntries(
 );
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
-const lum = (hex: string) => {
-  const [r, g, b] = rgb(hex).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const contrast = (a: string, b: string) => {
-  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-  return (x + 0.05) / (y + 0.05);
-};
 const hsl = (hex: string) => {
   const [r, g, b] = rgb(hex);
   const max = Math.max(r, g, b);

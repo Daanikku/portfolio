@@ -1,6 +1,5 @@
 // @ts-check
 import mdx from '@astrojs/mdx';
-import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 
 // https://astro.build/config
@@ -11,9 +10,7 @@ export default defineConfig({
   i18n: {
     locales: ['en', 'es'],
     defaultLocale: 'en',
-    routing: { prefixDefaultLocale: true, redirectToDefaultLocale: true },
-  },
-  vite: {
-    plugins: [tailwindcss()],
+    // src/pages/index.astro owns the redirect from / to /en/.
+    routing: { prefixDefaultLocale: true },
   },
 });

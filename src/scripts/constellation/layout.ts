@@ -62,6 +62,9 @@ export function rng(seed: number): () => number {
   };
 }
 
+/** Numbers from -1 to 1 that gather round 0, drawn from `rnd`. */
+export const gaussian = (rnd: () => number) => () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+
 /**
  * A point on arm `arm` of `arms`, `u` from the core (0) to the tip (1), on a disc of radius `R`
  * in the xz plane. It turns as one piece (`t` is seconds): were the inner stars faster, the arms
@@ -167,7 +170,7 @@ export function buildGalaxy(opts: {
   codeSize: [number, number];
 }): GalaxyField {
   const rnd = rng(opts.seed);
-  const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+  const gauss = gaussian(rnd);
   const f: GalaxyField = {
     arm: new Float32Array(opts.n),
     u: new Float32Array(opts.n),
@@ -219,7 +222,7 @@ export type HeadField = {
  */
 export function headStars(o: { arms: number; n: number; R: number; seed: number }): HeadField {
   const rnd = rng(o.seed);
-  const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+  const gauss = gaussian(rnd);
   const CELL = 1.6;
   const CORE = 7.5;
   // fewer arms are wider, so a galaxy of two is no thinner than one of five

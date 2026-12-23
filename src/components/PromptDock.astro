@@ -4,6 +4,7 @@
 import { type Locale, localizePath, t, type UIKey } from '../i18n';
 import type { LocalizedEntry } from '../lib/content';
 import { type Route, toHash } from '../scripts/constellation/route';
+import type { Cmd, DockConfig } from '../scripts/prompt-dock';
 import { cvPath, site } from '../site';
 
 type Props = {
@@ -14,8 +15,6 @@ type Props = {
 const { locale, projects, alternates } = Astro.props;
 
 const other: Locale = locale === 'en' ? 'es' : 'en';
-/** `route`: the window the command travels to; `href`, its text, is for whoever has no WebGL. */
-type Cmd = { cmd: string; desc: string; href?: string; route?: string; action?: string };
 const home = localizePath('/', locale);
 const nav = (cmd: string, key: UIKey, path: string, route?: Route): Cmd => ({
   cmd,
@@ -53,7 +52,7 @@ const config = {
     going: t(locale, 'dock.going'),
     help: t(locale, 'dock.help'),
   },
-};
+} satisfies DockConfig;
 ---
 
 <div class="dock" data-dock data-config={JSON.stringify(config)} aria-label={t(locale, 'dock.label')} role="region" hidden>

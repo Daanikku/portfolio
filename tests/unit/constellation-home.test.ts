@@ -99,7 +99,7 @@ const SCREENS: Case[] = [
 ];
 const name = (c: Case) => `${c.w}×${c.h}`;
 const homeOf = ({ w, h, top, bottom, window }: Case) => {
-  // as scene.ts looks down: the middle of the free sky, or the dock's half on a wide screen
+  // as screen.ts looks down: the middle of the free sky, or the dock's half on a wide screen
   const oy = w < h || h > window ? (h - top - bottom) / 2 + (w < 600 ? 24 : 0) : 0;
   return settleHome(ids, { w, h }, { top, bottom }, oy);
 };
@@ -251,6 +251,24 @@ describe('ringAt', () => {
       const q = next[a] as (typeof next)[number];
       expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeLessThan(6);
     });
+  });
+
+  it('keeps a nearby alternative after the obstacle that forced it disappears', () => {
+    const ring = {
+      centre: { x: 100, y: 100 },
+      tips: [{ x: 180, y: 100 }],
+      sizes: [[TILE, TILE] as Size],
+      screen: { w: 260, h: 200 },
+      sky: { top: 0, bottom: 200 },
+      keys: [-1],
+    };
+    const walls = [{ x: 180, y: 77, w: 1, h: 1 }];
+    const [moved] = ringAt({ ...ring, walls });
+    const [best] = ringAt({ ...ring, walls: [] });
+    expect(moved?.none).toBe(false);
+    expect(moved?.key).not.toBe(best?.key);
+    const [kept] = ringAt({ ...ring, walls: [], keys: [moved?.key ?? -1] });
+    expect(kept?.key).toBe(moved?.key);
   });
 
   it('says so when there is no room', () => {

@@ -1,6 +1,6 @@
 ---
 // Where the generator puts the food, for a few seeds. One path per count keeps it light.
-import { BOARD, foodCounts } from '../../lib/lcg';
+import { A, BOARD, C, foodCounts, M } from '../../lib/lcg';
 import Figure from './Figure.astro';
 
 type Props = {
@@ -14,21 +14,19 @@ type Props = {
 };
 const { title, label, group, seed, seeds, foods, key } = Astro.props;
 const boards = seeds.map((s) => {
-  const counts = foodCounts(s, foods);
-  return key.map((_, level) =>
-    counts
-      .map((n, i) =>
-        Math.min(n, key.length - 1) === level
-          ? `M${(i % BOARD.w) + 0.04} ${Math.floor(i / BOARD.w) + 0.04}h.92v.92h-.92z`
-          : '',
-      )
-      .join(''),
-  );
+  const paths = key.map(() => '');
+  foodCounts(s, foods).forEach((n, i) => {
+    const level = Math.min(n, key.length - 1);
+    const x = i % BOARD.w;
+    const y = Math.floor(i / BOARD.w);
+    paths[level] += `M${x + 0.04} ${y + 0.04}h.92v.92h-.92z`;
+  });
+  return paths;
 });
 ---
 
 <Figure title={title} options={{ group, names: seeds.map((s) => `${seed} ${s}`) }}>
-  <p class="formula">X<sub>n+1</sub> = (1103515245 · X<sub>n</sub> + 12345) mod 32768</p>
+  <p class="formula">X<sub>n+1</sub> = ({A} · X<sub>n</sub> + {C}) mod {M}</p>
   {
     boards.map((levels, i) => (
       <svg data-on={i} class="board" viewBox={`0 0 ${BOARD.w} ${BOARD.h}`} role="img" aria-label={`${label}. ${seed} ${seeds[i]}`}>

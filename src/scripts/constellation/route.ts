@@ -126,3 +126,20 @@ export function textUrlFor(
   const href = hrefs[r.sec];
   return href?.startsWith('/') ? href : null;
 }
+
+/** Where the visitor is or is going: a galaxy, by its place in the config (-1: the home), one of
+ * its systems and the arm of the category that is open or has to be (-1: none). */
+type Stop = { sec: number; sys?: string; arm: number };
+
+/**
+ * The next step from `at` towards `to`, the way a visitor would go: one level at a time, through
+ * the system's category if it has one to open. `there`: nothing left to do.
+ */
+export function nextStep(at: Stop, to: Stop): 'galaxy' | 'category' | 'system' | 'back' | 'there' {
+  if (at.sec < 0) return 'galaxy';
+  if (at.sec !== to.sec) return 'back';
+  if (at.sys) return at.sys === to.sys ? 'there' : 'back';
+  if (!to.sys) return 'there';
+  if (at.arm === to.arm) return 'system';
+  return at.arm < 0 ? 'category' : 'back';
+}

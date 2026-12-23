@@ -3,6 +3,14 @@ import { isLocale, localizePath, switchLocalePath, t, tn, type UIKey } from '../
 import { ui } from '../../src/i18n/ui';
 
 describe('t', () => {
+  it('keeps the same keys and placeholders in both languages', () => {
+    const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+    expect(Object.keys(ui.es).sort()).toEqual(Object.keys(ui.en).sort());
+    for (const key of Object.keys(ui.en) as UIKey[]) {
+      expect(placeholders(ui.es[key] ?? ''), key).toEqual(placeholders(ui.en[key]));
+    }
+  });
+
   it('returns the Spanish string', () => {
     expect(t('es', 'nav.projects')).toBe('Proyectos');
   });

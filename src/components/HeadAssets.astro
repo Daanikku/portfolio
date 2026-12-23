@@ -1,0 +1,14 @@
+---
+// What the head of every page loads first: the icons, the fonts seen at once and the browser's
+// colour. Both layouts use it, so a font or a colour changes in one place.
+const fonts = ['jetbrains-mono-latin', 'instrument-sans-latin'];
+---
+
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+{
+  fonts.map((font) => (
+    <link rel="preload" href={`/fonts/${font}.woff2`} as="font" type="font/woff2" crossorigin />
+  ))
+}
+<meta name="theme-color" content="#07080b" />

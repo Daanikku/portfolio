@@ -1,16 +1,8 @@
 // Stages each `[data-session]`: when it scrolls into view its `[data-step]`s are revealed
-// in order, prompts are typed, banners print row by row and bars draw. Steps with `data-node`
-// light that node in the agent graph via `agent:fire`.
+// in order, prompts are typed and banners print row by row.
 // Progressive enhancement: content is only hidden once this script adds `.staging`.
-import type { SectionId } from '../components/types';
-
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-export const fireNode = (node: SectionId) =>
-  document.dispatchEvent(new CustomEvent('agent:fire', { detail: node }));
-export const addTokens = (n: number) =>
-  document.dispatchEvent(new CustomEvent('agent:tokens', { detail: n }));
 
 async function type(el: HTMLElement) {
   const full = el.dataset.text ?? el.textContent ?? '';
@@ -25,7 +17,7 @@ async function type(el: HTMLElement) {
 }
 
 /** Prints a banner (AsciiTitle) one row at a time: line by line, every word's row i together. */
-export async function print(el: HTMLElement) {
+async function print(el: HTMLElement) {
   for (const line of el.querySelectorAll<HTMLElement>('.ln')) {
     const words = [...line.querySelectorAll<HTMLElement>('.bw')].map((w) => [
       ...w.querySelectorAll<HTMLElement>('.r'),
@@ -36,16 +28,6 @@ export async function print(el: HTMLElement) {
       await sleep(45);
     }
   }
-}
-
-function drawBars(scope: Element) {
-  const bars = [...scope.querySelectorAll<HTMLElement>('.wf .seg')];
-  for (const b of bars) b.style.setProperty('--k', '0');
-  requestAnimationFrame(() => {
-    bars.forEach((b, i) => {
-      setTimeout(() => b.style.setProperty('--k', '1'), i * 110);
-    });
-  });
 }
 
 async function play(session: Element) {
@@ -59,11 +41,8 @@ async function play(session: Element) {
       continue;
     }
     step.classList.add('shown');
-    if (step.dataset.node) fireNode(step.dataset.node as SectionId);
     for (const el of step.querySelectorAll<HTMLElement>('[data-type]')) await type(el);
     for (const el of step.querySelectorAll<HTMLElement>('[data-print]')) await print(el);
-    if (step.querySelector('.wf')) drawBars(step);
-    addTokens(160 + Math.floor(Math.random() * 200));
     await sleep(260);
   }
 }
@@ -72,8 +51,6 @@ function init() {
   const sessions = document.querySelectorAll('[data-session]');
   if (reduce || !('IntersectionObserver' in window)) return; // everything stays visible, untyped
   document.documentElement.classList.add('staging');
-  for (const el of document.querySelectorAll<HTMLElement>('[data-hero] [data-print]'))
-    void print(el);
   const io = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {

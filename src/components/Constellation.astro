@@ -3,22 +3,22 @@
 // name, each galaxy's arms and star systems, and what orbits each system.
 // Works without JS: the nav is a list of links to the real pages. The script turns it into a
 // three.js scene (src/scripts/constellation), loaded after first paint.
-import { about, KINDS, orgIcon, type RoleKind, rolesByKind, splitRole } from '../data/about';
+import { about, orgIcon, rolesByKind, splitRole } from '../data/about';
 import {
   ABOUT_TOPICS,
   AREA_ICONS,
-  ARMS,
   AROUND_MAX,
   type Arm,
   type Around,
   CATEGORISED,
+  CONTACT_ARMS,
   PROJECT_ICONS,
-  RESULTS,
   SECTIONS,
 } from '../data/constellation';
 import { AREAS, iconSrc, TOOLS, toolIcon, toolId, toolsIn } from '../data/stack';
 import { type Locale, localizePath, t, tn } from '../i18n';
 import { getProjects } from '../lib/content';
+import type { Config } from '../scripts/constellation/config';
 import { toHash } from '../scripts/constellation/route';
 import { cvPath, site } from '../site';
 import AboutClimb from './about/AboutClimb.astro';
@@ -36,12 +36,12 @@ const featured = all.filter((p) => p.entry.data.featured);
 const projects = (featured.length ? featured : all).slice(0, 3);
 const copy = about[locale];
 const kinds = rolesByKind(copy.experience).map(({ kind, roles }) => ({
+  kind,
   name: t(locale, `experience.${kind}`),
   roles,
 }));
-const toolsOf = (stack: string[]) => stack.map(toolId);
 
-// the galaxies' arms: the site's own data where it has it, the sample arms otherwise
+// the galaxies' arms, from the site's own data
 const topics = ABOUT_TOPICS.map(({ label, icon, summary }) => ({
   label: t(locale, `hero.about.${label}`),
   icon,
@@ -52,28 +52,26 @@ const hasHarness = all.some(({ key }) => key === 'agent-harness');
 const galaxies: Record<SectionId, Arm[]> = {
   about: topics.map(({ label }) => ({ name: label, items: [{ label }] })),
   experience: kinds.map((g) => ({ name: g.name, items: g.roles.map(([label]) => ({ label })) })),
-  projects: all.length
-    ? all.map(({ key, entry }) => ({
-        name: key,
-        items: [
-          { label: key, id: key },
-          ...(entry.data.metric
-            ? [{ label: `${entry.data.metric.label} ${entry.data.metric.value}` }]
-            : []),
-        ],
-      }))
-    : ARMS.projects,
+  projects: all.map(({ key, entry }) => ({
+    name: key,
+    items: [
+      { label: key, id: key },
+      ...(entry.data.metric
+        ? [{ label: `${entry.data.metric.label} ${entry.data.metric.value}` }]
+        : []),
+    ],
+  })),
   stack: AREAS.map((a) => ({
     name: t(locale, `area.${a}`),
     items: toolsIn(a).map((t) => ({ label: t.label, id: t.id })),
   })),
-  contact: ARMS.contact.map((arm, i) => ({
+  contact: CONTACT_ARMS.map((arm, i) => ({
     ...arm,
     name: t(locale, i === 0 ? 'hero.arm.direct' : 'hero.arm.profiles'),
   })),
 };
 /** What stands round each galaxy on the home while it is pointed at. */
-const projectIcon = (key: string, stack: string[] = []) =>
+const projectIcon = (key: string, stack: string[]) =>
   PROJECT_ICONS[key] ? iconSrc(PROJECT_ICONS[key]) : stack.map(toolIcon).find(Boolean);
 const around: Record<SectionId, Around[]> = {
   about: topics.map(({ label, icon }) => ({ label, icon: iconSrc(icon) })),
@@ -81,19 +79,11 @@ const around: Record<SectionId, Around[]> = {
   experience: kinds.flatMap(({ name, roles: [latest] }) =>
     latest ? [{ label: name, icon: orgIcon(latest[3]), mark: latest[3].mark }] : [],
   ),
-  projects: all.length
-    ? all.map(({ key, entry }) => ({
-        label: key,
-        icon: projectIcon(key, entry.data.stack),
-        mark: key.slice(0, 2),
-      }))
-    : ARMS.projects.flatMap((arm) =>
-        arm.items.map(({ label }) => ({
-          label,
-          icon: projectIcon(label),
-          mark: label.slice(0, 2),
-        })),
-      ),
+  projects: all.map(({ key, entry }) => ({
+    label: key,
+    icon: projectIcon(key, entry.data.stack),
+    mark: key.slice(0, 2),
+  })),
   stack: AREAS.map((a) => ({ label: t(locale, `area.${a}`), icon: iconSrc(AREA_ICONS[a]) })),
   contact: [
     { label: t(locale, 'cta.email'), icon: iconSrc('mail') },
@@ -103,12 +93,9 @@ const around: Record<SectionId, Around[]> = {
   ],
 };
 /** What a section's window says it holds, over its name. */
-const kindCount = (kind: RoleKind) => copy.experience.filter((r) => r[4] === kind).length;
 const heads: Record<SectionId, string> = {
   about: tn(locale, 'head.topics', topics.length),
-  experience: KINDS.filter((k) => kindCount(k) > 0)
-    .map((k) => tn(locale, `head.${k}`, kindCount(k)))
-    .join(', '),
+  experience: kinds.map(({ kind, roles }) => tn(locale, `head.${kind}`, roles.length)).join(', '),
   projects: tn(locale, 'head.projects', galaxies.projects.length),
   stack: `${tn(locale, 'head.tools', TOOLS.length)} ${tn(locale, 'head.areas', AREAS.length)}`,
   contact: tn(
@@ -123,10 +110,9 @@ const config = {
   names: SECTIONS.map((s) => t(locale, `hero.sec.${s.id}`)),
   heads,
   aboutRole: `${t(locale, 'hero.about.software')} · ${t(locale, 'hero.about.applied')}`,
-  results: RESULTS,
   galaxies,
   categorised: CATEGORISED,
-  uses: Object.fromEntries(all.map((p) => [p.key, toolsOf(p.entry.data.stack)])),
+  uses: Object.fromEntries(all.map((p) => [p.key, p.entry.data.stack.map(toolId)])),
   tools: Object.fromEntries(TOOLS.map((t) => [t.id, t.label])),
   /** A system's or planet's label → its logo: the tools, and the orgs of the experience. */
   icons: Object.fromEntries([
@@ -144,7 +130,8 @@ const config = {
   ),
   /** The labels whose logo is drawn as a one-colour silhouette: the skills and the about topics. */
   mono: [...topics.map(({ label }) => label), ...TOOLS.map((t) => t.label)],
-  hrefs: Object.fromEntries(SECTIONS.map((s) => [s.id, s.href(locale)])),
+  // fromEntries widens the keys to string. The section list covers every SectionId.
+  hrefs: Object.fromEntries(SECTIONS.map((s) => [s.id, s.href(locale)])) as Config['hrefs'],
   /** The locale's root, and the projects with a case study: the reader window's pages. */
   base: localizePath('/', locale),
   projects: all.map((p) => p.key),
@@ -164,7 +151,7 @@ const config = {
       item: t(locale, 'hero.kind.item'),
     },
   },
-};
+} satisfies Config;
 ---
 
 {/* data-state (idle | running | done) is the opening run's hook */}
@@ -190,7 +177,7 @@ const config = {
       {
         SECTIONS.map((s) => (
           <li id={s.id === 'contact' ? 'contact' : undefined}>
-            <a class="lbl" href={s.href(locale)} data-c={s.id} aria-controls={`p-${s.id}`}>
+            <a class="lbl" href={config.hrefs[s.id]} data-c={s.id} aria-controls={`p-${s.id}`}>
               <i class="mk" aria-hidden="true">{s.mark}</i>{t(locale, `hero.sec.${s.id}`)}<span class="sl" aria-hidden="true">/</span>
             </a>
             <span class="lbl-x js-only" aria-hidden="true">
@@ -251,7 +238,7 @@ const config = {
               <a
                 class="proj"
                 href={localizePath(`/projects/${key}`, locale)}
-                data-tools={toolsOf(entry.data.stack).join(' ')}
+                data-tools={config.uses[key]?.join(' ')}
               >
                 <b>{entry.data.title}</b>
                 <span>{entry.data.summary}</span>
@@ -305,7 +292,7 @@ const config = {
           )}
           <a
             class="go"
-            href={s.id === 'contact' ? `mailto:${site.email}` : s.href(locale)}
+            href={config.hrefs[s.id]}
             data-read={s.id === 'contact' ? undefined : s.id}
           >
             {t(locale, `hero.go.${s.id}`)}
@@ -316,7 +303,7 @@ const config = {
   </div>
   <template data-about-reader>
     <article class="about-summary" data-overview={t(locale, 'about.overview')}>
-      {/* the three summaries are the way between the topics: with one open (scene.ts, `aboutView`)
+      {/* the three summaries are the way between the topics: with one open (views.ts)
          its columns shrink to their names (docs/mockups/bb-about-nav.html, C) */}
       <nav class="about-cols" aria-label={t(locale, 'about.title')}>
         {topics.map(({ label, icon, text }) => (

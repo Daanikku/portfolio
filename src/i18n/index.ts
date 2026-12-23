@@ -4,7 +4,6 @@ export type Locale = 'en' | 'es';
 export type UIKey = keyof typeof ui.en;
 
 export const locales: readonly Locale[] = ['en', 'es'];
-export const defaultLocale: Locale = 'en';
 
 export function isLocale(x: string): x is Locale {
   return (locales as readonly string[]).includes(x);

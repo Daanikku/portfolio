@@ -85,6 +85,8 @@ export type Reader = {
   /** Folds the window away for a flight that ends in another one: nobody left it. */
   depart(): void;
   readonly isOpen: boolean;
+  /** Check visibility without measuring the porthole after the frame's DOM writes. */
+  readonly hasPort: boolean;
   readonly port: Porthole | null;
   readonly copy: ReaderCopy;
 };
@@ -430,8 +432,11 @@ export function createReader(
     get isOpen() {
       return dialog.open;
     },
+    get hasPort() {
+      return dialog.open && dialog.classList.contains('port');
+    },
     get port() {
-      if (!dialog.open || !dialog.classList.contains('port')) return null;
+      if (!this.hasPort) return null;
       const t = (performance.now() - openedAt - RIDE_DELAY) / RIDE;
       const ride =
         still() || !dialog.classList.contains('unfolding')

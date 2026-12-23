@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "./reset.css";
 
 /* ---------- fonts (self-hosted, latin subset, OFL — see public/fonts/LICENSE-*) ---------- */
 @font-face {
@@ -51,12 +51,9 @@
   --on-accent: #0a0b0e;
   --signal: #e6ff2e;
   --bad: #ff6b6b;
-  /* diff line tints */
-  --del-bg: #ff6b6b1a;
-  --del-fg: #ffa3a3;
+  /* a panel row's tint while its category is open */
   --add-bg: #c8f0511a;
   --add-fg: #dcf590;
-  --dot: #ffffff22;
   --pad: 32px;
   /* type scale: four steps; banners and .index .t are display type outside it */
   --fs-xs: 12px;
@@ -64,26 +61,9 @@
   --fs-md: 17px;
   --fs-lg: 22px;
   --display: "Instrument Sans", system-ui, sans-serif;
-  color-scheme: dark;
-}
-
-@theme inline {
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-term: var(--term);
-  --color-fg: var(--fg);
-  --color-muted: var(--muted);
-  --color-dim: var(--dim);
-  --color-border: var(--border);
-  --color-grey: var(--grey);
-  --color-accent: var(--accent);
-  --color-accent-fill: var(--accent-fill);
-  --color-signal: var(--signal);
-  --color-on-accent: var(--on-accent);
-  --color-bad: var(--bad);
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --font-sans: "Inter", system-ui, sans-serif;
+  color-scheme: dark;
 }
 
 /* ---------- base ---------- */
@@ -135,8 +115,9 @@ body:not(.home) :is(header.bar, main > .wrap, footer.site) {
   position: absolute;
   width: 1px;
   height: 1px;
+  margin: -1px;
   overflow: hidden;
-  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 pre {
@@ -169,8 +150,7 @@ header.bar nav {
   gap: 26px;
   flex-wrap: wrap;
 }
-header.bar a,
-header.bar button {
+header.bar a {
   position: relative;
 }
 header.bar a::after {
@@ -217,14 +197,6 @@ header.bar .right {
   font-weight: 700;
 }
 /* ---------- hero: the universe (Constellation.astro, docs/mockups/i-universe.html) ---------- */
-.sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 .hero {
   position: relative;
   height: 100svh;
@@ -334,8 +306,9 @@ body.home {
     0 0 14px var(--bg),
     0 0 6px var(--bg);
   pointer-events: auto;
-  /* a drag that starts on a name turns the universe (scene.ts) */
+  /* a drag that starts on a name turns the universe (input.ts) */
   touch-action: pan-y;
+  -webkit-user-select: none; /* Safari only knows this one */
   user-select: none;
   transform: translate(-50%, -50%) scale(var(--s, 1));
   opacity: var(--o, 1);
@@ -553,7 +526,7 @@ body.home {
   pointer-events: none !important;
   transition-duration: 0.12s;
 }
-/* the warp's flash, the prompt in the corner and the command echoed on each jump */
+/* the warp's flash */
 .flash {
   position: absolute;
   inset: 0;
@@ -561,19 +534,6 @@ body.home {
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(circle at 50% 50%, #f4ffd6 0, var(--accent) 38%, var(--bg) 100%);
-}
-.caret {
-  display: inline-block;
-  width: 8px;
-  height: 15px;
-  margin-left: 6px;
-  background: var(--accent);
-  animation: blink 1.1s steps(1) infinite;
-}
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
 }
 /* inside a galaxy: its systems and arms; inside a system: its planets */
 .layer {
@@ -589,7 +549,7 @@ body.home {
   white-space: nowrap;
   will-change: transform;
 }
-/* the name of a system that a flight passes over (scene.ts, `fly`), and of the one it goes to */
+/* the name of a system that a flight passes over (flight.ts), and of the one it goes to */
 .layer .passed {
   color: var(--fg);
   font: 500 var(--fs-sm) / 1.2 var(--font-mono);
@@ -711,7 +671,7 @@ body.home {
   text-align: center;
   color: var(--accent);
 }
-/* a planet is its logo (scene.ts); its name shows while it is pointed at */
+/* a planet is its logo (system.ts); its name shows while it is pointed at */
 .layer .planet {
   padding: 5px 9px;
   font: 12px / 1 var(--font-mono);
@@ -1243,7 +1203,7 @@ body.home {
   border-bottom: 1px solid var(--border);
 }
 /* a section's head: its galaxy fills it, darker under the name so it reads; a star and a name on
-   each arm (docs/mockups/w-galaxy-heads.html, 5; placed by scene.ts, tickHead) */
+   each arm (docs/mockups/w-galaxy-heads.html, 5; placed by section-head.ts) */
 .reader .rport::before {
   content: "";
   position: absolute;
@@ -1301,7 +1261,7 @@ body.home {
 .reader .parm.on span {
   color: var(--accent);
 }
-/* a galaxy's badge: its bullet, where a system's badge sits (scene.ts, BADGE_X) */
+/* a galaxy's badge: its bullet, where a system's badge sits (port.ts, BADGE_X) */
 .reader .rport .pm {
   position: absolute;
   left: 40px;
@@ -1333,7 +1293,7 @@ body.home {
 }
 /* A system's porthole is taller and its sun close up at the right end, with the name on the left
    (docs/mockups/r-system-head.html, B). Its logo is a small mark on the kicker's line; closing the
-   porthole takes it to the badge, inside its orbits (scene.ts, BADGE_X). */
+   porthole takes it to the badge, inside its orbits (port.ts, BADGE_X). */
 .reader.port.sys {
   --ls: 20px;
 }
@@ -1672,17 +1632,6 @@ body.home {
     top: 18px;
   }
 }
-/* terminal lines (session prompt): framed like a line in a terminal */
-.user {
-  display: inline-flex;
-  gap: 12px;
-  max-width: 100%;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  padding: 7px 14px;
-  font-size: var(--fs-md);
-  line-height: 1.45;
-}
 
 /* ---------- ascii banner headlines (AsciiTitle.astro) ---------- */
 /* --cols is the widest word in columns and 0.6em is JetBrains Mono's advance, so the banner
@@ -1715,9 +1664,6 @@ body.home {
 .banner .r {
   display: block;
   white-space: pre;
-}
-.banner .ln.muted {
-  color: var(--grey);
 }
 .banner .ln.accent {
   color: var(--accent);
@@ -1777,9 +1723,17 @@ body.home {
 }
 
 /* ---------- prompt + tool call ---------- */
+/* the session prompt: framed like a line in a terminal */
 .user {
   display: flex;
+  gap: 12px;
   width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 7px 14px;
+  font-size: var(--fs-md);
+  line-height: 1.45;
 }
 .user::before {
   content: ">";
@@ -1797,13 +1751,10 @@ body.home {
   overflow-wrap: anywhere;
 }
 .tool-head .dot {
-  color: var(--accent);
+  color: var(--bad);
 }
 .tool-head b {
   font-weight: 700;
-}
-.tool-head span {
-  color: var(--muted);
 }
 .tool-out {
   color: var(--muted);
@@ -1830,7 +1781,7 @@ body.home {
 }
 /* session.ts adds .staging; without it (no JS, or the script failed) everything stays visible */
 .staging [data-session] [data-step]:not(.shown),
-.staging :is([data-session], [data-hero]) [data-print] .r:not(.on) {
+.staging [data-session] [data-print] .r:not(.on) {
   visibility: hidden;
 }
 
@@ -1845,33 +1796,18 @@ main > .page-top {
   gap: 16px;
   margin: 24px 0 30px;
 }
-.sec-head > div {
-  flex: 1;
-  min-width: 0;
-  /* the banner is a size container: it must get the full width, not shrink to its content */
-  align-self: stretch;
-}
 .sec-head p {
   font: 400 var(--fs-md) / 1.55 var(--font-mono);
   color: var(--muted);
   max-width: 38ch;
   margin: 0;
 }
-.sec-head .label {
-  display: block;
-  margin-bottom: 14px;
-}
-/* kicker: meta level, one per block; the number (when there is one) carries the accent */
+/* kicker: meta level, one per block */
 .label {
   font: 400 var(--fs-xs) / 1.4 var(--font-mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--dim);
-}
-.label b {
-  font-weight: 400;
-  color: var(--accent);
-  margin-right: 10px;
 }
 .label a {
   margin-left: 14px;
@@ -1880,9 +1816,6 @@ main > .page-top {
 .label a:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-.sec-foot {
-  margin-top: 40px;
 }
 
 /* ---------- tool chips: every chip links to the projects that use it ---------- */
@@ -2079,13 +2012,17 @@ main > .page-top {
   display: block;
   margin: 28px 0 12px;
 }
-.list.roles li {
+.list {
+  border-top: 1px solid var(--border);
+}
+.list li {
   display: block;
-  padding: 0;
+  border-bottom: 1px solid var(--border);
 }
 .roles summary {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 16px;
   padding: 12px 0;
   list-style: none;
@@ -2097,9 +2034,6 @@ main > .page-top {
 .roles summary > :last-child {
   color: var(--dim);
   text-align: right;
-}
-.roles summary {
-  align-items: center;
 }
 .roles summary > .logo + span {
   flex: 1;
@@ -2242,147 +2176,6 @@ main > .page-top {
   border-bottom: 1px solid var(--border);
 }
 
-/* ---------- case-study blocks ---------- */
-.case {
-  display: grid;
-  grid-template-columns: 1fr 1.15fr;
-  gap: 24px;
-}
-.panel {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  padding: 22px;
-  min-width: 0;
-  overflow-x: auto;
-}
-.panel h3 {
-  margin: 0 0 18px;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  font-weight: 500;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-.panel table {
-  border-collapse: collapse;
-  width: 100%;
-  font-size: var(--fs-sm);
-  margin-top: 20px;
-}
-.panel th,
-.panel td {
-  text-align: left;
-  padding: 9px 10px;
-  border-bottom: 1px solid var(--border);
-}
-.panel th {
-  color: var(--muted);
-  font-weight: 500;
-  font-size: var(--fs-xs);
-}
-.panel .num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.panel td.up {
-  color: var(--accent);
-}
-.panel td.down {
-  color: var(--bad);
-}
-.wf {
-  display: grid;
-  grid-template-columns: 150px 1fr 56px;
-  gap: 7px 14px;
-  align-items: center;
-  font-size: var(--fs-sm);
-}
-.wf .nm {
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.wf .l2 {
-  padding-left: 14px;
-}
-.wf .l3 {
-  padding-left: 28px;
-}
-.wf .tr {
-  position: relative;
-  height: 14px;
-}
-.wf .seg {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: var(--s);
-  width: var(--w);
-  background: var(--fg);
-  transform-origin: left;
-  transform: scaleX(var(--k, 1));
-  transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.wf .seg.llm {
-  background: var(--accent-fill);
-}
-.wf .seg.tool {
-  background: var(--grey);
-}
-.wf .ms {
-  color: var(--dim);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.legend {
-  display: flex;
-  gap: 16px;
-  margin-top: 16px;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  flex-wrap: wrap;
-}
-.legend i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 6px;
-  vertical-align: -1px;
-}
-.diff {
-  margin-top: 22px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-  font-size: var(--fs-sm);
-  background: var(--term);
-}
-.diff > p {
-  margin: 0;
-  background: var(--surface-2);
-  padding: 8px 14px;
-  color: var(--muted);
-  border-bottom: 1px solid var(--border);
-}
-.diff > div {
-  padding: 2px 14px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.diff .del {
-  background: var(--del-bg);
-  color: var(--del-fg);
-}
-.diff .add {
-  background: var(--add-bg);
-  color: var(--add-fg);
-}
-.diff .ctx {
-  color: var(--muted);
-}
-
 /* ---------- case study page + prose ---------- */
 .case-head .label {
   margin: 20px 0 0;
@@ -2473,15 +2266,6 @@ main > .page-top {
 .prose > :where(p, ul, ol, blockquote, table, pre) {
   max-width: 70ch;
 }
-/* evidence blocks keep the terminal voice inside Inter prose */
-.prose :is(.panel, .diff) {
-  font: var(--fs-sm) / 1.6 var(--font-mono);
-}
-.prose > .case,
-.prose > .panel {
-  max-width: 1100px;
-  margin-top: 24px;
-}
 .prose p,
 .prose ul,
 .prose ol {
@@ -2548,23 +2332,6 @@ main > .page-top {
 }
 .prose-plain p {
   margin: 0 0 1.1em;
-}
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--border);
-}
-.list li {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-}
-.list li span:last-child {
-  color: var(--dim);
-  text-align: right;
 }
 
 /* ---------- footer ---------- */
@@ -2658,18 +2425,6 @@ footer.site .row2 a:hover {
   }
   .index .m {
     grid-column: 2;
-  }
-  .case {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .wf {
-    grid-template-columns: 110px 1fr 46px;
-  }
-  .panel table {
-    font-size: var(--fs-xs);
-  }
-  .panel :is(th, td) {
-    padding: 8px 6px;
   }
 }
 /* the nav wraps to a second row here: tighter padding keeps the header as tall as with one */
@@ -2949,18 +2704,16 @@ body:not(.home) .dock {
 .about-summary.all .prose-plain {
   display: none;
 }
-.about-links {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px 24px;
-}
 .about-summary .prose-plain a {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .about-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
   margin-top: 28px;
   padding-inline: var(--pad);
   font-size: var(--fs-sm);

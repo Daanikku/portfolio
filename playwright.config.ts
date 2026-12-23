@@ -1,8 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4321;
+// Not `pnpm dev`'s 4321: with that server open, the tests would run against it and not the build.
+const PORT = 4331;
 // Production build (no drafts) for the SEO tests, built into its own outDir.
-const SEO_PORT = 4322;
+const SEO_PORT = 4332;
 
 export default defineConfig({
   testDir: 'tests/e2e',

@@ -1,6 +1,5 @@
-// Data for the hero's universe (docs/mockups/i-universe.html): one galaxy per
-// section with its bullet, what each agent costs and the
-// sample arms of the galaxies whose content does not come from the site's data yet.
+// Data for the hero's universe (docs/mockups/i-universe.html): one galaxy per section with its
+// bullet, how long each agent takes and the arms of the contact galaxy.
 import type { SectionId } from '../components/types';
 import { type Locale, localizePath } from '../i18n';
 import { site } from '../site';
@@ -47,15 +46,13 @@ export const PROJECT_ICONS: Record<string, string> = {
   portfolio: 'typescript-mono',
 };
 
-/** What an agent costs when the orchestrator routes a task to it. */
-export type AgentResult = { tok: number; ms: number };
-
-export const RESULTS: Record<SectionId, AgentResult> = {
-  about: { tok: 212, ms: 420 },
-  experience: { tok: 318, ms: 610 },
-  projects: { tok: 488, ms: 930 },
-  stack: { tok: 264, ms: 540 },
-  contact: { tok: 173, ms: 350 },
+/** How long an agent takes (ms) when the orchestrator routes a task to it. */
+export const LATENCY: Record<SectionId, number> = {
+  about: 420,
+  experience: 610,
+  projects: 930,
+  stack: 540,
+  contact: 350,
 };
 
 /** An arm of a galaxy and its star systems. `id` links a system to the rest of the site. */
@@ -66,23 +63,8 @@ export type Arm = { name: string; items: GalaxyItem[] };
  * once they are crowded (`grouped` in src/scripts/constellation/layout.ts). */
 export const CATEGORISED: SectionId[] = ['experience'];
 
-/** Arms for the galaxies that the site's data does not fill yet (stack and experience come from
- * src/data, projects from the content collection when they have entries). */
-export const ARMS: Record<'projects' | 'contact', Arm[]> = {
-  projects: [
-    { name: 'ml', items: [{ label: 'crispness-model', id: 'crispness-model' }] },
-    { name: 'agents', items: [{ label: 'agent-harness', id: 'agent-harness' }] },
-    { name: 'games', items: [{ label: 'snake-pixelart', id: 'snake-pixelart' }] },
-    {
-      name: 'tooling',
-      items: [
-        { label: 'heim', id: 'heim' },
-        { label: 'portfolio', id: 'portfolio' },
-      ],
-    },
-  ],
-  contact: [
-    { name: 'direct', items: [{ label: 'email' }, { label: 'cv' }] },
-    { name: 'profiles', items: [{ label: 'github' }, { label: 'linkedin' }] },
-  ],
-};
+/** The contact galaxy's arms; the others are built from the site's data (Constellation.astro). */
+export const CONTACT_ARMS: Arm[] = [
+  { name: 'direct', items: [{ label: 'email' }, { label: 'cv' }] },
+  { name: 'profiles', items: [{ label: 'github' }, { label: 'linkedin' }] },
+];

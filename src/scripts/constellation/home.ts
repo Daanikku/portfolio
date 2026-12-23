@@ -3,6 +3,7 @@
 // is worked out from the free sky of the screen, so it can be checked from every angle.
 import type { SectionId } from '../../components/types';
 import { type Box, PLACES, type RestView, restingPlace, type Vec } from './layout';
+import { clamp, lerp, smooth, TAU, tanOf } from './math';
 
 export type Screen = { w: number; h: number };
 export type Sky = { top: number; bottom: number };
@@ -11,15 +12,6 @@ export type Point = { x: number; y: number };
 /** The home's compositions: a landscape screen, one with little height (a laptop's window), an
  * upright one, one as narrow as a small phone, and a phone on its side. */
 export type Shape = 'wide' | 'short' | 'tall' | 'slim' | 'low';
-
-const TAU = Math.PI * 2;
-const tanOf = (deg: number) => Math.tan((deg * Math.PI) / 360);
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const smooth = (a: number, b: number, t: number) => {
-  const x = clamp((t - a) / (b - a), 0, 1);
-  return x * x * (3 - 2 * x);
-};
 
 /** The home's lens (degrees): the one a galaxy is seen through. `PLACES` was laid out with
  * `PLACE_LENS`, from `PLACE_R`. */
@@ -229,17 +221,20 @@ export const TILE = 34;
  * looked at it is (`key`, to stay there while it is as good as any), and whether there was none. */
 export type Placed = Point & { key: number; none: boolean };
 const GAP = 6;
-/** The places looked at, best first: round the galaxy from the arm's own end, and further out. */
-const TRIES = Array.from({ length: 61 }, (_, i) => (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 6)
-  .flatMap((turn, i) =>
-    [1, 1.12, 1.26, 1.42, 1.6, 1.8, 2.05, 2.3].map((out, j) => ({
-      key: i * 8 + j,
-      turn: (turn * Math.PI) / 180,
-      out,
-      cost: Math.abs(turn) / 60 + (out - 1) * 2.4,
-    })),
-  )
-  .sort((a, b) => a.cost - b.cost);
+/** Keep the previous frame's places addressable by key while trying new ones in cost order. */
+const RADII = [1, 1.12, 1.26, 1.42, 1.6, 1.8, 2.05, 2.3];
+const BY_KEY = Array.from(
+  { length: 61 },
+  (_, i) => (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 6,
+).flatMap((turn, i) =>
+  RADII.map((out, j) => ({
+    key: i * RADII.length + j,
+    turn: (turn * Math.PI) / 180,
+    out,
+    cost: Math.abs(turn) / 60 + (out - 1) * 2.4,
+  })),
+);
+const TRIES = [...BY_KEY].sort((a, b) => a.cost - b.cost);
 const crosses = (a: Box, b: Box, gap = 0) =>
   a.x - gap < b.x + b.w && b.x < a.x + a.w + gap && a.y - gap < b.y + b.h && b.y < a.y + a.h + gap;
 /** What an element covers: its symbol, centred on `p`, and its name under it. */
@@ -297,7 +292,7 @@ export function ringAt(o: {
         break;
       }
       // it keeps its last place while another is hardly better, so it does not hop between two
-      const last = TRIES.find((t) => t.key === keys[a]);
+      const last = BY_KEY[keys[a] ?? -1];
       if (last && pick && last.key !== pick.key && last.cost - 0.12 < pick.cost) {
         const p = place(last);
         if (p) pick = { ...p, key: last.key, none: false, cost: last.cost - 0.12 };

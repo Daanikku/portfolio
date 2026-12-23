@@ -42,6 +42,18 @@ test('typing / opens the command listbox; arrows move the active option; Enter r
   await expect(page).toHaveURL(/\/en\/#about$/, { timeout: 15_000 });
 });
 
+test('prefix matches come first, then command and description matches in list order', async ({
+  page,
+}) => {
+  await page.goto('/en/');
+  await input(page).fill('  /P ');
+  const options = page.getByRole('option');
+  await expect(options.nth(0)).toContainText('/portfolio');
+  await expect(options.nth(1)).toContainText('/help');
+  await expect(options.nth(2)).toContainText('/home');
+  await expect(options.filter({ hasText: '/portfolio' })).toHaveCount(1);
+});
+
 const opened = (page: import('@playwright/test').Page) =>
   expect(page.locator('dialog[data-reader]')).toBeVisible({ timeout: 15_000 });
 
