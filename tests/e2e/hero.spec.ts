@@ -694,9 +694,10 @@ async function backToCategories(page: import('@playwright/test').Page, name: str
   await expect(page.locator('.layer .sys:not(.cat):visible')).toHaveCount(0);
 }
 
+const JOB = 'Software Developer · Home Power Colombia';
 const DEGREE = 'Ingeniería de Sistemas · Universidad Católica Luis Amigó';
 for (const [name, only] of [
-  ['experiencia laboral', 'Semi Junior de ingeniería de software · Home Power Colombia'],
+  ['experiencia laboral', JOB],
   ['formación académica', DEGREE],
 ] as const) {
   test(`a category of a single system goes straight into it: ${name}`, async ({ page }) => {
@@ -715,6 +716,17 @@ for (const [name, only] of [
   });
 }
 
+const LONG_ROLE = 'Ingeniería de software y agentes de IA';
+/** Opens the job under a name that needs two lines: no real one is that long. */
+async function openLongRole(page: import('@playwright/test').Page, path: string) {
+  await page.route(`**${path}`, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replaceAll('Software Developer', LONG_ROLE);
+    await route.fulfill({ response, body });
+  });
+  await page.goto(`${path}#experience/${encodeURIComponent(`${LONG_ROLE} · Home Power Colombia`)}`);
+}
+
 for (const [width, height] of [
   [1094, 937],
   [390, 844],
@@ -723,12 +735,11 @@ for (const [width, height] of [
   test(`a long name reads whole in its window's head at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const label = 'Semi Junior de ingeniería de software · Home Power Colombia';
-    await page.goto(`/es/#experience/${encodeURIComponent(label)}`);
+    await openLongRole(page, '/es/');
     const reader = page.locator('dialog[data-reader]');
     await expect(reader).toBeVisible({ timeout: 15_000 });
     const title = reader.locator('[data-port-title]');
-    await expect(title).toHaveText('Semi Junior de ingeniería de software');
+    await expect(title).toHaveText(LONG_ROLE);
     await expect(reader.locator('[data-port-org]')).toHaveText(
       'Home Power Colombia · sep 2026 — hoy',
     );
@@ -767,8 +778,7 @@ const nameIn = (reader: Locator) =>
 test('reading closes a long name onto one line of the head', async ({ page }) => {
   await page.setViewportSize({ width: 428, height: 480 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const label = 'Software engineering semi junior · Home Power Colombia';
-  await page.goto(`/en/#experience/${encodeURIComponent(label)}`);
+  await openLongRole(page, '/en/');
   const reader = page.locator('dialog[data-reader]');
   await expect(reader).toBeVisible({ timeout: 15_000 });
   await reader.locator('[data-reader-body]').evaluate((b) => b.scrollBy(0, 400));
@@ -801,8 +811,7 @@ test('a name on one line stays on it while reading closes the head', async ({ pa
 test('a name on two lines is never cut on its way to one', async ({ page }) => {
   await page.setViewportSize({ width: 480, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const label = 'Semi Junior de ingeniería de software · Home Power Colombia';
-  await page.goto(`/es/#experience/${encodeURIComponent(label)}`);
+  await openLongRole(page, '/es/');
   const reader = page.locator('dialog[data-reader]');
   await expect(reader).toBeVisible({ timeout: 15_000 });
   expect((await nameIn(reader)).lines).toBe(2);
