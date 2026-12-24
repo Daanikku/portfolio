@@ -3,8 +3,8 @@
   "name": "dcardona",
   "deploy": {
     "install": "pnpm install --frozen-lockfile",
-    "build": "pnpm build",
-    "output_directory": "dist"
+    "build": "pnpm build:amplify",
+    "output_directory": ".amplify"
   },
   "routes": {
     // Without it, / waits two seconds on the page Astro writes for src/pages/index.astro.

@@ -4,7 +4,7 @@
 
 **Objetivo:** publicar el portafolio en `https://dcardona.dev` con AWS Amplify Gen 3, sin coste recurrente en AWS.
 
-**Arquitectura:** el sitio sigue siendo estático. Amplify compila `main` tras cada fusión y sirve `dist`. No hay backend, adaptador de Astro ni variables de entorno.
+**Arquitectura:** el sitio sigue siendo estático. Amplify compila `main` tras cada fusión con `pnpm build:amplify` y sirve `.amplify`. Ese comando compila y después `scripts/amplify-output.ts` copia `dist` y escribe las rutas, para que el 404 use la página propia. No hay backend, adaptador de Astro ni variables de entorno.
 
 **Reemplaza a:** Vercel, en `2026-11-30-portfolio-design.md` (Hosting y Analytics) y en la tarea 8 de `2026-11-30-portfolio-site.md`.
 
@@ -12,7 +12,7 @@
 
 | Tema | Decisión |
 |---|---|
-| Plataforma | Amplify Gen 3 (`aws amplifygen3`), plan Basic, región `us-east-1`, app `dcardona` |
+| Plataforma | Amplify Gen 3 (`aws amplifygen3`), plan Basic, región `us-east-2`, app `dcardona` |
 | Publicación | Git nativo, solo `main`. Sin previews por PR |
 | Dirección | `dcardona.dev`; `www` redirige con un 301. DNS en Namecheap |
 | Cuenta de AWS | Pasa de Free a Paid al empezar: una cuenta Free se cierra a los 6 meses o al agotar los créditos |
@@ -21,35 +21,36 @@
 
 ## Fase 1. Cuenta (usuario)
 
+- [ ] Usar la cuenta personal: `export AWS_PROFILE=personal`, y comprobarla con `aws sts get-caller-identity`. Una política de su organización solo admite Amplify en `us-east-2`.
 - [ ] Pasar la cuenta a Paid en <https://console.aws.amazon.com/billing/home?#/freetier/upgrade>.
 - [ ] Activar MFA en root y usar un usuario administrador con MFA, sin claves de acceso.
 - [ ] Crear en Budgets una alerta con la plantilla «Zero spend budget».
 - [ ] Actualizar AWS CLI a la 2.43.0 o posterior e iniciar sesión con `aws login`.
 
-**Aceptado si:** `aws amplifygen3 app list --region us-east-1` responde sin error.
+**Aceptado si:** `aws amplifygen3 app list --region us-east-2` responde sin error.
 
 ## Fase 2. Repositorio (agente; Git, el usuario)
 
 - [ ] `tests/e2e/seo.spec.ts`: la URL canónica y `og:image` usan `https://dcardona.dev`. Debe fallar antes de cambiar `site`.
 - [ ] `astro.config.mjs`: `site: 'https://dcardona.dev'`.
 - [ ] Quitar `@vercel/analytics` de `package.json`, el lockfile, `BaseLayout.astro` y `TextLayout.astro`, y `.vercel/` de `.gitignore`.
-- [ ] Crear `amplify.jsonc`: instalación, compilación, `dist` y `/` → `/en/` con un 302.
+- [ ] Crear `amplify.jsonc`: instalación, compilación, carpeta de salida y `/` → `/en/` con un 302.
 - [ ] Actualizar README, CONTRIBUTING, CLAUDE.md y AGENTS.md, y anotar la spec y el plan antiguos.
 
 **Aceptado si:** pasan `pnpm lint && pnpm check && pnpm test && pnpm build` y `pnpm e2e`, y `src/` no menciona Vercel.
 
 ## Fase 3. App y preview (usuario)
 
-- [ ] Crear la app: `aws amplifygen3 create --region us-east-1`. Conserva el `amplify.jsonc` existente.
+- [ ] Crear la app: `aws amplifygen3 create --region us-east-2`. Conserva el `amplify.jsonc` existente.
 - [ ] Dar a `preview` y `production` un rol que solo escriba logs de compilación (`env edit --role-arn`) y borrar los roles `PowerUserAccess` que crea la CLI. La compilación usa todos los permisos del rol.
 - [ ] Apagar los logs de visitas: `aws amplifygen3 logs-config edit --access-log-cwl-sampling-rate 0 -e production`. Comprobar con `logs-config get -e production`.
 - [ ] Publicar en preview: `aws amplifygen3 deploy`. Sube el árbol de trabajo salvo lo que excluye `.gitignore`.
-- [ ] Limitar los logs de compilación a 7 días: `aws logs put-retention-policy --log-group-name /aws/amplifygen3/dcardona/build --retention-in-days 7 --region us-east-1`.
+- [ ] Limitar los logs de compilación a 7 días: `aws logs put-retention-policy --log-group-name /aws/amplifygen3/dcardona/build --retention-in-days 7 --region us-east-2`.
 
 **Aceptado si**, en la URL de preview:
 
 - `/` lleva a `/en/`; `/en/`, `/es/`, los CV y `/og/en.png` responden 200.
-- Una ruta inexistente responde 404 con la página propia. La documentación no lo aclara. Si falla, el usuario elige entre un 404 de texto y el adaptador; `spa_fallback` no sirve, porque responde 200.
+- Una ruta inexistente responde 404 con la página propia. Amplify respondió solo «Not Found», también con `@aws-amplifygen3/adapter-astro` 1.0.2 (24 de diciembre): su manifiesto no envía las rutas desconocidas a `404.html`. Lo hace `scripts/amplify-output.ts`, comprobado en preview. `spa_fallback` no sirve, porque responde 200.
 - `/en/projects/test-fixture/` no existe.
 - La escena 3D funciona en móvil y escritorio.
 - La página de uso muestra que una compilación gasta poco de las 5 vCPU-horas mensuales.

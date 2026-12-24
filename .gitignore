@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.amplify/
 .astro/
 .env*
 .superpowers/

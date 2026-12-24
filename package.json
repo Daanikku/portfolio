@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "build:amplify": "astro build && node --experimental-strip-types scripts/amplify-output.ts",
     "preview": "astro preview",
     "astro": "astro",
     "check": "astro check",

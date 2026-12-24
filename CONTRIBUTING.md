@@ -39,7 +39,7 @@ gh api -X PUT repos/Daanikku/portfolio/rulesets/<id> --input .github/rulesets/ma
 
 ## Deploy
 
-AWS Amplify Gen 3 builds `main` after each merge and publishes it to <https://dcardona.dev>. Other branches are not deployed. The build settings are in [`amplify.jsonc`](amplify.jsonc). If a build fails, the previous version stays online.
+AWS Amplify Gen 3 builds `main` after each merge and publishes it to <https://dcardona.dev>. Other branches are not deployed. The build settings are in [`amplify.jsonc`](amplify.jsonc). It runs `pnpm build:amplify`, the usual build plus the routes that make Amplify serve the site's own 404 page ([`scripts/amplify-output.ts`](scripts/amplify-output.ts)). If a build fails, the previous version stays online.
 
 To undo a release, roll back first, which takes seconds and rebuilds nothing:
 

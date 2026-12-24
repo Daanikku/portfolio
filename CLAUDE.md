@@ -33,7 +33,7 @@ Never run git (or `gh`) commands yourself. When a branch, commit, push or PR is 
 
 ## Deploy
 
-AWS Amplify Gen 3 (`aws amplifygen3`, not `aws amplify` or `npx ampx`) builds `main` on each merge and serves `dist` at `https://dcardona.dev`. Settings are in `amplify.jsonc`. The build is static and needs no Amplify adapter, and a static site cannot set response headers there. The plan is `docs/superpowers/plans/2026-12-23-amplify-deploy.md`.
+AWS Amplify Gen 3 (`aws amplifygen3`, not `aws amplify` or `npx ampx`) builds `main` on each merge and serves it at `https://dcardona.dev`. Settings are in `amplify.jsonc`. It runs `pnpm build:amplify`: the usual build, then `scripts/amplify-output.ts`, which copies `dist` to `.amplify` with the routes that answer an unknown address with `404.html` (on its own, or with its Astro adapter, Amplify answers with plain text). The site is static, and a static site cannot set response headers there. The plan is `docs/superpowers/plans/2026-12-23-amplify-deploy.md`.
 
 The user runs the AWS commands; give them the exact ones. Ask for a yes before anything that touches production, IAM, the domain or a deletion. AWS must cost 0 USD: access and firewall logs stay off, and no paid plan, alarm or other service is added.
 
