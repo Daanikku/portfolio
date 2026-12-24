@@ -2,7 +2,6 @@
 // The text a window loads, alone at its own address: no header, dock or footer. Whoever has
 // WebGL2 is sent to the window before anything paints; the rest read it here. The reader window
 // (src/scripts/constellation/reader.ts) fetches these pages and takes their <main>.
-import Analytics from '@vercel/analytics/astro';
 import HeadAssets from '../components/HeadAssets.astro';
 import { type Locale, localizePath, t } from '../i18n';
 import type { WindowMap } from '../scripts/constellation/route';
@@ -17,8 +16,6 @@ type Props = {
   map: WindowMap;
 };
 const { title, description, locale, map } = Astro.props;
-// The Vercel script only exists on Vercel deployments; elsewhere it would 404 in the console.
-const analytics = import.meta.env.PROD && !!process.env.VERCEL;
 ---
 
 <!doctype html>
@@ -58,6 +55,5 @@ const analytics = import.meta.env.PROD && !!process.env.VERCEL;
     <main id="main" tabindex="-1">
       <slot />
     </main>
-    {analytics && <Analytics />}
   </body>
 </html>

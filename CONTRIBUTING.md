@@ -37,6 +37,20 @@ Defined as code in [`.github/rulesets/main.json`](.github/rulesets/main.json): P
 gh api -X PUT repos/Daanikku/portfolio/rulesets/<id> --input .github/rulesets/main.json
 ```
 
+## Deploy
+
+AWS Amplify Gen 3 builds `main` after each merge and publishes it to <https://dcardona.dev>. Other branches are not deployed. The build settings are in [`amplify.jsonc`](amplify.jsonc). It runs `pnpm build:amplify`, the usual build plus the routes that make Amplify serve the site's own 404 page ([`scripts/amplify-output.ts`](scripts/amplify-output.ts)). If a build fails, the previous version stays online.
+
+To undo a release, roll back first, which takes seconds and rebuilds nothing:
+
+```bash
+aws amplifygen3 rollback --env production
+```
+
+Then revert the change in a PR. Otherwise the next merge publishes it again.
+
+The hosting is meant to cost nothing, so keep access logs off (they are billed by CloudWatch) and add no other AWS services. The full setup is in [the deploy plan](docs/superpowers/plans/2026-12-23-amplify-deploy.md).
+
 ## Dependencies
 
 Dependabot opens grouped PRs weekly for npm (minor and patch together, majors separate) and monthly for GitHub Actions. They go through the same checks.

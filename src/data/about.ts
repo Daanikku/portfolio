@@ -42,7 +42,7 @@ export const about: Record<Locale, About> = {
     ],
     experience: [
       [
-        'Software engineering semi junior · Home Power Colombia',
+        'Software Developer · Home Power Colombia',
         'Sep 2026 — now',
         'Backend development and maintenance in TypeScript, NestJS and Odoo. AI governance for the secure, standardised adoption of AI in the development lifecycle, and an agent harness with a custom runtime, built on my personal agent-harness project.',
         HOME_POWER,
@@ -67,7 +67,7 @@ export const about: Record<Locale, About> = {
     ],
     experience: [
       [
-        'Semi Junior de ingeniería de software · Home Power Colombia',
+        'Software Developer · Home Power Colombia',
         'sep 2026 — hoy',
         'Desarrollo y mantenimiento de backend con TypeScript, NestJS y Odoo. Gobernanza de IA para adoptarla de forma segura y estandarizada en el ciclo de desarrollo, y un arnés de agentes con runtime propio, construido sobre mi proyecto personal agent-harness.',
         HOME_POWER,

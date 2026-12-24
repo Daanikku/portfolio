@@ -1,0 +1,13 @@
+{
+  // AWS Amplify Gen 3 builds and serves the site from this file (CONTRIBUTING.md, "Deploy").
+  "name": "dcardona",
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "pnpm build:amplify",
+    "output_directory": ".amplify"
+  },
+  "routes": {
+    // Without it, / waits two seconds on the page Astro writes for src/pages/index.astro.
+    "/": { "to": "/en/", "status": 302 }
+  }
+}

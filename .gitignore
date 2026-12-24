@@ -1,7 +1,7 @@
 node_modules/
 dist/
+.amplify/
 .astro/
-.vercel/
 .env*
 .superpowers/
 .claude/settings.local.json

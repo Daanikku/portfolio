@@ -248,7 +248,7 @@ Per `DECISION.md`, the command palette is a fixed prompt dock at the bottom of e
 
 ### Task 8: CI, Lighthouse and deploy — DEFERRED (out of scope for now)
 
-> **Do not execute.** The user will decide on and trigger the deploy once the site is verified locally. This task will be rewritten then; until that happens, skip it entirely.
+> **Replaced (2026-12-23).** The site deploys to AWS Amplify, not Vercel, and has no analytics. Follow `docs/superpowers/plans/2026-12-23-amplify-deploy.md` instead. The steps below are kept as history.
 
 **Files:**
 - Modify: `.github/workflows/ci.yml` (already exists with the `quality` and `e2e` jobs, see `docs/superpowers/specs/2026-12-01-github-ci-design.md`; add a `lighthouse` job and register it as a required check in `.github/rulesets/main.json`)
