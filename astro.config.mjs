@@ -4,8 +4,7 @@ import { defineConfig } from 'astro/config';
 
 // https://astro.build/config
 export default defineConfig({
-  // Replaced with the real *.vercel.app URL in Task 8.
-  site: 'https://PLACEHOLDER.vercel.app',
+  site: 'https://dcardona.dev',
   integrations: [mdx()],
   i18n: {
     locales: ['en', 'es'],

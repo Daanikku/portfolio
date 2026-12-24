@@ -31,6 +31,12 @@ Never run git (or `gh`) commands yourself. When a branch, commit, push or PR is 
 - The PR title becomes the commit on `main`. It must be a Conventional Commit with a lowercase subject (`feat: …`), enforced by the `pr-title` check.
 - Branch rules live as code in `.github/rulesets/main.json`.
 
+## Deploy
+
+AWS Amplify Gen 3 (`aws amplifygen3`, not `aws amplify` or `npx ampx`) builds `main` on each merge and serves `dist` at `https://dcardona.dev`. Settings are in `amplify.jsonc`. The build is static and needs no Amplify adapter, and a static site cannot set response headers there. The plan is `docs/superpowers/plans/2026-12-23-amplify-deploy.md`.
+
+The user runs the AWS commands; give them the exact ones. Ask for a yes before anything that touches production, IAM, the domain or a deletion. AWS must cost 0 USD: access and firewall logs stay off, and no paid plan, alarm or other service is added.
+
 ## Architecture
 
 **Routing and i18n.** All pages live under `src/pages/[locale]/` (`prefixDefaultLocale: true`). `src/pages/index.astro` only redirects to `/en/`. Besides the home, a page holds only the text a window loads (`TextLayout.astro`: no header, dock or footer, `noindex`). Its inline script goes to that window before first paint when WebGL2 works (`windowMap` in `route.ts`), so the text is read only without WebGL2 or JavaScript. They also stay put where `sessionStorage` is blocked. If the scene fails, `fail` in `constellation/index.ts` sets `no-gl` in `sessionStorage`, which stops the pages redirecting, and sends a window's address to its text (`textUrlFor`). If the home's script does not load at all, an inline guard in `Constellation.astro` does the same. E2E tests set that key to read a text page. `src/i18n/` holds the locale list, the `t(locale, key)` UI dictionary (`ui.ts`, falls back to `en`) and path helpers (`localizePath`, `switchLocalePath`). Add UI strings to `ui.ts`, not inline.
@@ -41,7 +47,7 @@ Never run git (or `gh`) commands yourself. When a branch, commit, push or PR is 
 
 **Drafts.** Visible in `pnpm dev` or when `PUBLIC_INCLUDE_DRAFTS=true`. Only `test-fixture` is a draft: it is there for the tests. Playwright's `chromium` project builds with drafts on (port 4331). The `seo` project builds into `dist-seo` with drafts off (port 4332) and only runs `seo.spec.ts`. Neither uses 4321, so an open `pnpm dev` does not stand in for the build.
 
-**SEO.** Only the homes are meant to be found: there is no sitemap, and each locale has one OG image (`src/pages/og/[...route].ts`, astro-og-canvas). `BaseLayout` (the home and the 404) builds the canonical, hreflang alternates and OG tags. The `site` URL in `astro.config.mjs` is still a placeholder.
+**SEO.** Only the homes are meant to be found: there is no sitemap, and each locale has one OG image (`src/pages/og/[...route].ts`, astro-og-canvas). `BaseLayout` (the home and the 404) builds the canonical, hreflang alternates and OG tags. They use `site` in `astro.config.mjs`, `https://dcardona.dev`.
 
 **Home = universe.** `/[locale]/` renders only `Hero` → `Constellation.astro` with `BaseLayout bare` (no footer, one screen). The design spec is `docs/mockups/DECISION.md` ("Inicio v3"), ported from `docs/mockups/i-universe.html`. Three levels: the universe (one galaxy per section around the name), a galaxy (its arms and star systems, with the section panel) and a system (what orbits it, seen only through its window). Universe → galaxy is a warp jump, galaxy → system a dive through its stars, Esc climbs back. Code is in `src/scripts/constellation/`:
 
@@ -77,7 +83,7 @@ Never run git (or `gh`) commands yourself. When a branch, commit, push or PR is 
 
 ## Placeholders
 
-The sample content is gone, and `tests/unit/placeholders.test.ts` keeps it out of `src/`. What is left is `site` in `astro.config.mjs`. Planning docs and specs are in `docs/superpowers/` and `docs/mockups/`, and they are written partly in Spanish.
+The sample content is gone, and `tests/unit/placeholders.test.ts` keeps it out of `src/`. Planning docs and specs are in `docs/superpowers/` and `docs/mockups/`, and they are written partly in Spanish.
 
 ## Style
 

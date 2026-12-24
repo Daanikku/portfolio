@@ -4,12 +4,13 @@ import { expect, test } from '@playwright/test';
 // i.e. exactly what ships (see playwright.config.ts).
 
 const pages = ['/en/', '/es/'];
+const SITE = 'https://dcardona.dev';
 
 for (const path of pages) {
   test(`${path} has an og:image that serves a PNG`, async ({ page, request }) => {
     await page.goto(path);
     const og = await page.locator('meta[property="og:image"]').getAttribute('content');
-    expect(og).toMatch(/^https?:\/\//);
+    expect(new URL(og ?? '').origin).toBe(SITE);
     // The tag holds the production URL; fetch the same path from the local preview.
     const res = await request.get(new URL(og ?? '').pathname);
     expect(res.status()).toBe(200);
@@ -17,11 +18,11 @@ for (const path of pages) {
   });
 }
 
-test('canonical is absolute and matches the page', async ({ page }) => {
+test('canonical is on the production domain and matches the page', async ({ page }) => {
   await page.goto('/es/');
   const canonical = await page.locator('link[rel=canonical]').getAttribute('href');
-  expect(canonical).toMatch(/^https?:\/\/[^/]+\/es\/$/);
-  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', canonical ?? '');
+  expect(canonical).toBe(`${SITE}/es/`);
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', `${SITE}/es/`);
 });
 
 test('open graph and twitter meta are present', async ({ page }) => {

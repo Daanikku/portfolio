@@ -1,5 +1,7 @@
 # Portafolio AI Engineer — Metodología y diseño
 
+> **Actualización (2026-12-23):** el sitio se publica en AWS Amplify, no en Vercel, y ya no lleva analítica. Las menciones a Vercel de este documento son históricas. Ver `docs/superpowers/plans/2026-12-23-amplify-deploy.md`.
+
 ## Contexto
 El usuario es AI engineer y quiere un portafolio que lo represente para **conseguir empleo** (recruiters y hiring managers). Posicionamiento: **LLMs / agentes / RAG**. El sitio será bilingüe ES/EN, con estética **técnica / terminal**, y se publicará en un dominio gratuito. Hoy tiene pocos proyectos con repo, así que **el mayor riesgo es el contenido, no el código**. La carpeta `/home/dcardona/Personal/portfolio` está vacía y no es repo git.
 

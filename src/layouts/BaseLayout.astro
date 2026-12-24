@@ -1,5 +1,4 @@
 ---
-import Analytics from '@vercel/analytics/astro';
 import Footer from '../components/Footer.astro';
 import HeadAssets from '../components/HeadAssets.astro';
 import Header from '../components/Header.astro';
@@ -31,8 +30,6 @@ const xDefault = alternates.en ?? alternates[locale];
 const canonical = abs(Astro.url.pathname);
 const ogImage = abs(`/og/${locale}.png`);
 const ogLocale: Record<Locale, string> = { en: 'en_US', es: 'es_ES' };
-// The Vercel script only exists on Vercel deployments; elsewhere it would 404 in the console.
-const analytics = import.meta.env.PROD && !!process.env.VERCEL;
 ---
 
 <!doctype html>
@@ -85,6 +82,5 @@ const analytics = import.meta.env.PROD && !!process.env.VERCEL;
     </main>
     {!bare && <Footer locale={locale} />}
     <PromptDock locale={locale} projects={projects} alternates={alternates} />
-    {analytics && <Analytics />}
   </body>
 </html>
